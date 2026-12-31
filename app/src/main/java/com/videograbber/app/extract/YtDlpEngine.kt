@@ -19,10 +19,9 @@ import java.io.File
 
 /**
  * 本地 yt-dlp + FFmpeg 引擎封装。
- * 支持 YouTube、TikTok、抖音、X（视频）、B站、Instagram、Reddit 等主流平台的
- * 公开、非 DRM 媒体解析、最高原画质音视频合并、音频提取与本地 MP4 -> 真 GIF 转换。
+ * 支持主流平台的公开、非 DRM 媒体解析、音视频合并、音频提取与 GIF 转换。
  *
- * 合规说明：显式拒绝任何 DRM 保护格式（has_drm == true），绝不传入任何绕过保护的参数。
+ * 合规说明：拒绝 DRM 保护格式，不提供 DRM 解密或绕过功能。
  */
 object YtDlpEngine {
     private val initMutex = Mutex()
@@ -120,19 +119,34 @@ object YtDlpEngine {
 
             val msg = err.message.orEmpty()
 
+            val errorLines = msg.lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .toList()
+
             val friendly = when {
                 msg.contains("DRM", ignoreCase = true) ->
                     "检测到 DRM 版权保护内容，本工具不支持解密或绕过 DRM。"
 
-                msg.contains("Sign in", ignoreCase = true) ||
-                    msg.contains("cookies", ignoreCase = true) ->
-                    "该内容需要登录验证或受地区/年龄限制，本工具仅支持公开免登录内容，可尝试「网页嗅探」。"
-
                 msg.contains("Private video", ignoreCase = true) ->
                     "该视频为私密视频，无法公开访问。"
 
+                msg.contains("Sign in to confirm", ignoreCase = true) ||
+                    msg.contains("login required", ignoreCase = true) ||
+                    msg.contains("authentication required", ignoreCase = true) ->
+                    "YouTube 要求登录或身份验证，当前无法匿名解析。"
+
+                msg.contains("not available in your country", ignoreCase = true) ||
+                    msg.contains("geo-restricted", ignoreCase = true) ||
+                    msg.contains("blocked in your country", ignoreCase = true) ->
+                    "该视频明确受到地区限制，无法从当前网络出口访问。"
+
+                errorLines.isNotEmpty() ->
+                    "yt-dlp 真实错误：\n" +
+                        errorLines.takeLast(6).joinToString("\n").take(1000)
+
                 else ->
-                    "yt-dlp 解析失败：${msg.lineSequence().lastOrNull()?.take(180) ?: "未知错误"}"
+                    "yt-dlp 解析失败，未获取到具体错误信息。"
             }
 
             return@withContext ExtractResult(
@@ -425,7 +439,7 @@ object YtDlpEngine {
     }
 
     /**
-     * 使用内置 FFmpeg 将 X 的动图 MP4 转换为高画质真 .gif（调色盘优化）。
+     * 使用内置 FFmpeg 将 MP4 转换为高画质真 GIF。
      */
     suspend fun convertMp4ToGif(
         context: Context,
