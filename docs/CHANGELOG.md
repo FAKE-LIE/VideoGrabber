@@ -1,18 +1,38 @@
 # 更新日志（Changelog）
 
-## v2.0.5（2026-12-31）— GitHub 私密仓库 Cookie 同步
+## v2.1.0（2026-12-31）— GitHub 私密仓库 Cookie 同步
 
-### 新增
-- 设置页新增 **GitHub Cookie 管理 / GitHub Cookie Management**：保存只读 Fine-grained Token，从 GitHub 私密仓库读取 `cookies.txt`。
-- Token 与 Cookie 使用 Android Keystore 本地加密保存；支持测试连接、从 GitHub 更新 Cookie、删除本机 Token / Cookie。
-- Cookie 文件校验：必须是 Netscape 格式的 `cookies.txt`，位于仓库根目录，大小不超过 1 MiB。
-- 同步的 Cookie 会传给 `yt-dlp` 引擎（YouTube、TikTok、Instagram、Reddit、Vimeo 等）；任务结束后会清理临时解密的明文文件。
-- README 新增「Cookie 设置（GitHub 私密仓库）」完整教程、常见问题与常见报错表。
+### 新增功能
+- 设置页新增 **GitHub Cookie 管理 / GitHub Cookie Management**：
+  - 保存只读 Fine-grained Token（仅需 `Contents: Read-only`）
+  - 测试 GitHub 私密仓库连接
+  - 从仓库根目录 `cookies.txt` 更新 Cookie，并显示上次更新时间
+  - 删除本机 Token / Cookie
+- Token 与 Cookie 使用 **Android Keystore（AES-256-GCM）** 本地加密保存，支持原子写入、备份恢复和损坏回滚。
+- Cookie 文件必须是 **Netscape 格式**、名为 `cookies.txt`、位于仓库根目录，大小不超过 **1 MiB**。
+- `yt-dlp` 引擎在探测和下载时会通过 `--cookies` 使用同步的 Cookie；任务结束后清理临时明文文件，启动时也会清理上次遗留的明文文件。
+- 新增系统备份 / 设备迁移排除规则，避免 Token 和 Cookie 被系统备份或迁移带出。
+- README 新增完整的「Cookie 设置（GitHub 私密仓库）」教程、常见问题与常见报错表。
 
-### 说明
+### 源码对比（v2.0.4 → v2.1.0）
+- 新增 5 个文件：
+  - `data/GitHubCookieRepository.kt`
+  - `data/TokenSecureStorage.kt`
+  - `data/CookieSecureStorage.kt`
+  - `res/xml/backup_rules.xml`
+  - `res/xml/data_extraction_rules.xml`
+- 修改 7 个文件：
+  - `MainActivity.kt`：设置页新增 GitHub Cookie 管理 UI（Token 密码框、状态、操作按钮）
+  - `MainViewModel.kt`：Token / Cookie 状态、异步保存、测试、更新、删除流程
+  - `YtDlpEngine.kt`：yt-dlp 任务临时解密 Cookie 并传入 `--cookies`，任务结束后清理
+  - `AndroidManifest.xml`：接入备份排除规则
+  - `app/build.gradle.kts`：versionCode 8 / versionName 2.1.0
+  - `README.md`、`docs/CHANGELOG.md`：文档与版本记录
+- 未改动 X / 抖音 / B站原生解析器，未新增第三方依赖；除 yt-dlp 注入 Cookie 和设置页 UI 外，解析 / 下载主流程不变。
+
+### 已知限制
 - 当前实现固定读取 `FAKE-LIE/VideoGrabber-Cookies`；其他用户需要 fork 并修改 `GitHubCookieRepository.kt` 的 `API_URL` 后重新编译。
 - 网页嗅探使用内置 WebView 的登录状态；X 原生解析使用公开接口；它们不使用 GitHub 仓库中的 Cookie。
-- v2.0.5 安装包为正式签名，可直接覆盖安装 v2.0.4。
 
 ## v2.0.0（2026-12-30）— 全中文多平台引擎 + X 动图与原图重大升级
 
