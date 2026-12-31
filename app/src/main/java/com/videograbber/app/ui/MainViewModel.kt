@@ -13,6 +13,7 @@ import com.videograbber.app.data.AppStorage
 import com.videograbber.app.data.DownloadStatus
 import com.videograbber.app.data.DownloadTask
 import com.videograbber.app.data.ExtractResult
+import com.videograbber.app.data.LogStore
 import com.videograbber.app.data.ParseHistoryItem
 import com.videograbber.app.data.VideoCandidate
 import com.videograbber.app.data.YtDlpStatus
@@ -61,6 +62,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val downloadJobs = mutableMapOf<String, Job>()
 
+    private fun log(
+        level: String,
+        category: String,
+        message: String,
+        error: Throwable? = null
+    ) {
+        LogStore.add(
+            context = getApplication(),
+            level = level,
+            category = category,
+            message = message,
+            error = error
+        )
+    }
+
     /**
      * 展开异常原因链，显示更新库隐藏的真实错误。
      */
@@ -105,81 +121,112 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         val settings = _uiState.value.settings
 
+        log("INFO", "解析", "开始解析：$raw")
+
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isExtracting = true, extractResult = null)
             }
 
-            val result = VideoExtractor.extract(
-                context = getApplication(),
-                rawInput = raw,
-                useDesktopUa = settings.useDesktopUserAgent,
-                engineMode = settings.engineMode,
-                preferredQuality = settings.preferredQuality,
-                xGifMode = settings.xGifMode
-            )
+            try {
+                val result = VideoExtractor.extract(
+                    context = getApplication(),
+                    rawInput = raw,
+                    useDesktopUa = settings.useDesktopUserAgent,
+                    engineMode = settings.engineMode,
+                    preferredQuality = settings.preferredQuality,
+                    xGifMode = settings.xGifMode
+                )
 
-            if (YtDlpEngine.isInitialized()) {
-                val ver = YtDlpEngine.getVersion(getApplication())
+                if (YtDlpEngine.isInitialized()) {
+                    val ver = YtDlpEngine.getVersion(getApplication())
+
+                    _uiState.update {
+                        it.copy(
+                            ytDlpStatus = it.ytDlpStatus.copy(
+                                initialized = true,
+                                version = ver,
+                                message = "已就绪 ($ver)"
+                            )
+                        )
+                    }
+                }
+
+                _uiState.update { state ->
+                    val newHistory =
+                        if (result.errorMessage == null && result.candidates.isNotEmpty()) {
+                            val item = ParseHistoryItem(
+                                url = result.sourceUrl,
+                                title = result.pageTitle.ifBlank { result.sourceUrl },
+                                count = result.candidates.size,
+                                platformName = result.platformName
+                            )
+
+                            (listOf(item) + state.history.filterNot {
+                                it.url == item.url
+                            }).take(20).also(storage::saveHistory)
+                        } else {
+                            state.history
+                        }
+
+                    state.copy(
+                        isExtracting = false,
+                        extractResult = result,
+                        history = newHistory
+                    )
+                }
+
+                when {
+                    result.errorMessage != null -> {
+                        log("ERROR", "解析", "解析失败：${result.errorMessage}")
+                        _toast.tryEmit(result.errorMessage)
+                    }
+
+                    result.candidates.isEmpty() -> {
+                        log(
+                            "WARN",
+                            "解析",
+                            "没有提取到媒体地址：${result.sourceUrl}"
+                        )
+                        _toast.tryEmit(
+                            result.tipMessage ?: "未提取到地址，可试试「网页嗅探」"
+                        )
+                    }
+
+                    else -> {
+                        log(
+                            "INFO",
+                            "解析",
+                            "解析成功，发现 ${result.candidates.size} 个媒体"
+                        )
+                        _toast.tryEmit("已发现 ${result.candidates.size} 个可下载媒体")
+                    }
+                }
+            } catch (err: Exception) {
+                log("ERROR", "解析", "解析过程发生异常", err)
 
                 _uiState.update {
                     it.copy(
-                        ytDlpStatus = it.ytDlpStatus.copy(
-                            initialized = true,
-                            version = ver,
-                            message = "已就绪 ($ver)"
-                        )
+                        isExtracting = false,
+                        extractResult = null
                     )
                 }
-            }
 
-            _uiState.update { state ->
-                val newHistory =
-                    if (result.errorMessage == null && result.candidates.isNotEmpty()) {
-                        val item = ParseHistoryItem(
-                            url = result.sourceUrl,
-                            title = result.pageTitle.ifBlank { result.sourceUrl },
-                            count = result.candidates.size,
-                            platformName = result.platformName
-                        )
-
-                        (listOf(item) + state.history.filterNot {
-                            it.url == item.url
-                        }).take(20).also(storage::saveHistory)
-                    } else {
-                        state.history
-                    }
-
-                state.copy(
-                    isExtracting = false,
-                    extractResult = result,
-                    history = newHistory
-                )
-            }
-
-            when {
-                result.errorMessage != null ->
-                    _toast.tryEmit(result.errorMessage)
-
-                result.candidates.isEmpty() ->
-                    _toast.tryEmit(
-                        result.tipMessage ?: "未提取到地址，可试试「网页嗅探」"
-                    )
-
-                else ->
-                    _toast.tryEmit("已发现 ${result.candidates.size} 个可下载媒体")
+                _toast.tryEmit("解析异常：${err.message ?: "未知错误"}")
             }
         }
     }
 
     /**
      * 手动更新 yt-dlp。
-     * 不再在应用启动时自动更新。
+     * 不在应用启动时自动更新。
      */
     fun updateYtDlpEngine() {
         if (_uiState.value.ytDlpStatus.updating) return
 
         viewModelScope.launch {
+            log("INFO", "yt-dlp", "开始检查并更新 yt-dlp")
+
             _uiState.update {
                 it.copy(
                     ytDlpStatus = it.ytDlpStatus.copy(
@@ -195,6 +242,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 res.onSuccess { msg ->
                     val ver = YtDlpEngine.getVersion(getApplication())
 
+                    log("INFO", "yt-dlp", "更新成功：$msg，版本：$ver")
+
                     _uiState.update {
                         it.copy(
                             ytDlpStatus = YtDlpStatus(
@@ -207,7 +256,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
                     _toast.tryEmit(msg)
                 }.onFailure { err ->
-                    val msg = "更新失败：${describeUpdateError(err)}"
+                    val detail = describeUpdateError(err)
+                    val msg = "更新失败：$detail"
+
+                    log("ERROR", "yt-dlp", msg, err)
 
                     _uiState.update {
                         it.copy(
@@ -221,7 +273,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _toast.tryEmit(msg)
                 }
             } catch (err: Exception) {
-                val msg = "更新失败：${describeUpdateError(err)}"
+                val detail = describeUpdateError(err)
+                val msg = "更新失败：$detail"
+
+                log("ERROR", "yt-dlp", msg, err)
 
                 _uiState.update {
                     it.copy(
@@ -295,6 +350,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             status = DownloadStatus.QUEUED
         )
 
+        log("INFO", "下载", "加入下载任务：$fileName")
+
         _uiState.update {
             it.copy(activeTasks = listOf(task) + it.activeTasks)
         }
@@ -348,6 +405,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             errorMessage = ""
         )
 
+        log("INFO", "下载", "重试下载：${reset.fileName}")
+
         _uiState.update { state ->
             state.copy(
                 activeTasks = state.activeTasks.map {
@@ -360,6 +419,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelDownload(taskId: String) {
+        log("INFO", "下载", "取消下载任务：$taskId")
+
         DownloadEngine.cancelNativeProcess(taskId)
         downloadJobs.remove(taskId)?.cancel()
 
@@ -426,40 +487,65 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val settings = _uiState.value.settings
 
         val job = viewModelScope.launch {
-            val result = DownloadEngine.runDownload(
-                context = getApplication(),
-                task = task,
-                useDesktopUa = settings.useDesktopUserAgent,
-                hlsConcurrency = settings.hlsConcurrency,
-                onUpdate = { updated ->
-                    _uiState.update { state ->
-                        state.copy(
-                            activeTasks = state.activeTasks.map {
-                                if (it.id == updated.id) updated else it
-                            }
+            try {
+                val result = DownloadEngine.runDownload(
+                    context = getApplication(),
+                    task = task,
+                    useDesktopUa = settings.useDesktopUserAgent,
+                    hlsConcurrency = settings.hlsConcurrency,
+                    onUpdate = { updated ->
+                        _uiState.update { state ->
+                            state.copy(
+                                activeTasks = state.activeTasks.map {
+                                    if (it.id == updated.id) updated else it
+                                }
+                            )
+                        }
+                    }
+                )
+
+                downloadJobs.remove(task.id)
+
+                when (result.status) {
+                    DownloadStatus.COMPLETED -> {
+                        log("INFO", "下载", "下载完成：${result.fileName}")
+
+                        val nextCompleted =
+                            listOf(result) + _uiState.value.completedTasks
+
+                        storage.saveCompleted(nextCompleted)
+
+                        _uiState.update { state ->
+                            state.copy(
+                                activeTasks = state.activeTasks.filterNot {
+                                    it.id == result.id
+                                },
+                                completedTasks = nextCompleted
+                            )
+                        }
+
+                        _toast.tryEmit("已保存：${result.fileName}")
+                    }
+
+                    DownloadStatus.FAILED -> {
+                        log(
+                            "ERROR",
+                            "下载",
+                            "下载失败：${result.fileName}；${result.errorMessage}"
+                        )
+                    }
+
+                    else -> {
+                        log(
+                            "WARN",
+                            "下载",
+                            "下载任务结束，状态：${result.status}，文件：${result.fileName}"
                         )
                     }
                 }
-            )
-
-            downloadJobs.remove(task.id)
-
-            if (result.status == DownloadStatus.COMPLETED) {
-                val nextCompleted =
-                    listOf(result) + _uiState.value.completedTasks
-
-                storage.saveCompleted(nextCompleted)
-
-                _uiState.update { state ->
-                    state.copy(
-                        activeTasks = state.activeTasks.filterNot {
-                            it.id == result.id
-                        },
-                        completedTasks = nextCompleted
-                    )
-                }
-
-                _toast.tryEmit("已保存：${result.fileName}")
+            } catch (err: Exception) {
+                downloadJobs.remove(task.id)
+                log("ERROR", "下载", "下载过程发生异常：${task.fileName}", err)
             }
         }
 
