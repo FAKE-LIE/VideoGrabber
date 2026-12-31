@@ -24,6 +24,10 @@ class GitHubCookieRepository(context: Context) {
         context.applicationContext
     )
 
+    private val cookieStorage = CookieSecureStorage(
+        context.applicationContext
+    )
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
@@ -48,29 +52,8 @@ class GitHubCookieRepository(context: Context) {
 
                 client.newCall(request).execute().use { response ->
 
-                    when (response.code) {
-
-                        200 -> {
-                            val json = readResponseJson(response)
-                                ?: return@withContext GitHubConnectionResult(
-                                    false,
-                                    "GitHub 返回的数据格式异常"
-                                )
-
-                            if (!isCookieFile(json)) {
-                                return@withContext GitHubConnectionResult(
-                                    false,
-                                    "仓库中未找到有效的 cookies.txt 文件"
-                                )
-                            }
-
-                            GitHubConnectionResult(
-                                true,
-                                "GitHub 私有仓库连接成功，已确认 cookies.txt 可访问"
-                            )
-                        }
-
-                        else -> GitHubConnectionResult(
+                    if (!response.isSuccessful) {
+                        return@withContext GitHubConnectionResult(
                             false,
                             httpErrorMessage(
                                 response.code,
@@ -78,28 +61,38 @@ class GitHubCookieRepository(context: Context) {
                             )
                         )
                     }
+
+                    val json = readResponseJson(response)
+                        ?: return@withContext GitHubConnectionResult(
+                            false,
+                            "GitHub 返回的数据格式异常"
+                        )
+
+                    if (!isCookieFile(json)) {
+                        return@withContext GitHubConnectionResult(
+                            false,
+                            "仓库中未找到有效的 cookies.txt 文件"
+                        )
+                    }
+
+                    GitHubConnectionResult(
+                        true,
+                        "GitHub 私有仓库连接成功"
+                    )
                 }
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: IOException) {
-                GitHubConnectionResult(
-                    false,
-                    "网络连接失败，请检查网络后重试"
-                )
             } catch (error: Exception) {
                 GitHubConnectionResult(
                     false,
-                    "连接过程中发生异常，请稍后重试"
+                    "GitHub 连接失败，请检查网络和 Token"
                 )
             }
         }
 
     /**
-     * Downloads cookies.txt from the fixed private repository.
-     *
-     * Returns decoded file bytes.
-     * Does not save Cookie data to disk.
-     * Does not log Token or Cookie content.
+     * Downloads and decodes cookies.txt.
+     * Cookie data is returned in memory only.
      */
     suspend fun downloadCookies(): Result<ByteArray> =
         withContext(Dispatchers.IO) {
@@ -134,9 +127,7 @@ class GitHubCookieRepository(context: Context) {
                             IOException(
                                 httpErrorMessage(
                                     response.code,
-                                    response.header(
-                                        "X-RateLimit-Remaining"
-                                    )
+                                    response.header("X-RateLimit-Remaining")
                                 )
                             )
                         )
@@ -149,43 +140,34 @@ class GitHubCookieRepository(context: Context) {
 
                     if (!isCookieFile(json)) {
                         return@withContext Result.failure(
-                            IOException(
-                                "仓库中未找到有效的 cookies.txt 文件"
-                            )
+                            IOException("未找到有效的 cookies.txt 文件")
                         )
                     }
 
                     val expectedSize = json.optLong("size", -1L)
 
                     if (
-                        expectedSize < 0 ||
+                        expectedSize <= 0L ||
                         expectedSize > MAX_COOKIE_SIZE
                     ) {
                         return@withContext Result.failure(
                             IOException(
-                                "Cookie 文件大小无效或超过 1 MiB 限制"
+                                "Cookie 文件为空、大小无效或超过 1 MiB 限制"
                             )
                         )
                     }
 
-                    val encoding = json.optString("encoding")
-
-                    if (encoding != "base64") {
+                    if (json.optString("encoding") != "base64") {
                         return@withContext Result.failure(
-                            IOException(
-                                "GitHub 返回了不支持的文件编码"
-                            )
+                            IOException("GitHub 返回了不支持的文件编码")
                         )
                     }
 
                     val content = json.optString("content")
 
-                    if (
-                        content.isBlank() &&
-                        expectedSize != 0L
-                    ) {
+                    if (content.isBlank()) {
                         return@withContext Result.failure(
-                            IOException("Cookie 文件内容为空或不完整")
+                            IOException("Cookie 文件内容为空")
                         )
                     }
 
@@ -202,9 +184,13 @@ class GitHubCookieRepository(context: Context) {
 
                     if (decoded.size.toLong() != expectedSize) {
                         return@withContext Result.failure(
-                            IOException(
-                                "Cookie 文件大小校验失败，文件可能不完整"
-                            )
+                            IOException("Cookie 文件大小校验失败")
+                        )
+                    }
+
+                    if (!cookieStorage.isValidNetscapeCookieFile(decoded)) {
+                        return@withContext Result.failure(
+                            IOException("Cookie 文件不是有效的 Netscape 格式")
                         )
                     }
 
@@ -212,15 +198,80 @@ class GitHubCookieRepository(context: Context) {
                 }
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: Exception) {
+                Result.failure(
+                    IOException("Cookie 下载失败，请检查网络和仓库权限")
+                )
+            }
+        }
+
+    /**
+     * Downloads, validates and securely saves cookies.txt.
+     *
+     * Returns the saved file size in bytes.
+     * Existing cookies are preserved if download or validation fails.
+     */
+    suspend fun downloadAndSaveCookies(): Result<Int> =
+        withContext(Dispatchers.IO) {
+
+            val downloadResult = downloadCookies()
+
+            val bytes = downloadResult.getOrElse { error ->
+                return@withContext Result.failure(error)
+            }
+
+            try {
+                cookieStorage.saveCookies(bytes)
+
+                Result.success(bytes.size)
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: IOException) {
                 Result.failure(
                     IOException(
-                        error.message ?: "Cookie 下载失败"
+                        error.message ?: "Cookie 文件保存失败"
                     )
+                )
+            } catch (error: GeneralSecurityException) {
+                Result.failure(
+                    IOException("Cookie 加密保存失败")
                 )
             } catch (error: Exception) {
                 Result.failure(
-                    IOException("Cookie 下载过程中发生异常")
+                    IOException("Cookie 保存过程中发生异常")
+                )
+            }
+        }
+
+    /**
+     * Reads the locally encrypted Cookie file.
+     */
+    suspend fun readSavedCookies(): Result<ByteArray?> =
+        withContext(Dispatchers.IO) {
+            try {
+                Result.success(cookieStorage.readCookies())
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Result.failure(
+                    IOException("本地 Cookie 读取或解密失败")
+                )
+            }
+        }
+
+    /**
+     * Deletes locally saved cookies.
+     */
+    suspend fun deleteSavedCookies(): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            try {
+                cookieStorage.deleteCookies()
+                Result.success(Unit)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Result.failure(
+                    IOException("Cookie 删除失败")
                 )
             }
         }
