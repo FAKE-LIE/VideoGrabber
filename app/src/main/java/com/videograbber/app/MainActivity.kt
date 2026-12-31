@@ -111,59 +111,84 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(incomingSharedText) {
-                val text = incomingSharedText ?: return@LaunchedEffect
-                incomingSharedText = null
-                vm.updateInput(text)
-                currentTab = 0
-                vm.parseCurrentInput()
+                val text = incomingSharedText
+                if (!text.isNullOrBlank()) {
+                    vm.updateInput(text)
+                    currentTab = 0
+                    vm.parseCurrentInput()
+                    incomingSharedText = null
+                }
+            }
+
+            val tabs = remember {
+                listOf(
+                    BottomTab("解析下载", Icons.Rounded.Link),
+                    BottomTab("网页嗅探", Icons.Rounded.TravelExplore),
+                    BottomTab("下载管理", Icons.Rounded.Download)
+                )
             }
 
             VideoGrabberTheme {
                 Scaffold(
-                    modifier = Modifier.fillMaxSize(),
+                    containerColor = MaterialTheme.colorScheme.background,
+                    snackbarHost = {
+                        SnackbarHost(snackbarHostState)
+                    },
                     topBar = {
                         TopAppBar(
                             title = {
                                 Column {
-                                    Text("原视频助手", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                                     Text(
-                                        "公开非加密媒体保存工具",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                                        "原视频助手",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        "v${BuildConfig.VERSION_NAME} · 全中文多平台版",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            ),
                             actions = {
-                                IconButton(onClick = { showSettings = true }) {
+                                IconButton(
+                                    onClick = { showSettings = true }
+                                ) {
                                     Icon(
                                         Icons.Rounded.Settings,
                                         contentDescription = "设置"
                                     )
                                 }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                                actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                            )
+                            }
                         )
                     },
                     bottomBar = {
-                        val tabs = listOf(
-                            BottomTab("解析下载", Icons.Rounded.Link),
-                            BottomTab("网页嗅探", Icons.Rounded.TravelExplore),
-                            BottomTab("下载管理", Icons.Rounded.Download)
-                        )
-                        NavigationBar {
-                            tabs.forEachIndexed { index, tab ->
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ) {
+                            tabs.forEachIndexed { idx, tab ->
                                 NavigationBarItem(
-                                    selected = currentTab == index,
-                                    onClick = { currentTab = index },
+                                    selected = currentTab == idx,
+                                    onClick = { currentTab = idx },
                                     icon = {
-                                        if (index == 2 && state.activeTasks.isNotEmpty()) {
+                                        if (idx == 2 && state.activeTasks.isNotEmpty()) {
                                             BadgedBox(
                                                 badge = {
-                                                    Badge { Text("${state.activeTasks.size}") }
+                                                    Badge {
+                                                        Text("${state.activeTasks.size}")
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(tab.icon, contentDescription = tab.label)
+                                            }
+                                        } else if (idx == 1 && state.sniffedVideos.isNotEmpty()) {
+                                            BadgedBox(
+                                                badge = {
+                                                    Badge {
+                                                        Text("${state.sniffedVideos.size}")
+                                                    }
                                                 }
                                             ) {
                                                 Icon(tab.icon, contentDescription = tab.label)
@@ -176,18 +201,42 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
-                    },
-                    snackbarHost = { SnackbarHost(snackbarHostState) }
-                ) { padding ->
+                    }
+                ) { innerPadding ->
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(padding)
+                            .padding(innerPadding)
                     ) {
                         when (currentTab) {
-                            0 -> HomeScreen(vm = vm)
-                            1 -> SnifferScreen(vm = vm)
-                            2 -> DownloadsScreen(vm = vm)
+                            0 -> HomeScreen(
+                                state = state,
+                                onInputChange = vm::updateInput,
+                                onClear = vm::clearInput,
+                                onParse = vm::parseCurrentInput,
+                                onDownload = vm::startDownload,
+                                onDownloadAll = vm::downloadAll,
+                                onOpenSniffer = { url ->
+                                    vm.openInSniffer(url)
+                                    currentTab = 1
+                                },
+                                onClearHistory = vm::clearHistory
+                            )
+
+                            1 -> SnifferScreen(
+                                state = state,
+                                onVideoDetected = vm::addSniffedVideo,
+                                onClearDetected = vm::clearSniffedVideos,
+                                onDownload = vm::startDownload
+                            )
+
+                            else -> DownloadsScreen(
+                                state = state,
+                                onCancel = vm::cancelDownload,
+                                onRetry = vm::retryDownload,
+                                onDeleteCompleted = vm::deleteCompleted,
+                                onShowToast = vm::showToast
+                            )
                         }
                     }
                 }
@@ -206,23 +255,27 @@ class MainActivity : ComponentActivity() {
                         onTestCookieConnection = vm::testGitHubCookieConnection,
                         onUpdateCookies = vm::updateGitHubCookies,
                         onDeleteCookies = vm::deleteGitHubCookies,
-                        onUpdateYtDlp = { vm.updateYtDlpEngine() },
+                        onUpdateYtDlp = vm::updateYtDlpEngine,
                         onOpenLogs = {
                             showSettings = false
                             showRuntimeLogs = true
                         },
-                        onSave = { newSettings ->
-                            vm.updateSettings(newSettings)
+                        onDismiss = {
+                            showSettings = false
+                        },
+                        onSave = {
+                            vm.updateSettings(it)
                             showSettings = false
                             vm.showToast("设置已保存 / Settings saved")
-                        },
-                        onDismiss = { showSettings = false }
+                        }
                     )
                 }
 
                 if (showRuntimeLogs) {
                     RuntimeLogDialog(
-                        onDismiss = { showRuntimeLogs = false }
+                        onDismiss = {
+                            showRuntimeLogs = false
+                        }
                     )
                 }
             }
@@ -231,18 +284,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
         readShareIntent(intent)
     }
 
     private fun readShareIntent(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+        if (
+            intent?.action == Intent.ACTION_SEND &&
+            intent.type?.startsWith("text/") == true
+        ) {
             incomingSharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsDialog(
     settings: AppSettings,
@@ -259,8 +313,8 @@ private fun SettingsDialog(
     onDeleteCookies: () -> Unit,
     onUpdateYtDlp: () -> Unit,
     onOpenLogs: () -> Unit,
-    onSave: (AppSettings) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSave: (AppSettings) -> Unit
 ) {
     var concurrency by remember { mutableIntStateOf(settings.hlsConcurrency) }
     var desktopUa by remember { mutableStateOf(settings.useDesktopUserAgent) }
@@ -377,7 +431,7 @@ private fun SettingsDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("仅在 Wi-Fi 下下载 / Wi-Fi Only", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "避免消耗移动流量 / Avoid mobile data usage",
+                            "防止消耗移动流量 / Avoid mobile data usage",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -391,7 +445,8 @@ private fun SettingsDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "GitHub Cookie 管理 / GitHub Cookie Management",
-                        style = MaterialTheme.typography.labelLarge
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
                     )
 
                     Text(
@@ -400,7 +455,7 @@ private fun SettingsDialog(
                         } else {
                             "Token 状态：尚未保存 / Token: Not saved"
                         },
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
@@ -434,9 +489,11 @@ private fun SettingsDialog(
                         Text("删除已保存 Token / Delete Saved Token")
                     }
 
+                    HorizontalDivider()
+
                     Text(
                         "连接状态：$cookieConnectionMessage",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
@@ -448,13 +505,15 @@ private fun SettingsDialog(
                         Text("测试 GitHub 连接 / Test GitHub Connection")
                     }
 
+                    HorizontalDivider()
+
                     Text(
                         if (cookieSaved) {
                             "本地 Cookie：已加密保存 / Local Cookies: Saved securely"
                         } else {
                             "本地 Cookie：尚未保存 / Local Cookies: Not saved"
                         },
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
@@ -478,7 +537,7 @@ private fun SettingsDialog(
                             )
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text("更新 Cookie / Update Cookies")
+                        Text("从 GitHub 更新 Cookie / Update Cookies")
                     }
 
                     OutlinedButton(
@@ -490,7 +549,7 @@ private fun SettingsDialog(
                     }
 
                     Text(
-                        "Token 与 Cookie 均使用 Android Keystore 加密，保存在应用私有目录，不会进入系统备份。永久 Token 泄露后请及时在 GitHub 撤销。",
+                        "Token 和 Cookie 会在本机加密保存。请勿将 Token 或 cookies.txt 分享给他人。/ Token and cookies are encrypted locally. Never share your Token or cookies.txt.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -501,27 +560,23 @@ private fun SettingsDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("yt-dlp 核心引擎 / yt-dlp Engine", style = MaterialTheme.typography.labelLarge)
                     Text(
-                        when {
-                            ytDlpStatus.updating -> "正在更新… / Updating…"
-                            ytDlpStatus.version.isNotBlank() -> "当前版本：${ytDlpStatus.version}"
-                            else -> "状态：${if (ytDlpStatus.ready) "已就绪" else "未初始化"}"
-                        },
+                        ytDlpStatus.message,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (ytDlpStatus.lastMessage.isNotBlank()) {
-                        Text(
-                            ytDlpStatus.lastMessage,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                     OutlinedButton(
                         onClick = onUpdateYtDlp,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !ytDlpStatus.updating
+                        enabled = !ytDlpStatus.updating,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (ytDlpStatus.updating) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("正在更新 yt-dlp... / Updating yt-dlp...")
+                        } else {
                             Icon(
                                 Icons.Rounded.SystemUpdate,
                                 contentDescription = null,
