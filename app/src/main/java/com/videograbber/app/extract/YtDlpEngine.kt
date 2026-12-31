@@ -21,6 +21,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import kotlin.concurrent.thread
 
 /**
  * 本地 yt-dlp + FFmpeg 引擎封装。
@@ -699,11 +700,35 @@ object YtDlpEngine {
 
         val process = pb.start()
 
-        val log = process.inputStream
-            .bufferedReader()
-            .readText()
+        val output = StringBuffer()
+        val reader = thread {
+            runCatching {
+                process.inputStream.bufferedReader().forEachLine {
+                    output.appendLine(it)
+                }
+            }
+        }
 
-        val code = process.waitFor()
+        val code = try {
+            val exit = runInterruptible { process.waitFor() }
+            reader.join()  // 必须在 destroy() 之前读完日志
+            exit
+        } finally {
+            process.destroy()
+            // 最多等 3 秒让 FFmpeg 退出
+            val deadline = System.nanoTime() + 3_000_000_000L
+            while (runCatching { process.exitValue() }.isFailure &&
+                System.nanoTime() < deadline
+            ) {
+                try {
+                    Thread.sleep(50)
+                } catch (_: InterruptedException) {
+                    // 不向外抛，避免覆盖 CancellationException
+                }
+            }
+        }
+
+        val log = output.toString()
 
         if (
             code != 0 ||

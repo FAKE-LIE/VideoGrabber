@@ -588,6 +588,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
 
                 _toast.tryEmit("解析异常：${err.message ?: "未知错误"}")
+            } finally {
+                _uiState.update { it.copy(isExtracting = false) }
             }
         }
     }
