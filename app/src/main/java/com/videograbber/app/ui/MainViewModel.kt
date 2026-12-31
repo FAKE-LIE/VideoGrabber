@@ -149,6 +149,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    init {
+        autoUpdateYtDlp()
+    }
+
+    // 打开应用时静默更新 yt-dlp：成功后 24 小时内不再检查，失败不弹提示
+    private fun autoUpdateYtDlp() {
+        val prefs = getApplication<Application>().getSharedPreferences("ytdlp_auto", Context.MODE_PRIVATE)
+        if (System.currentTimeMillis() - prefs.getLong("last_ok", 0L) < 24 * 60 * 60 * 1000L) return
+        if (_uiState.value.settings.wifiOnly && !isOnWifi()) return
+        _uiState.update { it.copy(ytDlpStatus = it.ytDlpStatus.copy(updating = true)) }
+        viewModelScope.launch {
+            val res = YtDlpEngine.updateEngine(getApplication())
+            if (res.isSuccess) prefs.edit().putLong("last_ok", System.currentTimeMillis()).apply()
+            _uiState.update { it.copy(ytDlpStatus = it.ytDlpStatus.copy(updating = false)) }
+        }
+    }
+
     fun openInSniffer(url: String) {
         val extracted = VideoExtractor.extractFirstUrl(url) ?: url.trim()
         _uiState.update { it.copy(snifferUrl = extracted) }
