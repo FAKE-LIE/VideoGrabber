@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -202,6 +203,7 @@ object DownloadEngine {
                 }
             }
 
+            ensureActive() // 已取消的任务不再存入相册
             val mimeType = finalStreamType.mimeType
             val (savedUri, savedPath) = saveToMediaStore(
                 context = context,
@@ -273,6 +275,7 @@ object DownloadEngine {
                 var lastTs = System.currentTimeMillis()
                 var lastBytes = 0L
                 while (input.read(buf).also { read = it } != -1) {
+                    ensureActive() // 点了取消就立即停止
                     out.write(buf, 0, read)
                     downloaded += read
                     val now = System.currentTimeMillis()
