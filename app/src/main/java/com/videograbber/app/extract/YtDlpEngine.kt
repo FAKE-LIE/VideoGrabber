@@ -42,6 +42,7 @@ object YtDlpEngine {
 
                 runCatching {
                     val appCtx = context.applicationContext
+                    cleanupStaleCookieFiles(appCtx)
                     YoutubeDL.getInstance().init(appCtx)
                     FFmpeg.getInstance().init(appCtx)
                     isReady = true
@@ -50,6 +51,77 @@ object YtDlpEngine {
         }
 
     fun isInitialized(): Boolean = isReady
+
+    /**
+     * 清理上一次进程异常结束后遗留的 Cookie 明文临时文件。
+     *
+     * 只处理 noBackupFilesDir/ytdlp-cookie-temp 目录中符合
+     * cookies-*.txt 命名规则的普通文件，不触碰加密 Cookie 存储。
+     * 如果残留文件无法删除，则阻止引擎初始化，避免继续运行时忽略
+     * 已知的明文 Cookie 残留。
+     */
+    private fun cleanupStaleCookieFiles(context: Context) {
+        val noBackupDir = context.noBackupFilesDir.canonicalFile
+        val tempDir = File(noBackupDir, "ytdlp-cookie-temp")
+
+        if (!tempDir.exists()) return
+
+        val canonicalTempDir = tempDir.canonicalFile
+        val expectedPath = File(noBackupDir, "ytdlp-cookie-temp").canonicalPath
+
+        if (!tempDir.isDirectory || canonicalTempDir.path != expectedPath) {
+            throw IOException(
+                "Cookie 临时目录路径异常 / Cookie temporary directory path is invalid"
+            )
+        }
+
+        val staleFiles = tempDir.listFiles()
+            ?: throw IOException(
+                "无法读取 Cookie 临时目录 / Cannot read Cookie temporary directory"
+            )
+
+        staleFiles
+            .filter { file ->
+                file.name.startsWith("cookies-") &&
+                    file.name.endsWith(".txt") &&
+                    file.isFile &&
+                    file.canonicalFile.parentFile == canonicalTempDir
+            }
+            .forEach { file ->
+                // 尽力覆盖旧明文；覆盖不构成可靠的安全擦除保证。
+                runCatching {
+                    FileOutputStream(file).use { output ->
+                        val zeros = ByteArray(8192)
+                        var remaining = file.length()
+
+                        while (remaining > 0L) {
+                            val count = minOf(
+                                zeros.size.toLong(),
+                                remaining
+                            ).toInt()
+
+                            output.write(zeros, 0, count)
+                            remaining -= count
+                        }
+
+                        output.flush()
+                        output.fd.sync()
+                        zeros.fill(0)
+                    }
+                }
+
+                if (!file.delete() && file.exists()) {
+                    throw IOException(
+                        "无法删除残留 Cookie 临时文件 / Failed to delete stale Cookie temporary file"
+                    )
+                }
+            }
+
+        // 目录为空时一并删除；目录删除失败不影响后续重新创建。
+        if (tempDir.exists() && tempDir.list()?.isEmpty() == true) {
+            tempDir.delete()
+        }
+    }
 
     suspend fun getVersion(context: Context): String =
         withContext(Dispatchers.IO) {
