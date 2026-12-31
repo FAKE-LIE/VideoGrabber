@@ -2,6 +2,7 @@
 package com.videograbber.app.extract
 
 import android.content.Context
+import android.os.Build
 import com.videograbber.app.data.CookieSecureStorage
 import com.videograbber.app.data.ExtractResult
 import com.videograbber.app.data.PreferredQuality
@@ -699,22 +700,29 @@ object YtDlpEngine {
             ldPaths.joinToString(":")
 
         val process = pb.start()
+        val logStream = process.inputStream
 
         val output = StringBuffer()
         val reader = thread {
             runCatching {
-                process.inputStream.bufferedReader().forEachLine {
+                logStream.bufferedReader().forEachLine {
                     output.appendLine(it)
                 }
             }
         }
 
         val code = try {
-            val exit = runInterruptible { process.waitFor() }
-            reader.join()  // 必须在 destroy() 之前读完日志
-            exit
+            runInterruptible {
+                val exit = process.waitFor()
+                reader.join()  // 必须在 destroy() 之前读完日志
+                exit
+            }
         } finally {
-            process.destroy()
+            runCatching { process.destroy() }
+
+            // 关闭管道，解除取消时日志读取线程可能处于的阻塞。
+            runCatching { logStream.close() }
+
             // 最多等 3 秒让 FFmpeg 退出
             val deadline = System.nanoTime() + 3_000_000_000L
             while (runCatching { process.exitValue() }.isFailure &&
@@ -725,6 +733,18 @@ object YtDlpEngine {
                 } catch (_: InterruptedException) {
                     // 不向外抛，避免覆盖 CancellationException
                 }
+            }
+
+            if (runCatching { process.exitValue() }.isFailure &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ) {
+                runCatching { process.destroyForcibly() }
+            }
+
+            // 取消路径也等待日志线程结束，避免遗留后台线程。
+            if (runCatching { reader.join(1_000L) }.isFailure || reader.isAlive) {
+                runCatching { reader.interrupt() }
+                runCatching { reader.join(1_000L) }
             }
         }
 
