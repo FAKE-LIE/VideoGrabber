@@ -92,6 +92,11 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
+    // Background blur for the floating bottom navigation. 1.1.0 is the release
+    // built against Kotlin 2.0.21 / Compose 1.7.x; newer Haze requires a
+    // newer Kotlin/Compose toolchain.
+    implementation("dev.chrisbanes.haze:haze:1.1.0")
+
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 

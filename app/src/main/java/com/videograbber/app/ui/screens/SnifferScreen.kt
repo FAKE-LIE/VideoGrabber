@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.videograbber.app.data.MediaKind
@@ -75,7 +76,8 @@ fun SnifferScreen(
     state: MainUiState,
     onVideoDetected: (VideoCandidate) -> Unit,
     onClearDetected: () -> Unit,
-    onDownload: (VideoCandidate) -> Unit
+    onDownload: (VideoCandidate) -> Unit,
+    bottomContentPadding: Dp,
 ) {
     var addressText by remember { mutableStateOf(state.snifferUrl) }
     // 只有真正“前往”后才创建网页视图；正在输入的文字不算
@@ -108,7 +110,11 @@ fun SnifferScreen(
         webViewRef?.loadUrl(finalUrl)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = bottomContentPadding)
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 地址栏
             Row(
@@ -286,7 +292,7 @@ fun SnifferScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 18.dp)
+                    .padding(bottom = 8.dp)
             )
         }
     }

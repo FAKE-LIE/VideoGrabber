@@ -8,7 +8,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -86,6 +89,35 @@ private val AppLightColors = lightColorScheme(
     inverseOnSurface = Color(0xFFF8FAFC)
 )
 
+@Immutable
+data class GlassColors(
+    val backgroundColor: Color,
+    val tintColor: Color,
+    val borderColor: Color,
+    val fallbackColor: Color,
+    val shadowColor: Color,
+)
+
+private val AppLightGlassColors = GlassColors(
+    // Haze recommends an opaque base beneath the blurred content. The white
+    // tint is what gives the floating bar its frosted appearance.
+    backgroundColor = AppLightColors.surface,
+    tintColor = Color.White.copy(alpha = 0.58f),
+    borderColor = AppLightColors.outline.copy(alpha = 0.68f),
+    fallbackColor = Color.White.copy(alpha = 0.92f),
+    shadowColor = Color(0xFF020617).copy(alpha = 0.16f),
+)
+
+private val AppDarkGlassColors = GlassColors(
+    backgroundColor = AppDarkColors.surface,
+    tintColor = Color(0xFF020617).copy(alpha = 0.50f),
+    borderColor = Color.White.copy(alpha = 0.16f),
+    fallbackColor = Color(0xFF111827).copy(alpha = 0.92f),
+    shadowColor = Color.Black.copy(alpha = 0.45f),
+)
+
+val LocalGlassColors = staticCompositionLocalOf { AppLightGlassColors }
+
 @Composable
 fun VideoGrabberTheme(
     themeMode: ThemeMode,
@@ -110,10 +142,14 @@ fun VideoGrabberTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = if (darkTheme) AppDarkColors else AppLightColors,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalGlassColors provides if (darkTheme) AppDarkGlassColors else AppLightGlassColors
+    ) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) AppDarkColors else AppLightColors,
+            content = content
+        )
+    }
 }
 
 private fun Context.findActivity(): Activity? = when (this) {

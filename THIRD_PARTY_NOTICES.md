@@ -9,6 +9,7 @@
 | [FFmpeg](https://ffmpeg.org/) | 随 `youtubedl-android:ffmpeg` 分发 | GPL-3.0-or-later | 本地音视频合并、音频提取及 X 动图 MP4 → 真 `.gif` 转换 |
 | [OkHttp](https://square.github.io/okhttp/) | 4.12.0 | Apache-2.0 | 原生 HTTP/HTTPS 网络请求与直链/M3U8 下载 |
 | [Kotlin Coroutines](https://github.com/Kotlin/kotlinx.coroutines) | 1.9.0 | Apache-2.0 | 异步并发与 M3U8 分片限流 |
+| [Haze](https://github.com/chrisbanes/haze) | 1.1.0 | Apache-2.0 | 悬浮底部导航的真实背景模糊 |
 | AndroidX / Jetpack Compose / Material 3 | BOM 2024.12.01 | Apache-2.0 | 原生安卓 UI 框架 |
 
 ## 源码获取说明

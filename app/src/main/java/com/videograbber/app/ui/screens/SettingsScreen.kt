@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.videograbber.app.BuildConfig
@@ -88,14 +89,20 @@ fun SettingsScreen(
     onUpdateCookies: () -> Unit,
     onDeleteCookies: () -> Unit,
     onUpdateYtDlp: () -> Unit,
-    onOpenSniffer: () -> Unit
+    onOpenSniffer: () -> Unit,
+    bottomContentPadding: Dp,
 ) {
     val settings = state.settings
     var openDialog by remember { mutableStateOf(SettingsDialogType.NONE) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            top = 16.dp,
+            end = 16.dp,
+            bottom = bottomContentPadding,
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {

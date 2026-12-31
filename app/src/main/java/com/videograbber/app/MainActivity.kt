@@ -10,9 +10,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -27,8 +33,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -45,22 +49,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.videograbber.app.data.AppStorage
 import com.videograbber.app.data.ThemeMode
 import com.videograbber.app.ui.MainViewModel
+import com.videograbber.app.ui.components.FloatingGlassBottomBar
+import com.videograbber.app.ui.components.FloatingGlassBottomBarDefaults
+import com.videograbber.app.ui.components.FloatingGlassTab
+import com.videograbber.app.ui.components.rememberBackdropBlurAvailable
 import com.videograbber.app.ui.screens.DownloadsScreen
 import com.videograbber.app.ui.screens.HistoryScreen
 import com.videograbber.app.ui.screens.HomeScreen
 import com.videograbber.app.ui.screens.SettingsScreen
 import com.videograbber.app.ui.screens.SnifferScreen
 import com.videograbber.app.ui.theme.VideoGrabberTheme
-
-private data class BottomTab(val label: String, val icon: ImageVector)
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
 
 class MainActivity : ComponentActivity() {
     private var incomingSharedText by mutableStateOf<String?>(null)
@@ -76,8 +84,17 @@ class MainActivity : ComponentActivity() {
             val vm: MainViewModel = viewModel()
             val state by vm.uiState.collectAsState()
             val snackbarHostState = remember { SnackbarHostState() }
+            val hazeState = remember { HazeState() }
+            val useBackdropBlur = rememberBackdropBlurAvailable()
             var currentTab by rememberSaveable { mutableIntStateOf(0) }
             var showSniffer by rememberSaveable { mutableStateOf(false) }
+            val density = LocalDensity.current
+            val layoutDirection = LocalLayoutDirection.current
+            val navigationBarBottom = with(density) {
+                WindowInsets.navigationBars.getBottom(this).toDp()
+            }
+            val bottomContentPadding =
+                navigationBarBottom + FloatingGlassBottomBarDefaults.ContentClearance
 
             val notifLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission()
@@ -111,15 +128,18 @@ class MainActivity : ComponentActivity() {
 
             val tabs = remember {
                 listOf(
-                    BottomTab("首页 / Home", Icons.Rounded.Home),
-                    BottomTab("下载 / Download", Icons.Rounded.Download),
-                    BottomTab("历史 / History", Icons.Rounded.History),
-                    BottomTab("设置 / Settings", Icons.Rounded.Settings)
+                    FloatingGlassTab("首页 / Home", Icons.Rounded.Home),
+                    FloatingGlassTab("下载 / Download", Icons.Rounded.Download),
+                    FloatingGlassTab("历史 / History", Icons.Rounded.History),
+                    FloatingGlassTab("设置 / Settings", Icons.Rounded.Settings)
                 )
             }
 
             VideoGrabberTheme(themeMode = state.settings.themeMode) {
                 Scaffold(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding(),
                     containerColor = MaterialTheme.colorScheme.background,
                     snackbarHost = {
                         SnackbarHost(snackbarHostState)
@@ -199,55 +219,37 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     bottomBar = {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ) {
-                            tabs.forEachIndexed { idx, tab ->
-                                NavigationBarItem(
-                                    selected = currentTab == idx,
-                                    onClick = {
-                                        currentTab = idx
-                                        showSniffer = false
-                                    },
-                                    icon = {
-                                        if (idx == 1 && state.activeTasks.isNotEmpty()) {
-                                            BadgedBox(
-                                                badge = {
-                                                    Badge {
-                                                        Text("${state.activeTasks.size}")
-                                                    }
-                                                }
-                                            ) {
-                                                Icon(tab.icon, contentDescription = tab.label)
-                                            }
-                                        } else {
-                                            Icon(tab.icon, contentDescription = tab.label)
-                                        }
-                                    },
-                                    label = {
-                                        Text(
-                                            tab.label,
-                                            fontSize = 9.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                )
-                            }
-                        }
+                        FloatingGlassBottomBar(
+                            tabs = tabs,
+                            selectedIndex = currentTab,
+                            onSelect = { idx ->
+                                currentTab = idx
+                                showSniffer = false
+                            },
+                            activeDownloadCount = state.activeTasks.size,
+                            hazeState = hazeState,
+                            blurEnabled = useBackdropBlur,
+                        )
                     }
                 ) { innerPadding ->
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding)
+                            .padding(
+                                top = innerPadding.calculateTopPadding(),
+                                start = innerPadding.calculateStartPadding(layoutDirection),
+                                end = innerPadding.calculateEndPadding(layoutDirection),
+                            )
+                            .then(if (useBackdropBlur) Modifier.haze(hazeState) else Modifier)
+                            .background(MaterialTheme.colorScheme.background)
                     ) {
                         if (showSniffer) {
                             SnifferScreen(
                                 state = state,
                                 onVideoDetected = vm::addSniffedVideo,
                                 onClearDetected = vm::clearSniffedVideos,
-                                onDownload = vm::startDownload
+                                onDownload = vm::startDownload,
+                                bottomContentPadding = bottomContentPadding,
                             )
                         } else {
                             when (currentTab) {
@@ -263,7 +265,8 @@ class MainActivity : ComponentActivity() {
                                         currentTab = 0
                                         showSniffer = true
                                     },
-                                    onClearHistory = vm::clearHistory
+                                    onClearHistory = vm::clearHistory,
+                                    bottomContentPadding = bottomContentPadding,
                                 )
 
                                 1 -> DownloadsScreen(
@@ -271,7 +274,8 @@ class MainActivity : ComponentActivity() {
                                     onCancel = vm::cancelDownload,
                                     onRetry = vm::retryDownload,
                                     onDeleteCompleted = vm::deleteCompleted,
-                                    onShowToast = vm::showToast
+                                    onShowToast = vm::showToast,
+                                    bottomContentPadding = bottomContentPadding,
                                 )
 
                                 2 -> HistoryScreen(
@@ -281,7 +285,8 @@ class MainActivity : ComponentActivity() {
                                         vm.parseCurrentInput()
                                         currentTab = 0
                                     },
-                                    onClearHistory = vm::clearHistory
+                                    onClearHistory = vm::clearHistory,
+                                    bottomContentPadding = bottomContentPadding,
                                 )
 
                                 else -> SettingsScreen(
@@ -296,7 +301,8 @@ class MainActivity : ComponentActivity() {
                                     onOpenSniffer = {
                                         currentTab = 0
                                         showSniffer = true
-                                    }
+                                    },
+                                    bottomContentPadding = bottomContentPadding,
                                 )
                             }
                         }
