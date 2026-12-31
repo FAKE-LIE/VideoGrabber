@@ -47,6 +47,24 @@ enum class XGifMode(val label: String) {
     GIF_ONLY("优先转存真 GIF")
 }
 
+enum class ThemeMode(
+    val label: String,
+    val desc: String
+) {
+    LIGHT(
+        "浅色 / Light",
+        "白色背景、深色文字 / White background, dark text"
+    ),
+    DARK(
+        "深色 / Dark",
+        "深色背景、浅色文字 / Dark background, light text"
+    ),
+    SYSTEM(
+        "跟随系统 / System",
+        "自动跟随 Android 系统主题 / Follow Android system theme"
+    )
+}
+
 data class VideoCandidate(
     val id: String = UUID.randomUUID().toString(),
     val url: String,
@@ -126,7 +144,8 @@ data class AppSettings(
     val wifiOnly: Boolean = false,
     val engineMode: EngineMode = EngineMode.AUTO,
     val preferredQuality: PreferredQuality = PreferredQuality.BEST,
-    val xGifMode: XGifMode = XGifMode.BOTH
+    val xGifMode: XGifMode = XGifMode.BOTH,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
 
 data class ParseHistoryItem(

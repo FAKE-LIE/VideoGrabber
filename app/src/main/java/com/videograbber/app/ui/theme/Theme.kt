@@ -1,9 +1,19 @@
 package com.videograbber.app.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import com.videograbber.app.data.ThemeMode
 
 val Emerald = Color(0xFF10B981)
 val CyanAccent = Color(0xFF06B6D4)
@@ -19,6 +29,8 @@ private val AppDarkColors = darkColorScheme(
     onSecondary = Color(0xFF062C33),
     secondaryContainer = Color(0xFF0E2A36),
     onSecondaryContainer = Color(0xFF67E8F9),
+    tertiary = AmberWarn,
+    onTertiary = Color(0xFF3B2500),
     error = CoralError,
     onError = Color.White,
     errorContainer = Color(0xFF3B1219),
@@ -29,13 +41,83 @@ private val AppDarkColors = darkColorScheme(
     onSurface = Color(0xFFF1F5F9),
     surfaceVariant = Color(0xFF1E293B),
     onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF334155)
+    outline = Color(0xFF334155),
+    surfaceContainerLowest = Color(0xFF05080F),
+    surfaceContainerLow = Color(0xFF0B1120),
+    surfaceContainer = Color(0xFF111827),
+    surfaceContainerHigh = Color(0xFF1E293B),
+    surfaceContainerHighest = Color(0xFF334155),
+    surfaceDim = Color(0xFF0B1120),
+    surfaceBright = Color(0xFF1E293B),
+    inverseSurface = Color(0xFFF1F5F9),
+    inverseOnSurface = Color(0xFF111827)
+)
+
+private val AppLightColors = lightColorScheme(
+    primary = Color(0xFF059669),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFD1FAE5),
+    onPrimaryContainer = Color(0xFF065F46),
+    secondary = Color(0xFF0891B2),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCFFAFE),
+    onSecondaryContainer = Color(0xFF164E63),
+    tertiary = AmberWarn,
+    onTertiary = Color(0xFF3B2500),
+    error = CoralError,
+    onError = Color.White,
+    errorContainer = Color(0xFFFEE2E2),
+    onErrorContainer = Color(0xFF991B1B),
+    background = Color.White,
+    onBackground = Color(0xFF0F172A),
+    surface = Color(0xFFF8FAFC),
+    onSurface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFFF1F5F9),
+    onSurfaceVariant = Color(0xFF475569),
+    outline = Color(0xFFCBD5E1),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF8FAFC),
+    surfaceContainer = Color(0xFFF1F5F9),
+    surfaceContainerHigh = Color(0xFFE2E8F0),
+    surfaceContainerHighest = Color(0xFFCBD5E1),
+    surfaceDim = Color(0xFFE2E8F0),
+    surfaceBright = Color.White,
+    inverseSurface = Color(0xFF0F172A),
+    inverseOnSurface = Color(0xFFF8FAFC)
 )
 
 @Composable
-fun VideoGrabberTheme(content: @Composable () -> Unit) {
+fun VideoGrabberTheme(
+    themeMode: ThemeMode,
+    content: @Composable () -> Unit
+) {
+    val darkTheme = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+
+    val context = LocalContext.current
+    val view = LocalView.current
+
+    if (!view.isInEditMode) {
+        SideEffect {
+            val activity = context.findActivity() ?: return@SideEffect
+            WindowCompat.getInsetsController(activity.window, view).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+    }
+
     MaterialTheme(
-        colorScheme = AppDarkColors,
+        colorScheme = if (darkTheme) AppDarkColors else AppLightColors,
         content = content
     )
+}
+
+private fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

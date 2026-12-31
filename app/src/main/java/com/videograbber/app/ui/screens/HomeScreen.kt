@@ -458,7 +458,7 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        "• YouTube / TikTok / 抖音等平台支持通过内置 yt-dlp + FFmpeg 本地合并原画音视频；若平台改版请在右上角「设置」中一键更新 yt-dlp。",
+                        "• YouTube / TikTok / 抖音等平台支持通过内置 yt-dlp + FFmpeg 本地合并原画音视频；若平台改版请在底部「设置 / Settings」中一键更新 yt-dlp。 / Use Settings in the bottom navigation to update yt-dlp when a platform changes.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

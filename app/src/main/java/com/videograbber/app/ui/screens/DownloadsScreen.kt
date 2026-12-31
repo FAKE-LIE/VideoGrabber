@@ -222,7 +222,11 @@ fun DownloadsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (filteredCompleted.isEmpty()) {
-                        item { EmptyMessage("这里还没有已保存的媒体\n去「解析下载」或「网页嗅探」试试吧") }
+                        item {
+                            EmptyMessage(
+                                "这里还没有已保存的媒体\n去「首页 / Home」或「网页嗅探 / Web Sniffer」试试吧\nNo saved media yet. Try Home or Web Sniffer."
+                            )
+                        }
                     }
                     items(filteredCompleted, key = { it.id }) { task ->
                         val kind = task.candidate.streamType.kind
