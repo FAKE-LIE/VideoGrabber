@@ -29,6 +29,9 @@ class AppStorage(context: Context) {
                                 contentLength = c.optLong("contentLength", -1L),
                                 durationSec = c.optInt("durationSec", 0),
                                 referer = c.optString("referer"),
+                                origin = c.optString("origin"),
+                                userAgent = c.optString("userAgent"),
+                                useWebCookies = c.optBoolean("useWebCookies"),
                                 coverUrl = c.optString("coverUrl"),
                                 sourceTag = c.optString("sourceTag"),
                                 platformName = c.optString("platformName"),
@@ -72,6 +75,9 @@ class AppStorage(context: Context) {
                     put("contentLength", t.candidate.contentLength)
                     put("durationSec", t.candidate.durationSec)
                     put("referer", t.candidate.referer)
+                    put("origin", t.candidate.origin)
+                    put("userAgent", t.candidate.userAgent)
+                    put("useWebCookies", t.candidate.useWebCookies)
                     put("coverUrl", t.candidate.coverUrl)
                     put("sourceTag", t.candidate.sourceTag)
                     put("platformName", t.candidate.platformName)

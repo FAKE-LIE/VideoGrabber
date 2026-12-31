@@ -119,24 +119,20 @@ object LogStore {
             .apply()
     }
 
+    private val userInfoRegex = Regex("""(?i)(https?://)[^/@\s]+:[^/@\s]+@""")
+    private val secretHeaderRegex =
+        Regex("""(?im)\b(set-cookie|cookie|proxy-authorization|authorization)(\s*[:=]\s*)[^\r\n]+""")
+    private val secretParamRegex = Regex(
+        """(?i)([?&][^=&#\s]*(?:token|auth|key|sig|password|passwd|secret|cookie|credential|policy)[^=&#\s]*=)[^&#\s]+"""
+    )
+    private val bearerRegex = Regex("""(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{8,}""")
+
+    // 用 lambda 拼接替换结果，避免 $ 引用写错导致崩溃
     private fun redact(input: String): String {
-        var value = input
-
-        value = value.replace(
-            Regex("(?i)(https?://)[^/@\\s]+:[^/@\\s]+@"),
-            "\${'$'}1[已隐藏]@"
-        )
-
-        value = value.replace(
-            Regex("(?i)([?&](?:token|access_token|refresh_token|auth|authorization|key|api_key|signature|sig|password|passwd|cookie)=)[^&#\\s]+"),
-            "\${'$'}1[已隐藏]"
-        )
-
-        value = value.replace(
-            Regex("(?i)(cookie|authorization|proxy-authorization)\\s*[:=]\\s*[^,;\\s]+"),
-            "\${'$'}1=[已隐藏]"
-        )
-
+        var value = userInfoRegex.replace(input) { it.groupValues[1] + "[已隐藏]@" }
+        value = secretParamRegex.replace(value) { it.groupValues[1] + "[已隐藏]" }
+        value = secretHeaderRegex.replace(value) { it.groupValues[1] + it.groupValues[2] + "[已隐藏]" }
+        value = bearerRegex.replace(value) { it.groupValues[1] + "[已隐藏]" }
         return value
     }
 }

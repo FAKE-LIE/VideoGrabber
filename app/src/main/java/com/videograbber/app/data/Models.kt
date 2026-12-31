@@ -62,7 +62,11 @@ data class VideoCandidate(
     val isEncrypted: Boolean = false,
     val useYtDlpEngine: Boolean = false,
     val ytFormatSelector: String = "",
-    val convertToGif: Boolean = false
+    val convertToGif: Boolean = false,
+    // 请求上下文：只保存非敏感信息，Cookie 不落盘
+    val origin: String = "",
+    val userAgent: String = "",
+    val useWebCookies: Boolean = false
 )
 
 data class ExtractResult(
