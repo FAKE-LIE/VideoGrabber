@@ -1,3 +1,4 @@
+
 package com.videograbber.app.ui
 
 import android.app.Application
@@ -59,6 +60,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val toast: SharedFlow<String> = _toast.asSharedFlow()
 
     private val downloadJobs = mutableMapOf<String, Job>()
+
+    /**
+     * 展开异常原因链，显示更新库隐藏的真实错误。
+     */
+    private fun describeUpdateError(error: Throwable): String {
+        val details = generateSequence(error) { it.cause }
+            .take(6)
+            .map { cause ->
+                val message = cause.message?.trim().orEmpty()
+                if (message.isBlank()) {
+                    cause.javaClass.simpleName
+                } else {
+                    "${cause.javaClass.simpleName}: $message"
+                }
+            }
+            .distinct()
+            .joinToString(" <- ")
+
+        return details.ifBlank { "未知错误" }.take(500)
+    }
 
     fun updateInput(text: String) {
         val url = VideoExtractor.extractFirstUrl(text)
@@ -186,8 +207,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
                     _toast.tryEmit(msg)
                 }.onFailure { err ->
-                    val msg =
-                        "更新失败：${err.message?.take(80) ?: "网络错误"}"
+                    val msg = "更新失败：${describeUpdateError(err)}"
 
                     _uiState.update {
                         it.copy(
@@ -201,8 +221,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _toast.tryEmit(msg)
                 }
             } catch (err: Exception) {
-                val msg =
-                    "更新失败：${err.message?.take(80) ?: "未知错误"}"
+                val msg = "更新失败：${describeUpdateError(err)}"
 
                 _uiState.update {
                     it.copy(
