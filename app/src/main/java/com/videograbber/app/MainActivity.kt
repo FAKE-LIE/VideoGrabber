@@ -99,6 +99,9 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    // Android 7–9 保存到相册需要存储权限
+                    notifLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 }
                 vm.toast.collect { msg -> snackbarHostState.showSnackbar(msg) }
             }
