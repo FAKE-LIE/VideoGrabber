@@ -128,6 +128,8 @@ flowchart LR
 4. 多个平台可以追加到同一个文件里，但总大小仍不能超过 1 MiB。
 
 > 如果手里是浏览器 JSON 或 Cookie 请求头，可以用 [Cookie 转换器](https://fake-lie.github.io/cookie-converter/) 转成 Netscape `cookies.txt`。
+>
+> **不知道怎么提取？** 在 App 的 **设置 → GitHub Cookie 管理** 里点「**不知道怎么提取？点这里！**」，会打开 [Cookie 转换器](https://github.com/FAKE-LIE/cookie-converter) 仓库。Cookie 转换器 Android 版内置网页提取器，可以打开网站、登录后一键提取当前页面 Cookie。
 
 ### 2. 上传到 GitHub 私密仓库
 

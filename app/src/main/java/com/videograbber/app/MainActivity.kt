@@ -61,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -323,6 +324,7 @@ private fun SettingsDialog(
     var preferredQuality by remember { mutableStateOf(settings.preferredQuality) }
     var xGifMode by remember { mutableStateOf(settings.xGifMode) }
     var githubToken by remember { mutableStateOf("") }
+    val uriHandler = LocalUriHandler.current
 
     val formattedCookieTime = cookieLastUpdatedAt?.let {
         java.text.SimpleDateFormat(
@@ -448,6 +450,14 @@ private fun SettingsDialog(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
+
+                    TextButton(
+                        onClick = {
+                            uriHandler.openUri("https://github.com/FAKE-LIE/cookie-converter")
+                        }
+                    ) {
+                        Text("不知道怎么提取？点这里！")
+                    }
 
                     Text(
                         if (cookieTokenSaved) {
