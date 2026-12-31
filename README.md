@@ -2,8 +2,8 @@
 
 > 一款**全中文、简洁易懂的原生安卓原媒体抓取与保存工具**——支持 **X（视频 / GIF 动图 / 高清原图）、YouTube、TikTok、抖音、B站** 等主流平台的**公开、无 DRM** 原画质保存。
 
-[![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B-10B981?style=flat-square)](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.0.3)
-[![Version](https://img.shields.io/badge/Release-v2.0.3-06B6D4?style=flat-square)](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.0.3)
+[![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B-10B981?style=flat-square)](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.0.4)
+[![Version](https://img.shields.io/badge/Release-v2.0.4-06B6D4?style=flat-square)](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.0.4)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-06B6D4?style=flat-square)](https://developer.android.com/compose)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](./LICENSE)
@@ -12,14 +12,14 @@
 
 ---
 
-## ⬇️ 下载安装（v2.0.3）
+## ⬇️ 下载安装（v2.0.4）
 
-点击下方链接直接下载安装包（Android 7.0+ 直接安装，正式签名；从 v2.0.1 及更早版本升级需先卸载旧版），也可查看 [Releases v2.0.3](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.0.3)：
+点击下方链接直接下载安装包（Android 7.0+ 直接安装，正式签名；从 v2.0.1 及更早版本升级需先卸载旧版），也可查看 [Releases v2.0.4](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.0.4)：
 
 | 安装包 | 适用设备 | 大小 | SHA-256 |
 | --- | --- | --- | --- |
-| [**`VideoGrabber-v2.0.3-arm64-v8a-zh-CN.apk`**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.0.3/VideoGrabber-v2.0.3-arm64-v8a-zh-CN.apk)（推荐） | 绝大多数现代 64 位安卓手机 | 63.1 MB | `1fa327d7234ff498dcfb467d5e0be35a1bcff0f8b5e558261ce23a6fb6f2b6b1` |
-| [**`VideoGrabber-v2.0.3-armeabi-v7a-zh-CN.apk`**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.0.3/VideoGrabber-v2.0.3-armeabi-v7a-zh-CN.apk) | 较老的 32 位安卓设备 | 56.8 MB | `d720440f521bf72a53d757001060f5e269cf6b6508ac19470e04c3acc5e4574a` |
+| [**`VideoGrabber-v2.0.4-arm64-v8a-zh-CN.apk`**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.0.4/VideoGrabber-v2.0.4-arm64-v8a-zh-CN.apk)（推荐） | 绝大多数现代 64 位安卓手机 | 63.1 MB | `425e4620b6c93b9b8508071c615d18a1eac2716924148f1836830a9bb333f7c6` |
+| [**`VideoGrabber-v2.0.4-armeabi-v7a-zh-CN.apk`**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.0.4/VideoGrabber-v2.0.4-armeabi-v7a-zh-CN.apk) | 较老的 32 位安卓设备 | 56.8 MB | `a960888579a660be733a321362dc3a6c5c06bf301beddbc5c40183bf0041c599` |
 
 > 历史轻量版本 [v1.0.0（约 16 MB，仅直链/M3U8/B站）](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v1.0.0) 仍保留在 Releases 中。
 
@@ -76,6 +76,8 @@ flowchart LR
 4. **右上角设置**：支持切换解析引擎策略（智能自动 / 强制 yt-dlp / 仅原生轻量）、默认优先画质、X GIF 保存方式、M3U8 并发线程数、仅 Wi-Fi 下载，以及 **一键在线更新 `yt-dlp` 核心引擎**。
 
 ---
+
+**运行日志**（v2.0.4）：可查看、复制、分享和清空，最多保留 1000 条，常见敏感信息会自动隐藏；分享前请自行检查。
 
 ## ❓ 常见问题
 
