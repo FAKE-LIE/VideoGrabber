@@ -44,6 +44,7 @@ data class MainUiState(
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val storage = AppStorage(app)
+
     private val _uiState = MutableStateFlow(
         MainUiState(
             history = storage.loadHistory(),
@@ -51,6 +52,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             settings = storage.loadSettings()
         )
     )
+
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     private val _toast = MutableSharedFlow<String>(extraBufferCapacity = 12)
@@ -61,22 +63,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateInput(text: String) {
         val url = VideoExtractor.extractFirstUrl(text)
         val platform = if (url != null) VideoExtractor.detectPlatform(url) else ""
-        _uiState.update { it.copy(inputUrl = text, detectedPlatform = platform) }
+        _uiState.update {
+            it.copy(inputUrl = text, detectedPlatform = platform)
+        }
     }
 
     fun clearInput() {
-        _uiState.update { it.copy(inputUrl = "", detectedPlatform = "", extractResult = null) }
+        _uiState.update {
+            it.copy(inputUrl = "", detectedPlatform = "", extractResult = null)
+        }
     }
 
     fun parseCurrentInput() {
         val raw = _uiState.value.inputUrl.trim()
+
         if (raw.isBlank()) {
             _toast.tryEmit("请先粘贴视频、GIF 或图片链接")
             return
         }
+
         val settings = _uiState.value.settings
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isExtracting = true, extractResult = null) }
+            _uiState.update {
+                it.copy(isExtracting = true, extractResult = null)
+            }
+
             val result = VideoExtractor.extract(
                 context = getApplication(),
                 rawInput = raw,
@@ -85,9 +97,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 preferredQuality = settings.preferredQuality,
                 xGifMode = settings.xGifMode
             )
-            // Refresh yt-dlp status if it was initialized during extraction
+
             if (YtDlpEngine.isInitialized()) {
                 val ver = YtDlpEngine.getVersion(getApplication())
+
                 _uiState.update {
                     it.copy(
                         ytDlpStatus = it.ytDlpStatus.copy(
@@ -100,86 +113,142 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
 
             _uiState.update { state ->
-                val newHistory = if (result.errorMessage == null && result.candidates.isNotEmpty()) {
-                    val item = ParseHistoryItem(
-                        url = result.sourceUrl,
-                        title = result.pageTitle.ifBlank { result.sourceUrl },
-                        count = result.candidates.size,
-                        platformName = result.platformName
-                    )
-                    (listOf(item) + state.history.filterNot { it.url == item.url }).take(20)
-                        .also(storage::saveHistory)
-                } else state.history
-                state.copy(isExtracting = false, extractResult = result, history = newHistory)
+                val newHistory =
+                    if (result.errorMessage == null && result.candidates.isNotEmpty()) {
+                        val item = ParseHistoryItem(
+                            url = result.sourceUrl,
+                            title = result.pageTitle.ifBlank { result.sourceUrl },
+                            count = result.candidates.size,
+                            platformName = result.platformName
+                        )
+
+                        (listOf(item) + state.history.filterNot {
+                            it.url == item.url
+                        }).take(20).also(storage::saveHistory)
+                    } else {
+                        state.history
+                    }
+
+                state.copy(
+                    isExtracting = false,
+                    extractResult = result,
+                    history = newHistory
+                )
             }
+
             when {
-                result.errorMessage != null -> _toast.tryEmit(result.errorMessage)
-                result.candidates.isEmpty() -> _toast.tryEmit(result.tipMessage ?: "未提取到地址，可试试「网页嗅探」")
-                else -> _toast.tryEmit("已发现 ${result.candidates.size} 个可下载媒体")
+                result.errorMessage != null ->
+                    _toast.tryEmit(result.errorMessage)
+
+                result.candidates.isEmpty() ->
+                    _toast.tryEmit(
+                        result.tipMessage ?: "未提取到地址，可试试「网页嗅探」"
+                    )
+
+                else ->
+                    _toast.tryEmit("已发现 ${result.candidates.size} 个可下载媒体")
             }
         }
     }
 
+    /**
+     * 手动更新 yt-dlp。
+     * 不再在应用启动时自动更新。
+     */
     fun updateYtDlpEngine() {
         if (_uiState.value.ytDlpStatus.updating) return
+
         viewModelScope.launch {
             _uiState.update {
-                it.copy(ytDlpStatus = it.ytDlpStatus.copy(updating = true, message = "正在连接更新 yt-dlp..."))
+                it.copy(
+                    ytDlpStatus = it.ytDlpStatus.copy(
+                        updating = true,
+                        message = "正在连接更新 yt-dlp..."
+                    )
+                )
             }
-            val res = YtDlpEngine.updateEngine(getApplication())
-            res.onSuccess { msg ->
-                val ver = YtDlpEngine.getVersion(getApplication())
+
+            try {
+                val res = YtDlpEngine.updateEngine(getApplication())
+
+                res.onSuccess { msg ->
+                    val ver = YtDlpEngine.getVersion(getApplication())
+
+                    _uiState.update {
+                        it.copy(
+                            ytDlpStatus = YtDlpStatus(
+                                initialized = true,
+                                version = ver,
+                                message = msg
+                            )
+                        )
+                    }
+
+                    _toast.tryEmit(msg)
+                }.onFailure { err ->
+                    val msg =
+                        "更新失败：${err.message?.take(80) ?: "网络错误"}"
+
+                    _uiState.update {
+                        it.copy(
+                            ytDlpStatus = it.ytDlpStatus.copy(
+                                updating = false,
+                                message = msg
+                            )
+                        )
+                    }
+
+                    _toast.tryEmit(msg)
+                }
+            } catch (err: Exception) {
+                val msg =
+                    "更新失败：${err.message?.take(80) ?: "未知错误"}"
+
                 _uiState.update {
                     it.copy(
-                        ytDlpStatus = YtDlpStatus(
-                            initialized = true,
-                            version = ver,
+                        ytDlpStatus = it.ytDlpStatus.copy(
+                            updating = false,
                             message = msg
                         )
                     )
                 }
+
                 _toast.tryEmit(msg)
-            }.onFailure { err ->
-                val msg = "更新失败：${err.message?.take(80) ?: "网络错误"}"
+            } finally {
                 _uiState.update {
-                    it.copy(ytDlpStatus = it.ytDlpStatus.copy(updating = false, message = msg))
+                    it.copy(
+                        ytDlpStatus = it.ytDlpStatus.copy(
+                            updating = false
+                        )
+                    )
                 }
-                _toast.tryEmit(msg)
             }
-        }
-    }
-
-    init {
-        autoUpdateYtDlp()
-    }
-
-    // 打开应用时静默更新 yt-dlp：成功后 24 小时内不再检查，失败不弹提示
-    private fun autoUpdateYtDlp() {
-        val prefs = getApplication<Application>().getSharedPreferences("ytdlp_auto", Context.MODE_PRIVATE)
-        if (System.currentTimeMillis() - prefs.getLong("last_ok", 0L) < 24 * 60 * 60 * 1000L) return
-        if (_uiState.value.settings.wifiOnly && !isOnWifi()) return
-        _uiState.update { it.copy(ytDlpStatus = it.ytDlpStatus.copy(updating = true)) }
-        viewModelScope.launch {
-            val res = YtDlpEngine.updateEngine(getApplication())
-            if (res.isSuccess) prefs.edit().putLong("last_ok", System.currentTimeMillis()).apply()
-            _uiState.update { it.copy(ytDlpStatus = it.ytDlpStatus.copy(updating = false)) }
         }
     }
 
     fun openInSniffer(url: String) {
         val extracted = VideoExtractor.extractFirstUrl(url) ?: url.trim()
-        _uiState.update { it.copy(snifferUrl = extracted) }
+        _uiState.update {
+            it.copy(snifferUrl = extracted)
+        }
     }
 
     fun addSniffedVideo(candidate: VideoCandidate) {
         _uiState.update { state ->
-            if (state.sniffedVideos.any { it.url == candidate.url }) state
-            else state.copy(sniffedVideos = listOf(candidate) + state.sniffedVideos)
+            if (state.sniffedVideos.any { it.url == candidate.url }) {
+                state
+            } else {
+                state.copy(
+                    sniffedVideos = listOf(candidate) + state.sniffedVideos
+                )
+            }
         }
     }
 
     fun clearSniffedVideos() {
-        _uiState.update { it.copy(sniffedVideos = emptyList()) }
+        _uiState.update {
+            it.copy(sniffedVideos = emptyList())
+        }
     }
 
     fun startDownload(candidate: VideoCandidate) {
@@ -187,43 +256,68 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _toast.tryEmit("该媒体为加密或 DRM 内容，暂不支持解密下载")
             return
         }
+
         if (_uiState.value.settings.wifiOnly && !isOnWifi()) {
-            _toast.tryEmit("当前已开启「仅 Wi-Fi 下载」，请连接 Wi-Fi 或在设置中关闭")
+            _toast.tryEmit(
+                "当前已开启「仅 Wi-Fi 下载」，请连接 Wi-Fi 或在设置中关闭"
+            )
             return
         }
-        val fileName = VideoExtractor.sanitizeFileName(candidate.title, candidate.streamType.ext)
+
+        val fileName = VideoExtractor.sanitizeFileName(
+            candidate.title,
+            candidate.streamType.ext
+        )
+
         val task = DownloadTask(
             candidate = candidate,
             fileName = fileName,
             totalBytes = candidate.contentLength,
             status = DownloadStatus.QUEUED
         )
-        _uiState.update { it.copy(activeTasks = listOf(task) + it.activeTasks) }
+
+        _uiState.update {
+            it.copy(activeTasks = listOf(task) + it.activeTasks)
+        }
+
         _toast.tryEmit("已加入下载：$fileName")
         launchDownloadJob(task)
     }
 
     fun downloadAll(candidates: List<VideoCandidate>) {
         val valid = candidates.filterNot { it.isEncrypted }
+
         if (valid.isEmpty()) {
             _toast.tryEmit("没有可下载的非加密媒体")
             return
         }
+
         if (_uiState.value.settings.wifiOnly && !isOnWifi()) {
-            _toast.tryEmit("当前已开启「仅 Wi-Fi 下载」，请连接 Wi-Fi 或在设置中关闭")
+            _toast.tryEmit(
+                "当前已开启「仅 Wi-Fi 下载」，请连接 Wi-Fi 或在设置中关闭"
+            )
             return
         }
-        // 对于 X 多图/动图混合推文，自动去重避免同 URL 重复下载
-        val deduped = valid.distinctBy { "${it.url}_${it.convertToGif}_${it.ytFormatSelector}" }
-        deduped.forEach { startDownload(it) }
+
+        val deduped = valid.distinctBy {
+            "${it.url}_${it.convertToGif}_${it.ytFormatSelector}"
+        }
+
+        deduped.forEach {
+            startDownload(it)
+        }
+
         _toast.tryEmit("已批量加入 ${deduped.size} 个下载任务")
     }
 
     fun retryDownload(task: DownloadTask) {
         if (_uiState.value.settings.wifiOnly && !isOnWifi()) {
-            _toast.tryEmit("当前已开启「仅 Wi-Fi 下载」，请连接 Wi-Fi 或在设置中关闭")
+            _toast.tryEmit(
+                "当前已开启「仅 Wi-Fi 下载」，请连接 Wi-Fi 或在设置中关闭"
+            )
             return
         }
+
         val reset = task.copy(
             status = DownloadStatus.QUEUED,
             downloadedBytes = 0L,
@@ -234,42 +328,75 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             statusDetail = "",
             errorMessage = ""
         )
+
         _uiState.update { state ->
-            state.copy(activeTasks = state.activeTasks.map { if (it.id == task.id) reset else it })
+            state.copy(
+                activeTasks = state.activeTasks.map {
+                    if (it.id == task.id) reset else it
+                }
+            )
         }
+
         launchDownloadJob(reset)
     }
 
     fun cancelDownload(taskId: String) {
         DownloadEngine.cancelNativeProcess(taskId)
         downloadJobs.remove(taskId)?.cancel()
+
         _uiState.update { state ->
-            state.copy(activeTasks = state.activeTasks.filterNot { it.id == taskId })
+            state.copy(
+                activeTasks = state.activeTasks.filterNot {
+                    it.id == taskId
+                }
+            )
         }
+
         _toast.tryEmit("已取消下载")
     }
 
     fun deleteCompleted(task: DownloadTask, deleteFile: Boolean) {
         if (deleteFile && task.savedUri.isNotBlank()) {
             runCatching {
-                getApplication<Application>().contentResolver.delete(Uri.parse(task.savedUri), null, null)
+                getApplication<Application>().contentResolver.delete(
+                    Uri.parse(task.savedUri),
+                    null,
+                    null
+                )
             }
         }
-        val next = _uiState.value.completedTasks.filterNot { it.id == task.id }
+
+        val next = _uiState.value.completedTasks.filterNot {
+            it.id == task.id
+        }
+
         storage.saveCompleted(next)
-        _uiState.update { it.copy(completedTasks = next) }
-        _toast.tryEmit(if (deleteFile) "已删除记录与本地文件" else "已移除下载记录")
+
+        _uiState.update {
+            it.copy(completedTasks = next)
+        }
+
+        _toast.tryEmit(
+            if (deleteFile) "已删除记录与本地文件" else "已移除下载记录"
+        )
     }
 
     fun clearHistory() {
         storage.saveHistory(emptyList())
-        _uiState.update { it.copy(history = emptyList()) }
+
+        _uiState.update {
+            it.copy(history = emptyList())
+        }
+
         _toast.tryEmit("已清空解析历史")
     }
 
     fun updateSettings(settings: AppSettings) {
         storage.saveSettings(settings)
-        _uiState.update { it.copy(settings = settings) }
+
+        _uiState.update {
+            it.copy(settings = settings)
+        }
     }
 
     fun showToast(msg: String) {
@@ -278,6 +405,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun launchDownloadJob(task: DownloadTask) {
         val settings = _uiState.value.settings
+
         val job = viewModelScope.launch {
             val result = DownloadEngine.runDownload(
                 context = getApplication(),
@@ -287,31 +415,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 onUpdate = { updated ->
                     _uiState.update { state ->
                         state.copy(
-                            activeTasks = state.activeTasks.map { if (it.id == updated.id) updated else it }
+                            activeTasks = state.activeTasks.map {
+                                if (it.id == updated.id) updated else it
+                            }
                         )
                     }
                 }
             )
+
             downloadJobs.remove(task.id)
+
             if (result.status == DownloadStatus.COMPLETED) {
-                val nextCompleted = listOf(result) + _uiState.value.completedTasks
+                val nextCompleted =
+                    listOf(result) + _uiState.value.completedTasks
+
                 storage.saveCompleted(nextCompleted)
+
                 _uiState.update { state ->
                     state.copy(
-                        activeTasks = state.activeTasks.filterNot { it.id == result.id },
+                        activeTasks = state.activeTasks.filterNot {
+                            it.id == result.id
+                        },
                         completedTasks = nextCompleted
                     )
                 }
+
                 _toast.tryEmit("已保存：${result.fileName}")
             }
         }
+
         downloadJobs[task.id] = job
     }
 
     private fun isOnWifi(): Boolean {
-        val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val cm = getApplication<Application>()
+            .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
         val net = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(net) ?: return false
-        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 }
