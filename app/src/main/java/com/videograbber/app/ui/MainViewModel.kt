@@ -10,16 +10,21 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.videograbber.app.data.AppSettings
 import com.videograbber.app.data.AppStorage
+import com.videograbber.app.data.CookieSecureStorage
 import com.videograbber.app.data.DownloadStatus
 import com.videograbber.app.data.DownloadTask
 import com.videograbber.app.data.ExtractResult
+import com.videograbber.app.data.GitHubCookieRepository
 import com.videograbber.app.data.LogStore
 import com.videograbber.app.data.ParseHistoryItem
+import com.videograbber.app.data.TokenSecureStorage
 import com.videograbber.app.data.VideoCandidate
 import com.videograbber.app.data.YtDlpStatus
 import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.extract.VideoExtractor
 import com.videograbber.app.extract.YtDlpEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +34,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class MainUiState(
     val inputUrl: String = "",
@@ -41,17 +47,34 @@ data class MainUiState(
     val sniffedVideos: List<VideoCandidate> = emptyList(),
     val snifferUrl: String = "",
     val settings: AppSettings = AppSettings(),
-    val ytDlpStatus: YtDlpStatus = YtDlpStatus()
+    val ytDlpStatus: YtDlpStatus = YtDlpStatus(),
+
+    // GitHub Cookie management state
+    val cookieTokenSaved: Boolean = false,
+    val cookieSaved: Boolean = false,
+    val cookieBusy: Boolean = false,
+    val cookieConnectionMessage: String =
+        "尚未测试连接 / Connection not tested",
+    val cookieLastUpdatedAt: Long? = null
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
+
     private val storage = AppStorage(app)
+
+    private val tokenStorage = TokenSecureStorage(app)
+
+    private val cookieStorage = CookieSecureStorage(app)
+
+    private val cookieRepository = GitHubCookieRepository(app)
 
     private val _uiState = MutableStateFlow(
         MainUiState(
             history = storage.loadHistory(),
             completedTasks = storage.loadCompleted(),
-            settings = storage.loadSettings()
+            settings = storage.loadSettings(),
+            cookieTokenSaved = tokenStorage.hasToken(),
+            cookieSaved = cookieStorage.hasCookies()
         )
     )
 
@@ -96,6 +119,356 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         return details.ifBlank { "未知错误" }.take(500)
     }
+
+    // ---------------------------------------------------------
+    // GitHub Cookie management
+    // ---------------------------------------------------------
+
+    /**
+     * Securely saves the GitHub Token.
+     * Token is encrypted with Android Keystore.
+     */
+    fun saveGitHubToken(token: String) {
+        if (_uiState.value.cookieBusy) return
+
+        val normalizedToken = token.trim()
+
+        if (normalizedToken.isBlank()) {
+            _toast.tryEmit(
+                "请输入 GitHub Token / Please enter a GitHub Token"
+            )
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                cookieBusy = true,
+                cookieConnectionMessage =
+                    "正在安全保存 Token / Saving Token securely..."
+            )
+        }
+
+        launchCookieOperation {
+            try {
+                withContext(Dispatchers.IO) {
+                    tokenStorage.saveToken(normalizedToken)
+                }
+
+                _uiState.update {
+                    it.copy(
+                        cookieTokenSaved = true,
+                        cookieBusy = false,
+                        cookieConnectionMessage =
+                            "Token 已加密保存 / Token saved securely"
+                    )
+                }
+
+                _toast.tryEmit(
+                    "Token 已安全保存 / Token saved securely"
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        cookieBusy = false,
+                        cookieConnectionMessage =
+                            "Token 保存失败 / Failed to save Token"
+                    )
+                }
+
+                _toast.tryEmit(
+                    "Token 保存失败，请检查后重试 / Failed to save Token"
+                )
+            }
+        }
+    }
+
+    /**
+     * Deletes the locally encrypted GitHub Token.
+     */
+    fun deleteGitHubToken() {
+        if (_uiState.value.cookieBusy) return
+
+        _uiState.update {
+            it.copy(
+                cookieBusy = true,
+                cookieConnectionMessage =
+                    "正在删除 Token / Deleting Token..."
+            )
+        }
+
+        launchCookieOperation {
+            try {
+                withContext(Dispatchers.IO) {
+                    tokenStorage.deleteToken()
+                }
+
+                _uiState.update {
+                    it.copy(
+                        cookieTokenSaved = false,
+                        cookieBusy = false,
+                        cookieConnectionMessage =
+                            "Token 已删除 / Token deleted"
+                    )
+                }
+
+                _toast.tryEmit(
+                    "Token 已删除 / Token deleted"
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        cookieBusy = false,
+                        cookieConnectionMessage =
+                            "Token 删除失败 / Failed to delete Token"
+                    )
+                }
+
+                _toast.tryEmit(
+                    "Token 删除失败 / Failed to delete Token"
+                )
+            }
+        }
+    }
+
+    /**
+     * Tests access to the private GitHub Cookie repository.
+     */
+    fun testGitHubCookieConnection() {
+        if (_uiState.value.cookieBusy) return
+
+        if (!_uiState.value.cookieTokenSaved) {
+            _uiState.update {
+                it.copy(
+                    cookieConnectionMessage =
+                        "请先保存 Token / Please save a Token first"
+                )
+            }
+
+            _toast.tryEmit(
+                "请先保存 GitHub Token / Please save a GitHub Token first"
+            )
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                cookieBusy = true,
+                cookieConnectionMessage =
+                    "正在测试 GitHub 连接 / Testing GitHub connection..."
+            )
+        }
+
+        launchCookieOperation {
+            try {
+                val result = cookieRepository.testConnection()
+
+                val message = if (result.success) {
+                    "连接成功 / Connected successfully"
+                } else {
+                    "连接失败 / Connection failed：${result.message}"
+                }
+
+                _uiState.update {
+                    it.copy(
+                        cookieBusy = false,
+                        cookieConnectionMessage = message
+                    )
+                }
+
+                _toast.tryEmit(message)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        cookieBusy = false,
+                        cookieConnectionMessage =
+                            "连接异常 / Connection error"
+                    )
+                }
+
+                _toast.tryEmit(
+                    "GitHub 连接异常 / GitHub connection error"
+                )
+            }
+        }
+    }
+
+    /**
+     * Downloads, validates and encrypts cookies.txt.
+     */
+    fun updateGitHubCookies() {
+        if (_uiState.value.cookieBusy) return
+
+        if (!_uiState.value.cookieTokenSaved) {
+            _uiState.update {
+                it.copy(
+                    cookieConnectionMessage =
+                        "请先保存 Token / Please save a Token first"
+                )
+            }
+
+            _toast.tryEmit(
+                "请先保存 GitHub Token / Please save a GitHub Token first"
+            )
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                cookieBusy = true,
+                cookieConnectionMessage =
+                    "正在下载 Cookie / Downloading cookies..."
+            )
+        }
+
+        launchCookieOperation {
+            try {
+                val result = cookieRepository.downloadAndSaveCookies()
+
+                result.fold(
+                    onSuccess = { size ->
+                        val now = System.currentTimeMillis()
+
+                        _uiState.update {
+                            it.copy(
+                                cookieSaved = true,
+                                cookieBusy = false,
+                                cookieLastUpdatedAt = now,
+                                cookieConnectionMessage =
+                                    "Cookie 更新成功 / Cookies updated successfully"
+                            )
+                        }
+
+                        _toast.tryEmit(
+                            "Cookie 更新成功，文件大小：${size} 字节 / Cookies updated: $size bytes"
+                        )
+                    },
+                    onFailure = { error ->
+                        val detail = error.message
+                            ?: "未知错误 / Unknown error"
+
+                        _uiState.update {
+                            it.copy(
+                                cookieBusy = false,
+                                cookieConnectionMessage =
+                                    "Cookie 更新失败 / Update failed：$detail"
+                            )
+                        }
+
+                        _toast.tryEmit(
+                            "Cookie 更新失败 / Cookie update failed：$detail"
+                        )
+                    }
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        cookieBusy = false,
+                        cookieConnectionMessage =
+                            "Cookie 更新异常 / Cookie update error"
+                    )
+                }
+
+                _toast.tryEmit(
+                    "Cookie 更新异常 / Cookie update error"
+                )
+            }
+        }
+    }
+
+    /**
+     * Deletes locally encrypted cookies.
+     * Does not delete the GitHub Token.
+     */
+    fun deleteGitHubCookies() {
+        if (_uiState.value.cookieBusy) return
+
+        _uiState.update {
+            it.copy(
+                cookieBusy = true,
+                cookieConnectionMessage =
+                    "正在删除本地 Cookie / Deleting local cookies..."
+            )
+        }
+
+        launchCookieOperation {
+            try {
+                val result = cookieRepository.deleteSavedCookies()
+
+                result.fold(
+                    onSuccess = {
+                        _uiState.update {
+                            it.copy(
+                                cookieSaved = false,
+                                cookieBusy = false,
+                                cookieLastUpdatedAt = null,
+                                cookieConnectionMessage =
+                                    "本地 Cookie 已删除 / Local cookies deleted"
+                            )
+                        }
+
+                        _toast.tryEmit(
+                            "本地 Cookie 已删除 / Local cookies deleted"
+                        )
+                    },
+                    onFailure = {
+                        _uiState.update {
+                            it.copy(
+                                cookieBusy = false,
+                                cookieConnectionMessage =
+                                    "Cookie 删除失败 / Failed to delete cookies"
+                            )
+                        }
+
+                        _toast.tryEmit(
+                            "Cookie 删除失败 / Failed to delete cookies"
+                        )
+                    }
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        cookieBusy = false,
+                        cookieConnectionMessage =
+                            "Cookie 删除异常 / Cookie deletion error"
+                    )
+                }
+
+                _toast.tryEmit(
+                    "Cookie 删除异常 / Cookie deletion error"
+                )
+            }
+        }
+    }
+
+    /**
+     * Runs one Cookie operation and always releases the shared busy state,
+     * including when the coroutine is cancelled.
+     */
+    private fun launchCookieOperation(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                _uiState.update {
+                    if (it.cookieBusy) it.copy(cookieBusy = false) else it
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Existing application functions
+    // ---------------------------------------------------------
 
     fun updateInput(text: String) {
         val url = VideoExtractor.extractFirstUrl(text)

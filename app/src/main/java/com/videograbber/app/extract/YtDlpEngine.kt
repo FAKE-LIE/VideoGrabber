@@ -2,6 +2,7 @@
 package com.videograbber.app.extract
 
 import android.content.Context
+import com.videograbber.app.data.CookieSecureStorage
 import com.videograbber.app.data.ExtractResult
 import com.videograbber.app.data.PreferredQuality
 import com.videograbber.app.data.VideoCandidate
@@ -16,6 +17,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
 /**
  * 本地 yt-dlp + FFmpeg 引擎封装。
@@ -24,6 +27,7 @@ import java.io.File
  * 合规说明：拒绝 DRM 保护格式，不提供 DRM 解密或绕过功能。
  */
 object YtDlpEngine {
+
     private val initMutex = Mutex()
 
     @Volatile
@@ -38,6 +42,7 @@ object YtDlpEngine {
 
                 runCatching {
                     val appCtx = context.applicationContext
+                    cleanupStaleCookieFiles(appCtx)
                     YoutubeDL.getInstance().init(appCtx)
                     FFmpeg.getInstance().init(appCtx)
                     isReady = true
@@ -46,6 +51,77 @@ object YtDlpEngine {
         }
 
     fun isInitialized(): Boolean = isReady
+
+    /**
+     * 清理上一次进程异常结束后遗留的 Cookie 明文临时文件。
+     *
+     * 只处理 noBackupFilesDir/ytdlp-cookie-temp 目录中符合
+     * cookies-*.txt 命名规则的普通文件，不触碰加密 Cookie 存储。
+     * 如果残留文件无法删除，则阻止引擎初始化，避免继续运行时忽略
+     * 已知的明文 Cookie 残留。
+     */
+    private fun cleanupStaleCookieFiles(context: Context) {
+        val noBackupDir = context.noBackupFilesDir.canonicalFile
+        val tempDir = File(noBackupDir, "ytdlp-cookie-temp")
+
+        if (!tempDir.exists()) return
+
+        val canonicalTempDir = tempDir.canonicalFile
+        val expectedPath = File(noBackupDir, "ytdlp-cookie-temp").canonicalPath
+
+        if (!tempDir.isDirectory || canonicalTempDir.path != expectedPath) {
+            throw IOException(
+                "Cookie 临时目录路径异常 / Cookie temporary directory path is invalid"
+            )
+        }
+
+        val staleFiles = tempDir.listFiles()
+            ?: throw IOException(
+                "无法读取 Cookie 临时目录 / Cannot read Cookie temporary directory"
+            )
+
+        staleFiles
+            .filter { file ->
+                file.name.startsWith("cookies-") &&
+                    file.name.endsWith(".txt") &&
+                    file.isFile &&
+                    file.canonicalFile.parentFile == canonicalTempDir
+            }
+            .forEach { file ->
+                // 尽力覆盖旧明文；覆盖不构成可靠的安全擦除保证。
+                runCatching {
+                    FileOutputStream(file).use { output ->
+                        val zeros = ByteArray(8192)
+                        var remaining = file.length()
+
+                        while (remaining > 0L) {
+                            val count = minOf(
+                                zeros.size.toLong(),
+                                remaining
+                            ).toInt()
+
+                            output.write(zeros, 0, count)
+                            remaining -= count
+                        }
+
+                        output.flush()
+                        output.fd.sync()
+                        zeros.fill(0)
+                    }
+                }
+
+                if (!file.delete() && file.exists()) {
+                    throw IOException(
+                        "无法删除残留 Cookie 临时文件 / Failed to delete stale Cookie temporary file"
+                    )
+                }
+            }
+
+        // 目录为空时一并删除；目录删除失败不影响后续重新创建。
+        if (tempDir.exists() && tempDir.list()?.isEmpty() == true) {
+            tempDir.delete()
+        }
+    }
 
     suspend fun getVersion(context: Context): String =
         withContext(Dispatchers.IO) {
@@ -86,6 +162,106 @@ object YtDlpEngine {
             }
         }
 
+    /**
+     * 在 yt-dlp 任务期间临时解密 Cookie。
+     *
+     * Cookie 原始加密文件始终保留在安全存储中。
+     * 临时明文文件放在应用私有的 noBackupFilesDir 中。
+     * 每个任务使用独立临时文件，避免并发任务互相覆盖。
+     *
+     * 任务结束后尽力覆盖并删除临时文件，同时清理内存中的明文数组。
+     */
+    private inline fun <T> withDecryptedCookieFile(
+        context: Context,
+        block: (File?) -> T
+    ): T {
+
+        val storage = CookieSecureStorage(
+            context.applicationContext
+        )
+
+        val plaintext = storage.readCookies()
+            ?: return block(null)
+
+        var tempFile: File? = null
+
+        try {
+            val tempDir = File(
+                context.applicationContext.noBackupFilesDir,
+                "ytdlp-cookie-temp"
+            )
+
+            if (!tempDir.exists() && !tempDir.mkdirs()) {
+                throw IOException(
+                    "无法创建 Cookie 临时目录 / Failed to create Cookie temporary directory"
+                )
+            }
+
+            if (!tempDir.isDirectory) {
+                throw IOException(
+                    "Cookie 临时目录不可用 / Cookie temporary directory is unavailable"
+                )
+            }
+
+            val file = File.createTempFile(
+                "cookies-",
+                ".txt",
+                tempDir
+            )
+
+            tempFile = file
+
+            if (!file.setReadable(false, false) ||
+                !file.setReadable(true, true)
+            ) {
+                throw IOException(
+                    "无法设置 Cookie 临时文件权限 / Failed to set Cookie temporary file permissions"
+                )
+            }
+
+            FileOutputStream(file).use { output ->
+                output.write(plaintext)
+                output.flush()
+                output.fd.sync()
+            }
+
+            return block(file)
+
+        } finally {
+
+            plaintext.fill(0)
+
+            tempFile?.let { file ->
+                if (file.exists()) {
+
+                    // 尽力覆盖临时明文，不将其视为可靠的安全擦除保证。
+                    runCatching {
+                        FileOutputStream(file).use { output ->
+                            val zeros = ByteArray(8192)
+                            var remaining = file.length()
+
+                            while (remaining > 0L) {
+                                val count = minOf(
+                                    zeros.size.toLong(),
+                                    remaining
+                                ).toInt()
+
+                                output.write(zeros, 0, count)
+                                remaining -= count
+                            }
+
+                            output.flush()
+                            output.fd.sync()
+                            zeros.fill(0)
+                        }
+                    }
+
+                    file.delete()
+                }
+            }
+        }
+    }
+
     suspend fun extractInfo(
         context: Context,
         url: String,
@@ -112,9 +288,24 @@ object YtDlpEngine {
         }
 
         val output = runCatching {
-            YoutubeDL.getInstance()
-                .execute(req, "probe_${System.currentTimeMillis()}")
-                .out
+
+            withDecryptedCookieFile(context) { cookieFile ->
+
+                if (cookieFile != null) {
+                    req.addOption(
+                        "--cookies",
+                        cookieFile.absolutePath
+                    )
+                }
+
+                YoutubeDL.getInstance()
+                    .execute(
+                        req,
+                        "probe_${System.currentTimeMillis()}"
+                    )
+                    .out
+            }
+
         }.getOrElse { err ->
 
             val msg = err.message.orEmpty()
@@ -389,31 +580,41 @@ object YtDlpEngine {
             addOption("-o", outTemplate)
         }
 
-        val resp = YoutubeDL.getInstance().execute(req, processId) {
-                progress, etaInSeconds, line ->
+        val resp = withDecryptedCookieFile(context) { cookieFile ->
 
-            val p = progress.coerceIn(0f, 100f)
-
-            val detail = buildString {
-                if (
-                    line.contains("[Merger]", true) ||
-                    line.contains("[ffmpeg]", true)
-                ) {
-                    append("正在合并音视频...")
-                } else {
-                    if (p > 0f) {
-                        append("${p.toInt()}%")
-                    }
-
-                    if (etaInSeconds > 0) {
-                        append(" · 剩余 ${etaInSeconds}s")
-                    }
-                }
-            }.ifBlank {
-                "正在拉取数据..."
+            if (cookieFile != null) {
+                req.addOption(
+                    "--cookies",
+                    cookieFile.absolutePath
+                )
             }
 
-            onProgress(p, detail)
+            YoutubeDL.getInstance().execute(req, processId) {
+                progress, etaInSeconds, line ->
+
+                val p = progress.coerceIn(0f, 100f)
+
+                val detail = buildString {
+                    if (
+                        line.contains("[Merger]", true) ||
+                        line.contains("[ffmpeg]", true)
+                    ) {
+                        append("正在合并音视频...")
+                    } else {
+                        if (p > 0f) {
+                            append("${p.toInt()}%")
+                        }
+
+                        if (etaInSeconds > 0) {
+                            append(" · 剩余 ${etaInSeconds}s")
+                        }
+                    }
+                }.ifBlank {
+                    "正在拉取数据..."
+                }
+
+                onProgress(p, detail)
+            }
         }
 
         if (resp.exitCode != 0) {
