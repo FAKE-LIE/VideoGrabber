@@ -10,7 +10,9 @@ import com.videograbber.app.data.VideoStreamType
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -30,6 +32,15 @@ object YtDlpEngine {
 
     private val initMutex = Mutex()
 
+    /**
+     * 与 [runCatching] 相同，但协程取消异常必须继续向上传播，
+     * 不能被当作普通执行失败处理。
+     */
+    private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+        runCatching(block).onFailure { error ->
+            if (error is CancellationException) throw error
+        }
+
     @Volatile
     private var isReady = false
 
@@ -40,7 +51,7 @@ object YtDlpEngine {
             initMutex.withLock {
                 if (isReady) return@withContext Result.success(Unit)
 
-                runCatching {
+                runCatchingCancellable {
                     val appCtx = context.applicationContext
                     cleanupStaleCookieFiles(appCtx)
                     YoutubeDL.getInstance().init(appCtx)
@@ -127,7 +138,7 @@ object YtDlpEngine {
         withContext(Dispatchers.IO) {
             if (!isReady) return@withContext "未初始化"
 
-            runCatching {
+            runCatchingCancellable {
                 YoutubeDL.getInstance()
                     .version(context.applicationContext)
                     .orEmpty()
@@ -142,7 +153,7 @@ object YtDlpEngine {
                 return@withContext Result.failure(it)
             }
 
-            runCatching {
+            runCatchingCancellable {
                 val status = YoutubeDL.getInstance().updateYoutubeDL(
                     context.applicationContext,
                     YoutubeDL.UpdateChannel.STABLE
@@ -287,7 +298,7 @@ object YtDlpEngine {
             addOption("--socket-timeout", "20")
         }
 
-        val output = runCatching {
+        val output = runCatchingCancellable {
 
             withDecryptedCookieFile(context) { cookieFile ->
 
@@ -298,12 +309,16 @@ object YtDlpEngine {
                     )
                 }
 
-                YoutubeDL.getInstance()
-                    .execute(
-                        req,
-                        "probe_${System.currentTimeMillis()}"
-                    )
-                    .out
+                // youtubedl-android 0.18.1 的 execute() 是阻塞调用；
+                // 协程取消时通过线程中断让它销毁 yt-dlp 子进程并抛出取消异常。
+                runInterruptible {
+                    YoutubeDL.getInstance()
+                        .execute(
+                            req,
+                            "probe_${System.currentTimeMillis()}"
+                        )
+                        .out
+                }
             }
 
         }.getOrElse { err ->
@@ -348,7 +363,7 @@ object YtDlpEngine {
             )
         }
 
-        val json = runCatching {
+        val json = runCatchingCancellable {
             JSONObject(output)
         }.getOrElse {
             return@withContext ExtractResult(

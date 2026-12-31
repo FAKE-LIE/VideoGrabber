@@ -575,6 +575,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         _toast.tryEmit("已发现 ${result.candidates.size} 个可下载媒体")
                     }
                 }
+            } catch (err: CancellationException) {
+                throw err
             } catch (err: Exception) {
                 log("ERROR", "解析", "解析过程发生异常", err)
 
@@ -645,6 +647,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
                     _toast.tryEmit(msg)
                 }
+            } catch (err: CancellationException) {
+                throw err
             } catch (err: Exception) {
                 val detail = describeUpdateError(err)
                 val msg = "更新失败：$detail"

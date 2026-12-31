@@ -7,6 +7,7 @@ import com.videograbber.app.data.PreferredQuality
 import com.videograbber.app.data.VideoCandidate
 import com.videograbber.app.data.VideoStreamType
 import com.videograbber.app.data.XGifMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -242,6 +243,8 @@ object VideoExtractor {
             }
 
             htmlRes
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             ExtractResult(
                 sourceUrl = url,
