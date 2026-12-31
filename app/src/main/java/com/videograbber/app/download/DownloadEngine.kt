@@ -203,7 +203,11 @@ object DownloadEngine {
                 }
             }
 
-            ensureActive() // 已取消的任务不再存入相册
+            ensureActive()
+            if (!tempFile.isFile || tempFile.length() <= 0L || finalBytes <= 0L) {
+                throw IllegalStateException("下载文件为空或未生成完整，请重试")
+            }
+
             val mimeType = finalStreamType.mimeType
             val (savedUri, savedPath) = saveToMediaStore(
                 context = context,
@@ -268,27 +272,32 @@ object DownloadEngine {
             val body = resp.body ?: throw IllegalStateException("响应内容为空")
             val total = body.contentLength().takeIf { it > 0 } ?: candidate.contentLength
             val input = body.byteStream()
-            FileOutputStream(outputFile).use { out ->
+            val downloaded = FileOutputStream(outputFile).use { out ->
                 val buf = ByteArray(16 * 1024)
                 var read: Int
-                var downloaded = 0L
+                var downloadedBytes = 0L
                 var lastTs = System.currentTimeMillis()
                 var lastBytes = 0L
                 while (input.read(buf).also { read = it } != -1) {
-                    ensureActive() // 点了取消就立即停止
+                    ensureActive()
                     out.write(buf, 0, read)
-                    downloaded += read
+                    downloadedBytes += read
                     val now = System.currentTimeMillis()
                     if (now - lastTs >= 350L) {
-                        val speed = ((downloaded - lastBytes) * 1000L / (now - lastTs)).coerceAtLeast(0L)
+                        val speed = ((downloadedBytes - lastBytes) * 1000L / (now - lastTs)).coerceAtLeast(0L)
                         lastTs = now
-                        lastBytes = downloaded
-                        onProgress(downloaded, total, speed)
+                        lastBytes = downloadedBytes
+                        onProgress(downloadedBytes, total, speed)
                     }
                 }
-                onProgress(downloaded, total, 0L)
-                downloaded
+                out.flush()
+                onProgress(downloadedBytes, total, 0L)
+                downloadedBytes
             }
+            if (downloaded <= 0L) {
+                throw IllegalStateException("服务器返回了空文件")
+            }
+            downloaded
         }
     }
 
@@ -308,6 +317,10 @@ object DownloadEngine {
         val playlistBody = VideoExtractor.httpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("M3U8 获取失败 HTTP ${resp.code}")
             resp.body?.string().orEmpty()
+        }
+
+        if (!playlistBody.trimStart().startsWith("#EXTM3U")) {
+            throw IllegalStateException("服务器返回的内容不是有效的 M3U8 播放列表")
         }
 
         val lines = playlistBody.lines().map { it.trim() }.filter { it.isNotBlank() }
@@ -359,6 +372,9 @@ object DownloadEngine {
                             VideoExtractor.httpClient.newCall(sReq).execute().use { resp ->
                                 if (!resp.isSuccessful) throw IllegalStateException("分片 #$idx HTTP ${resp.code}")
                                 val bytes = resp.body?.bytes() ?: ByteArray(0)
+                                if (bytes.isEmpty()) {
+                                    throw IllegalStateException("分片 #$idx 内容为空")
+                                }
                                 segFile.writeBytes(bytes)
                                 val b = totalBytes.addAndGet(bytes.size.toLong())
                                 val d = doneCount.incrementAndGet()
@@ -368,6 +384,8 @@ object DownloadEngine {
                             }
                             lastErr = null
                             break
+                        } catch (ce: CancellationException) {
+                            throw ce
                         } catch (e: Exception) {
                             lastErr = e
                         }
@@ -393,6 +411,10 @@ object DownloadEngine {
                     }
                 }
             }
+            out.flush()
+        }
+        if (mergedSize <= 0L) {
+            throw IllegalStateException("HLS 分片合并结果为空")
         }
         mergedSize
     }
@@ -429,13 +451,22 @@ object DownloadEngine {
             val resolver = context.contentResolver
             val uri = resolver.insert(collection, values)
                 ?: throw IllegalStateException("无法写入系统媒体库（MediaStore）")
-            resolver.openOutputStream(uri)?.use { out ->
-                FileInputStream(sourceFile).use { input -> input.copyTo(out) }
-            } ?: throw IllegalStateException("无法打开媒体库输出流")
-            values.clear()
-            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            uri to "$folderDisplay/$fileName"
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    FileInputStream(sourceFile).use { input -> input.copyTo(out) }
+                } ?: throw IllegalStateException("无法打开媒体库输出流")
+
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                val updated = resolver.update(uri, values, null, null)
+                if (updated <= 0) {
+                    throw IllegalStateException("无法完成媒体库文件保存")
+                }
+                uri to "$folderDisplay/$fileName"
+            } catch (e: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw e
+            }
         } else {
             val dir = File(
                 Environment.getExternalStoragePublicDirectory(baseDirName),
