@@ -42,6 +42,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PasswordVisualTransformation
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -180,10 +182,7 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 }
                                             ) {
-                                                Icon(
-                                                    tab.icon,
-                                                    contentDescription = tab.label
-                                                )
+                                                Icon(tab.icon, contentDescription = tab.label)
                                             }
                                         } else if (idx == 1 && state.sniffedVideos.isNotEmpty()) {
                                             BadgedBox(
@@ -193,16 +192,10 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 }
                                             ) {
-                                                Icon(
-                                                    tab.icon,
-                                                    contentDescription = tab.label
-                                                )
+                                                Icon(tab.icon, contentDescription = tab.label)
                                             }
                                         } else {
-                                            Icon(
-                                                tab.icon,
-                                                contentDescription = tab.label
-                                            )
+                                            Icon(tab.icon, contentDescription = tab.label)
                                         }
                                     },
                                     label = { Text(tab.label) }
@@ -253,6 +246,16 @@ class MainActivity : ComponentActivity() {
                     SettingsDialog(
                         settings = state.settings,
                         ytDlpStatus = state.ytDlpStatus,
+                        cookieTokenSaved = state.cookieTokenSaved,
+                        cookieSaved = state.cookieSaved,
+                        cookieBusy = state.cookieBusy,
+                        cookieConnectionMessage = state.cookieConnectionMessage,
+                        cookieLastUpdatedAt = state.cookieLastUpdatedAt,
+                        onSaveToken = vm::saveGitHubToken,
+                        onDeleteToken = vm::deleteGitHubToken,
+                        onTestCookieConnection = vm::testGitHubCookieConnection,
+                        onUpdateCookies = vm::updateGitHubCookies,
+                        onDeleteCookies = vm::deleteGitHubCookies,
                         onUpdateYtDlp = vm::updateYtDlpEngine,
                         onOpenLogs = {
                             showSettings = false
@@ -264,7 +267,7 @@ class MainActivity : ComponentActivity() {
                         onSave = {
                             vm.updateSettings(it)
                             showSettings = false
-                            vm.showToast("设置已保存")
+                            vm.showToast("设置已保存 / Settings saved")
                         }
                     )
                 }
@@ -299,34 +302,40 @@ class MainActivity : ComponentActivity() {
 private fun SettingsDialog(
     settings: AppSettings,
     ytDlpStatus: YtDlpStatus,
+    cookieTokenSaved: Boolean,
+    cookieSaved: Boolean,
+    cookieBusy: Boolean,
+    cookieConnectionMessage: String,
+    cookieLastUpdatedAt: Long?,
+    onSaveToken: (String) -> Unit,
+    onDeleteToken: () -> Unit,
+    onTestCookieConnection: () -> Unit,
+    onUpdateCookies: () -> Unit,
+    onDeleteCookies: () -> Unit,
     onUpdateYtDlp: () -> Unit,
     onOpenLogs: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (AppSettings) -> Unit
 ) {
-    var concurrency by remember {
-        mutableIntStateOf(settings.hlsConcurrency)
-    }
-    var desktopUa by remember {
-        mutableStateOf(settings.useDesktopUserAgent)
-    }
-    var wifiOnly by remember {
-        mutableStateOf(settings.wifiOnly)
-    }
-    var engineMode by remember {
-        mutableStateOf(settings.engineMode)
-    }
-    var preferredQuality by remember {
-        mutableStateOf(settings.preferredQuality)
-    }
-    var xGifMode by remember {
-        mutableStateOf(settings.xGifMode)
+    var concurrency by remember { mutableIntStateOf(settings.hlsConcurrency) }
+    var desktopUa by remember { mutableStateOf(settings.useDesktopUserAgent) }
+    var wifiOnly by remember { mutableStateOf(settings.wifiOnly) }
+    var engineMode by remember { mutableStateOf(settings.engineMode) }
+    var preferredQuality by remember { mutableStateOf(settings.preferredQuality) }
+    var xGifMode by remember { mutableStateOf(settings.xGifMode) }
+    var githubToken by remember { mutableStateOf("") }
+
+    val formattedCookieTime = cookieLastUpdatedAt?.let {
+        java.text.SimpleDateFormat(
+            "yyyy-MM-dd HH:mm:ss",
+            java.util.Locale.getDefault()
+        ).format(java.util.Date(it))
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("下载与解析设置", fontWeight = FontWeight.Bold)
+            Text("下载与解析设置 / Download & Extraction Settings", fontWeight = FontWeight.Bold)
         },
         text = {
             Column(
@@ -334,23 +343,16 @@ private fun SettingsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Column {
-                    Text(
-                        "解析引擎策略",
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    Text("解析引擎策略 / Extraction Engine", style = MaterialTheme.typography.labelLarge)
                     Row(
-                        modifier = Modifier.horizontalScroll(
-                            rememberScrollState()
-                        ),
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         EngineMode.entries.forEach { mode ->
                             FilterChip(
                                 selected = engineMode == mode,
                                 onClick = { engineMode = mode },
-                                label = {
-                                    Text(mode.label, fontSize = 12.sp)
-                                }
+                                label = { Text(mode.label, fontSize = 12.sp) }
                             )
                         }
                     }
@@ -362,66 +364,45 @@ private fun SettingsDialog(
                 }
 
                 Column {
-                    Text(
-                        "默认优先画质（yt-dlp）",
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    Text("默认优先画质（yt-dlp）/ Preferred Quality", style = MaterialTheme.typography.labelLarge)
                     Row(
-                        modifier = Modifier.horizontalScroll(
-                            rememberScrollState()
-                        ),
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PreferredQuality.entries.forEach { q ->
                             FilterChip(
                                 selected = preferredQuality == q,
                                 onClick = { preferredQuality = q },
-                                label = {
-                                    Text(q.label, fontSize = 12.sp)
-                                }
+                                label = { Text(q.label, fontSize = 12.sp) }
                             )
                         }
                     }
                 }
 
                 Column {
-                    Text(
-                        "X 平台 GIF 动图保存方式",
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    Text("X 平台 GIF 动图保存方式 / X GIF Mode", style = MaterialTheme.typography.labelLarge)
                     Row(
-                        modifier = Modifier.horizontalScroll(
-                            rememberScrollState()
-                        ),
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         XGifMode.entries.forEach { g ->
                             FilterChip(
                                 selected = xGifMode == g,
                                 onClick = { xGifMode = g },
-                                label = {
-                                    Text(g.label, fontSize = 11.sp)
-                                }
+                                label = { Text(g.label, fontSize = 11.sp) }
                             )
                         }
                     }
                 }
 
                 Column {
-                    Text(
-                        "M3U8 分片并发数",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Text("M3U8 分片并发数 / HLS Concurrency", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(2, 4, 6).forEach { n ->
                             FilterChip(
                                 selected = concurrency == n,
                                 onClick = { concurrency = n },
-                                label = {
-                                    Text("${n} 线程")
-                                }
+                                label = { Text("${n} 线程") }
                             )
                         }
                     }
@@ -432,23 +413,15 @@ private fun SettingsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f)
-                    ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("使用桌面浏览器标识 / Desktop User-Agent", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "使用桌面浏览器标识",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            "部分站点桌面端会返回更高画质",
+                            "部分站点桌面端会返回更高画质 / Some sites offer better quality on desktop",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(
-                        checked = desktopUa,
-                        onCheckedChange = { desktopUa = it }
-                    )
+                    Switch(checked = desktopUa, onCheckedChange = { desktopUa = it })
                 }
 
                 Row(
@@ -456,34 +429,137 @@ private fun SettingsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f)
-                    ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("仅在 Wi-Fi 下下载 / Wi-Fi Only", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "仅在 Wi-Fi 下下载",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            "防止消耗移动流量",
+                            "防止消耗移动流量 / Avoid mobile data usage",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(
-                        checked = wifiOnly,
-                        onCheckedChange = { wifiOnly = it }
+                    Switch(checked = wifiOnly, onCheckedChange = { wifiOnly = it })
+                }
+
+                HorizontalDivider()
+
+                // GitHub Cookie 管理 / GitHub Cookie Management
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "GitHub Cookie 管理 / GitHub Cookie Management",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        if (cookieTokenSaved) {
+                            "Token 状态：已加密保存 / Token: Saved securely"
+                        } else {
+                            "Token 状态：尚未保存 / Token: Not saved"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    OutlinedTextField(
+                        value = githubToken,
+                        onValueChange = { githubToken = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("GitHub Fine-grained Token") },
+                        placeholder = { Text("粘贴只读 Token / Paste read-only Token") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        enabled = !cookieBusy
+                    )
+
+                    Button(
+                        onClick = {
+                            onSaveToken(githubToken)
+                            githubToken = ""
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !cookieBusy && githubToken.isNotBlank()
+                    ) {
+                        Text("安全保存 Token / Save Token Securely")
+                    }
+
+                    OutlinedButton(
+                        onClick = onDeleteToken,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !cookieBusy && cookieTokenSaved
+                    ) {
+                        Text("删除已保存 Token / Delete Saved Token")
+                    }
+
+                    HorizontalDivider()
+
+                    Text(
+                        "连接状态：$cookieConnectionMessage",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    OutlinedButton(
+                        onClick = onTestCookieConnection,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !cookieBusy && cookieTokenSaved
+                    ) {
+                        Text("测试 GitHub 连接 / Test GitHub Connection")
+                    }
+
+                    HorizontalDivider()
+
+                    Text(
+                        if (cookieSaved) {
+                            "本地 Cookie：已加密保存 / Local Cookies: Saved securely"
+                        } else {
+                            "本地 Cookie：尚未保存 / Local Cookies: Not saved"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (formattedCookieTime != null) {
+                        Text(
+                            "本次更新成功时间：$formattedCookieTime / Last successful update: $formattedCookieTime",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Button(
+                        onClick = onUpdateCookies,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !cookieBusy && cookieTokenSaved
+                    ) {
+                        if (cookieBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text("从 GitHub 更新 Cookie / Update Cookies")
+                    }
+
+                    OutlinedButton(
+                        onClick = onDeleteCookies,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !cookieBusy && cookieSaved
+                    ) {
+                        Text("删除本地 Cookie / Delete Local Cookies")
+                    }
+
+                    Text(
+                        "Token 和 Cookie 会在本机加密保存。请勿将 Token 或 cookies.txt 分享给他人。/ Token and cookies are encrypted locally. Never share your Token or cookies.txt.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 HorizontalDivider()
 
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        "yt-dlp 核心引擎",
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("yt-dlp 核心引擎 / yt-dlp Engine", style = MaterialTheme.typography.labelLarge)
                     Text(
                         ytDlpStatus.message,
                         style = MaterialTheme.typography.labelSmall,
@@ -500,7 +576,7 @@ private fun SettingsDialog(
                                 strokeWidth = 2.dp
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("正在更新 yt-dlp...")
+                            Text("正在更新 yt-dlp... / Updating yt-dlp...")
                         } else {
                             Icon(
                                 Icons.Rounded.SystemUpdate,
@@ -508,22 +584,17 @@ private fun SettingsDialog(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("在线检查并更新 yt-dlp")
+                            Text("在线检查并更新 yt-dlp / Check & Update")
                         }
                     }
                 }
 
                 HorizontalDivider()
 
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("故障排查 / Troubleshooting", style = MaterialTheme.typography.labelLarge)
                     Text(
-                        "故障排查",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Text(
-                        "查看解析、下载和引擎更新的运行记录。",
+                        "查看解析、下载和引擎更新的运行记录。/ View extraction, download and engine update logs.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -531,14 +602,16 @@ private fun SettingsDialog(
                         onClick = onOpenLogs,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("运行日志")
+                        Text("运行日志 / Runtime Logs")
                     }
                 }
 
                 Text(
                     "开源仓库：github.com/FAKE-LIE/VideoGrabber\n" +
                         "开源协议：GPL-3.0（集成 yt-dlp + FFmpeg）\n" +
-                        "免责声明：仅用于保存公开可访问、已获授权的非加密媒体；严禁用于侵权、绕过 DRM 或破解加密内容。",
+                        "免责声明：仅用于保存公开可访问、已获授权的非加密媒体；严禁用于侵权、绕过 DRM 或破解加密内容。\n\n" +
+                        "Open-source license: GPL-3.0 (yt-dlp + FFmpeg)\n" +
+                        "Disclaimer: Only use for authorized, publicly accessible, non-encrypted media.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -559,12 +632,12 @@ private fun SettingsDialog(
                     )
                 }
             ) {
-                Text("保存")
+                Text("保存 / Save")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text("取消 / Cancel")
             }
         }
     )
