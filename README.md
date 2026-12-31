@@ -14,12 +14,12 @@
 
 ## ⬇️ 下载安装（v2.0.0）
 
-请前往 [Releases v2.0.0](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.0.0) 下载对应架构的安装包（Android 7.0+ 直接安装，使用 Debug 签名打包方便侧载体验）：
+点击下方链接直接下载安装包（Android 7.0+ 直接安装，使用 Debug 签名打包方便侧载体验），也可查看 [Releases v2.0.0](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.0.0)：
 
 | 安装包 | 适用设备 | 大小 | SHA-256 |
 | --- | --- | --- | --- |
-| **`VideoGrabber-v2.0.0-arm64-v8a-zh-CN.apk`**（推荐） | 绝大多数现代 64 位安卓手机 | 69 MB | `a21783028174e392ed75e07871849f7fb65e4cc2df98abfab44a1b0d420436d1` |
-| **`VideoGrabber-v2.0.0-armeabi-v7a-zh-CN.apk`** | 较老的 32 位安卓设备 | 63 MB | `efa034f69a9232cabd8a786ae200d8a7b57b4456b4262e5b123cccb08676d819` |
+| [**`VideoGrabber-v2.0.0-arm64-v8a-zh-CN.apk`**](https://github.com/FAKE-LIE/VideoGrabber/raw/main/releases/VideoGrabber-v2.0.0-arm64-v8a-zh-CN.apk)（推荐） | 绝大多数现代 64 位安卓手机 | 68.6 MB | `a21783028174e392ed75e07871849f7fb65e4cc2df98abfab44a1b0d420436d1` |
+| [**`VideoGrabber-v2.0.0-armeabi-v7a-zh-CN.apk`**](https://github.com/FAKE-LIE/VideoGrabber/raw/main/releases/VideoGrabber-v2.0.0-armeabi-v7a-zh-CN.apk) | 较老的 32 位安卓设备 | 62.2 MB | `efa034f69a9232cabd8a786ae200d8a7b57b4456b4262e5b123cccb08676d819` |
 
 > 历史轻量版本 [v1.0.0（约 16 MB，仅直链/M3U8/B站）](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v1.0.0) 仍保留在 Releases 中。
 
