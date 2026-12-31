@@ -2,6 +2,7 @@ package com.videograbber.app.ui.screens
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -54,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +78,8 @@ fun SnifferScreen(
     onDownload: (VideoCandidate) -> Unit
 ) {
     var addressText by remember { mutableStateOf(state.snifferUrl) }
+    // 只有真正“前往”后才创建网页视图；正在输入的文字不算
+    var pageUrl by remember { mutableStateOf(state.snifferUrl) }
     var pageTitle by remember { mutableStateOf("网页嗅探") }
     var loadProgress by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -85,6 +89,7 @@ fun SnifferScreen(
     LaunchedEffect(state.snifferUrl) {
         if (state.snifferUrl.isNotBlank() && state.snifferUrl != addressText) {
             addressText = state.snifferUrl
+            pageUrl = state.snifferUrl
             webViewRef?.loadUrl(state.snifferUrl)
         }
     }
@@ -98,6 +103,7 @@ fun SnifferScreen(
             "https://$trimmed"
         }
         addressText = finalUrl
+        pageUrl = finalUrl
         onClearDetected()
         webViewRef?.loadUrl(finalUrl)
     }
@@ -166,7 +172,7 @@ fun SnifferScreen(
                 )
             }
 
-            if (addressText.isBlank() && webViewRef?.url.isNullOrBlank()) {
+            if (pageUrl.isBlank()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -184,9 +190,14 @@ fun SnifferScreen(
                 }
             } else {
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    // 限制绘制范围，避免网页盖住地址栏
+                    modifier = Modifier.fillMaxSize().clipToBounds(),
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.mediaPlaybackRequiresUserGesture = true
@@ -255,8 +266,8 @@ fun SnifferScreen(
                                     return super.shouldInterceptRequest(view, request)
                                 }
                             }
-                            if (state.snifferUrl.isNotBlank()) {
-                                loadUrl(state.snifferUrl)
+                            if (pageUrl.isNotBlank()) {
+                                loadUrl(pageUrl)
                             }
                             webViewRef = this
                         }
