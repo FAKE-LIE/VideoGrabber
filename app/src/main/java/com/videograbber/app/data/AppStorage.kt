@@ -1,0 +1,142 @@
+package com.videograbber.app.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+class AppStorage(context: Context) {
+    private val prefs = context.getSharedPreferences("videograbber_prefs_v1", Context.MODE_PRIVATE)
+
+    fun loadCompleted(): List<DownloadTask> {
+        val raw = prefs.getString(KEY_COMPLETED, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val c = o.getJSONObject("candidate")
+                    add(
+                        DownloadTask(
+                            id = o.optString("id"),
+                            candidate = VideoCandidate(
+                                id = c.optString("id"),
+                                url = c.optString("url"),
+                                title = c.optString("title"),
+                                qualityLabel = c.optString("qualityLabel", "原始画质"),
+                                streamType = runCatching {
+                                    VideoStreamType.valueOf(c.optString("streamType", "MP4"))
+                                }.getOrDefault(VideoStreamType.MP4),
+                                contentLength = c.optLong("contentLength", -1L),
+                                durationSec = c.optInt("durationSec", 0),
+                                referer = c.optString("referer"),
+                                coverUrl = c.optString("coverUrl"),
+                                sourceTag = c.optString("sourceTag")
+                            ),
+                            fileName = o.optString("fileName"),
+                            status = DownloadStatus.COMPLETED,
+                            downloadedBytes = o.optLong("downloadedBytes", 0L),
+                            totalBytes = o.optLong("totalBytes", -1L),
+                            savedUri = o.optString("savedUri"),
+                            savedPath = o.optString("savedPath"),
+                            createdAt = o.optLong("createdAt"),
+                            finishedAt = o.optLong("finishedAt")
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveCompleted(list: List<DownloadTask>) {
+        val arr = JSONArray()
+        list.take(150).forEach { t ->
+            arr.put(JSONObject().apply {
+                put("id", t.id)
+                put("fileName", t.fileName)
+                put("downloadedBytes", t.downloadedBytes)
+                put("totalBytes", t.totalBytes)
+                put("savedUri", t.savedUri)
+                put("savedPath", t.savedPath)
+                put("createdAt", t.createdAt)
+                put("finishedAt", t.finishedAt)
+                put("candidate", JSONObject().apply {
+                    put("id", t.candidate.id)
+                    put("url", t.candidate.url)
+                    put("title", t.candidate.title)
+                    put("qualityLabel", t.candidate.qualityLabel)
+                    put("streamType", t.candidate.streamType.name)
+                    put("contentLength", t.candidate.contentLength)
+                    put("durationSec", t.candidate.durationSec)
+                    put("referer", t.candidate.referer)
+                    put("coverUrl", t.candidate.coverUrl)
+                    put("sourceTag", t.candidate.sourceTag)
+                })
+            })
+        }
+        prefs.edit().putString(KEY_COMPLETED, arr.toString()).apply()
+    }
+
+    fun loadHistory(): List<ParseHistoryItem> {
+        val raw = prefs.getString(KEY_HISTORY, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        ParseHistoryItem(
+                            url = o.optString("url"),
+                            title = o.optString("title"),
+                            count = o.optInt("count", 0),
+                            timestamp = o.optLong("timestamp")
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveHistory(list: List<ParseHistoryItem>) {
+        val arr = JSONArray()
+        list.take(20).forEach { item ->
+            arr.put(JSONObject().apply {
+                put("url", item.url)
+                put("title", item.title)
+                put("count", item.count)
+                put("timestamp", item.timestamp)
+            })
+        }
+        prefs.edit().putString(KEY_HISTORY, arr.toString()).apply()
+    }
+
+    fun loadSettings(): AppSettings {
+        val raw = prefs.getString(KEY_SETTINGS, null) ?: return AppSettings()
+        return runCatching {
+            val o = JSONObject(raw)
+            AppSettings(
+                hlsConcurrency = o.optInt("hlsConcurrency", 4).coerceIn(1, 8),
+                useDesktopUserAgent = o.optBoolean("useDesktopUserAgent", true),
+                autoPasteClipboard = o.optBoolean("autoPasteClipboard", true),
+                wifiOnly = o.optBoolean("wifiOnly", false)
+            )
+        }.getOrDefault(AppSettings())
+    }
+
+    fun saveSettings(settings: AppSettings) {
+        prefs.edit().putString(
+            KEY_SETTINGS,
+            JSONObject().apply {
+                put("hlsConcurrency", settings.hlsConcurrency)
+                put("useDesktopUserAgent", settings.useDesktopUserAgent)
+                put("autoPasteClipboard", settings.autoPasteClipboard)
+                put("wifiOnly", settings.wifiOnly)
+            }.toString()
+        ).apply()
+    }
+
+    companion object {
+        private const val KEY_COMPLETED = "completed_tasks"
+        private const val KEY_HISTORY = "parse_history"
+        private const val KEY_SETTINGS = "settings"
+    }
+}

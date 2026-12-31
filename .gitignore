@@ -1,0 +1,26 @@
+# Gradle & Android build outputs
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+!releases/*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Keystores & secrets
+*.jks
+*.keystore
+keystore.properties
+
+# Logs & temp
+*.log
+*.hprof

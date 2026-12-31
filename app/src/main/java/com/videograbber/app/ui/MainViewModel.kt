@@ -1,0 +1,221 @@
+package com.videograbber.app.ui
+
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.videograbber.app.data.AppSettings
+import com.videograbber.app.data.AppStorage
+import com.videograbber.app.data.DownloadStatus
+import com.videograbber.app.data.DownloadTask
+import com.videograbber.app.data.ExtractResult
+import com.videograbber.app.data.ParseHistoryItem
+import com.videograbber.app.data.VideoCandidate
+import com.videograbber.app.download.DownloadEngine
+import com.videograbber.app.extract.VideoExtractor
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class MainUiState(
+    val inputUrl: String = "",
+    val isExtracting: Boolean = false,
+    val extractResult: ExtractResult? = null,
+    val history: List<ParseHistoryItem> = emptyList(),
+    val activeTasks: List<DownloadTask> = emptyList(),
+    val completedTasks: List<DownloadTask> = emptyList(),
+    val sniffedVideos: List<VideoCandidate> = emptyList(),
+    val snifferUrl: String = "",
+    val settings: AppSettings = AppSettings()
+)
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val storage = AppStorage(app)
+    private val _uiState = MutableStateFlow(
+        MainUiState(
+            history = storage.loadHistory(),
+            completedTasks = storage.loadCompleted(),
+            settings = storage.loadSettings()
+        )
+    )
+    val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    private val _toast = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val toast: SharedFlow<String> = _toast.asSharedFlow()
+
+    private val downloadJobs = mutableMapOf<String, Job>()
+
+    fun updateInput(text: String) {
+        _uiState.update { it.copy(inputUrl = text) }
+    }
+
+    fun clearInput() {
+        _uiState.update { it.copy(inputUrl = "", extractResult = null) }
+    }
+
+    fun parseCurrentInput() {
+        val raw = _uiState.value.inputUrl.trim()
+        if (raw.isBlank()) {
+            _toast.tryEmit("请先粘贴视频链接")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isExtracting = true, extractResult = null) }
+            val result = VideoExtractor.extract(raw, _uiState.value.settings.useDesktopUserAgent)
+            _uiState.update { state ->
+                val newHistory = if (result.errorMessage == null && result.candidates.isNotEmpty()) {
+                    val item = ParseHistoryItem(
+                        url = result.sourceUrl,
+                        title = result.pageTitle.ifBlank { result.sourceUrl },
+                        count = result.candidates.size
+                    )
+                    (listOf(item) + state.history.filterNot { it.url == item.url }).take(15)
+                        .also(storage::saveHistory)
+                } else state.history
+                state.copy(isExtracting = false, extractResult = result, history = newHistory)
+            }
+            if (result.errorMessage != null) {
+                _toast.tryEmit(result.errorMessage)
+            } else if (result.candidates.isEmpty()) {
+                _toast.tryEmit("静态页面未提取到地址，可试试「网页嗅探」")
+            } else {
+                _toast.tryEmit("已发现 ${result.candidates.size} 个可下载视频")
+            }
+        }
+    }
+
+    fun openInSniffer(url: String) {
+        val extracted = VideoExtractor.extractFirstUrl(url) ?: url.trim()
+        _uiState.update { it.copy(snifferUrl = extracted) }
+    }
+
+    fun addSniffedVideo(candidate: VideoCandidate) {
+        _uiState.update { state ->
+            if (state.sniffedVideos.any { it.url == candidate.url }) state
+            else state.copy(sniffedVideos = listOf(candidate) + state.sniffedVideos)
+        }
+    }
+
+    fun clearSniffedVideos() {
+        _uiState.update { it.copy(sniffedVideos = emptyList()) }
+    }
+
+    fun startDownload(candidate: VideoCandidate) {
+        if (candidate.isEncrypted) {
+            _toast.tryEmit("该视频为加密流，暂不支持解密下载")
+            return
+        }
+        if (_uiState.value.settings.wifiOnly && !isOnWifi()) {
+            _toast.tryEmit("当前已开启「仅 Wi-Fi 下载」，请连接 Wi-Fi 或在设置中关闭")
+            return
+        }
+        val fileName = VideoExtractor.sanitizeFileName(candidate.title, candidate.streamType.ext)
+        val task = DownloadTask(
+            candidate = candidate,
+            fileName = fileName,
+            totalBytes = candidate.contentLength,
+            status = DownloadStatus.QUEUED
+        )
+        _uiState.update { it.copy(activeTasks = listOf(task) + it.activeTasks) }
+        _toast.tryEmit("已加入下载：$fileName")
+        launchDownloadJob(task)
+    }
+
+    fun retryDownload(task: DownloadTask) {
+        val reset = task.copy(
+            status = DownloadStatus.QUEUED,
+            downloadedBytes = 0L,
+            segmentDone = 0,
+            segmentTotal = 0,
+            speedBytesPerSec = 0L,
+            errorMessage = ""
+        )
+        _uiState.update { state ->
+            state.copy(activeTasks = state.activeTasks.map { if (it.id == task.id) reset else it })
+        }
+        launchDownloadJob(reset)
+    }
+
+    fun cancelDownload(taskId: String) {
+        downloadJobs.remove(taskId)?.cancel()
+        _uiState.update { state ->
+            state.copy(activeTasks = state.activeTasks.filterNot { it.id == taskId })
+        }
+        _toast.tryEmit("已取消下载")
+    }
+
+    fun deleteCompleted(task: DownloadTask, deleteFile: Boolean) {
+        if (deleteFile && task.savedUri.isNotBlank()) {
+            runCatching {
+                getApplication<Application>().contentResolver.delete(Uri.parse(task.savedUri), null, null)
+            }
+        }
+        val next = _uiState.value.completedTasks.filterNot { it.id == task.id }
+        storage.saveCompleted(next)
+        _uiState.update { it.copy(completedTasks = next) }
+        _toast.tryEmit(if (deleteFile) "已删除记录与本地文件" else "已移除下载记录")
+    }
+
+    fun clearHistory() {
+        storage.saveHistory(emptyList())
+        _uiState.update { it.copy(history = emptyList()) }
+        _toast.tryEmit("已清空解析历史")
+    }
+
+    fun updateSettings(settings: AppSettings) {
+        storage.saveSettings(settings)
+        _uiState.update { it.copy(settings = settings) }
+    }
+
+    fun showToast(msg: String) {
+        _toast.tryEmit(msg)
+    }
+
+    private fun launchDownloadJob(task: DownloadTask) {
+        val settings = _uiState.value.settings
+        val job = viewModelScope.launch {
+            val result = DownloadEngine.runDownload(
+                context = getApplication(),
+                task = task,
+                useDesktopUa = settings.useDesktopUserAgent,
+                hlsConcurrency = settings.hlsConcurrency,
+                onUpdate = { updated ->
+                    _uiState.update { state ->
+                        state.copy(
+                            activeTasks = state.activeTasks.map { if (it.id == updated.id) updated else it }
+                        )
+                    }
+                }
+            )
+            downloadJobs.remove(task.id)
+            if (result.status == DownloadStatus.COMPLETED) {
+                val nextCompleted = listOf(result) + _uiState.value.completedTasks
+                storage.saveCompleted(nextCompleted)
+                _uiState.update { state ->
+                    state.copy(
+                        activeTasks = state.activeTasks.filterNot { it.id == result.id },
+                        completedTasks = nextCompleted
+                    )
+                }
+                _toast.tryEmit("已保存到相册：${result.fileName}")
+            }
+        }
+        downloadJobs[task.id] = job
+    }
+
+    private fun isOnWifi(): Boolean {
+        val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+    }
+}
