@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
             val useBackdropBlur = rememberBackdropBlurAvailable()
             var currentTab by rememberSaveable { mutableIntStateOf(0) }
             var showSniffer by rememberSaveable { mutableStateOf(false) }
+            var settingsDialogVisible by remember { mutableStateOf(false) }
             val density = LocalDensity.current
             val layoutDirection = LocalLayoutDirection.current
             val navigationBarBottom = with(density) {
@@ -142,7 +143,11 @@ class MainActivity : ComponentActivity() {
                         .imePadding(),
                     containerColor = MaterialTheme.colorScheme.background,
                     snackbarHost = {
-                        SnackbarHost(snackbarHostState)
+                        // Settings dialogs host the Snackbar in their own window
+                        // so it cannot be covered by the dialog window.
+                        if (!settingsDialogVisible) {
+                            SnackbarHost(snackbarHostState)
+                        }
                     },
                     topBar = {
                         TopAppBar(
@@ -301,6 +306,10 @@ class MainActivity : ComponentActivity() {
                                     onOpenSniffer = {
                                         currentTab = 0
                                         showSniffer = true
+                                    },
+                                    snackbarHostState = snackbarHostState,
+                                    onSettingsDialogVisibilityChanged = {
+                                        settingsDialogVisible = it
                                     },
                                     bottomContentPadding = bottomContentPadding,
                                 )

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,10 +40,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,7 @@ import com.videograbber.app.data.ThemeMode
 import com.videograbber.app.data.XGifMode
 import com.videograbber.app.data.YtDlpStatus
 import com.videograbber.app.ui.MainUiState
+import com.videograbber.app.ui.components.VideoGrabberAlertDialog
 
 private enum class SettingsDialogType {
     NONE,
@@ -90,10 +92,22 @@ fun SettingsScreen(
     onDeleteCookies: () -> Unit,
     onUpdateYtDlp: () -> Unit,
     onOpenSniffer: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+    onSettingsDialogVisibilityChanged: (Boolean) -> Unit,
     bottomContentPadding: Dp,
 ) {
     val settings = state.settings
     var openDialog by remember { mutableStateOf(SettingsDialogType.NONE) }
+
+    DisposableEffect(openDialog) {
+        val dialogVisible = openDialog != SettingsDialogType.NONE
+        onSettingsDialogVisibilityChanged(dialogVisible)
+        onDispose {
+            if (dialogVisible) {
+                onSettingsDialogVisibilityChanged(false)
+            }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -213,6 +227,7 @@ fun SettingsScreen(
 
         SettingsDialogType.THEME -> ThemeModeDialog(
             currentMode = settings.themeMode,
+            snackbarHostState = snackbarHostState,
             onSelect = { mode ->
                 onUpdateSettings(settings.copy(themeMode = mode))
             },
@@ -221,6 +236,7 @@ fun SettingsScreen(
 
         SettingsDialogType.DOWNLOAD -> DownloadSettingsDialog(
             initial = settings,
+            snackbarHostState = snackbarHostState,
             onSave = { updated ->
                 onUpdateSettings(updated)
                 openDialog = SettingsDialogType.NONE
@@ -231,6 +247,7 @@ fun SettingsScreen(
         SettingsDialogType.EXTRACTION -> ExtractionSettingsDialog(
             initial = settings,
             ytDlpStatus = state.ytDlpStatus,
+            snackbarHostState = snackbarHostState,
             onSave = { updated ->
                 onUpdateSettings(updated)
                 openDialog = SettingsDialogType.NONE
@@ -245,6 +262,7 @@ fun SettingsScreen(
             busy = state.cookieBusy,
             connectionMessage = state.cookieConnectionMessage,
             lastUpdatedAt = state.cookieLastUpdatedAt,
+            snackbarHostState = snackbarHostState,
             onSaveToken = onSaveToken,
             onDeleteToken = onDeleteToken,
             onTestConnection = onTestCookieConnection,
@@ -254,10 +272,12 @@ fun SettingsScreen(
         )
 
         SettingsDialogType.LOGS -> RuntimeLogDialog(
+            snackbarHostState = snackbarHostState,
             onDismiss = { openDialog = SettingsDialogType.NONE }
         )
 
         SettingsDialogType.ABOUT -> AboutDialog(
+            snackbarHostState = snackbarHostState,
             onDismiss = { openDialog = SettingsDialogType.NONE }
         )
     }
@@ -332,11 +352,13 @@ private fun SettingsEntryRow(
 @Composable
 private fun ThemeModeDialog(
     currentMode: ThemeMode,
+    snackbarHostState: SnackbarHostState,
     onSelect: (ThemeMode) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    VideoGrabberAlertDialog(
         onDismissRequest = onDismiss,
+        snackbarHostState = snackbarHostState,
         title = {
             Text(
                 text = "主题模式 / Theme Mode",
@@ -387,14 +409,16 @@ private fun ThemeModeDialog(
 @Composable
 private fun DownloadSettingsDialog(
     initial: AppSettings,
+    snackbarHostState: SnackbarHostState,
     onSave: (AppSettings) -> Unit,
     onDismiss: () -> Unit
 ) {
     var wifiOnly by remember(initial) { mutableStateOf(initial.wifiOnly) }
     var concurrency by remember(initial) { mutableIntStateOf(initial.hlsConcurrency) }
 
-    AlertDialog(
+    VideoGrabberAlertDialog(
         onDismissRequest = onDismiss,
+        snackbarHostState = snackbarHostState,
         title = {
             Text(
                 text = "下载设置 / Download Settings",
@@ -458,6 +482,7 @@ private fun DownloadSettingsDialog(
 private fun ExtractionSettingsDialog(
     initial: AppSettings,
     ytDlpStatus: YtDlpStatus,
+    snackbarHostState: SnackbarHostState,
     onSave: (AppSettings) -> Unit,
     onUpdateYtDlp: () -> Unit,
     onDismiss: () -> Unit
@@ -467,8 +492,9 @@ private fun ExtractionSettingsDialog(
     var xGifMode by remember(initial) { mutableStateOf(initial.xGifMode) }
     var desktopUa by remember(initial) { mutableStateOf(initial.useDesktopUserAgent) }
 
-    AlertDialog(
+    VideoGrabberAlertDialog(
         onDismissRequest = onDismiss,
+        snackbarHostState = snackbarHostState,
         title = {
             Text(
                 text = "解析设置 / Extraction Settings",
@@ -619,6 +645,7 @@ private fun CookieSettingsDialog(
     busy: Boolean,
     connectionMessage: String,
     lastUpdatedAt: Long?,
+    snackbarHostState: SnackbarHostState,
     onSaveToken: (String) -> Unit,
     onDeleteToken: () -> Unit,
     onTestConnection: () -> Unit,
@@ -636,8 +663,9 @@ private fun CookieSettingsDialog(
         ).format(java.util.Date(it))
     }
 
-    AlertDialog(
+    VideoGrabberAlertDialog(
         onDismissRequest = onDismiss,
+        snackbarHostState = snackbarHostState,
         title = {
             Text(
                 text = "GitHub Cookie 管理 / GitHub Cookie Management",
@@ -807,12 +835,14 @@ private fun SettingsSwitchRow(
 
 @Composable
 private fun AboutDialog(
+    snackbarHostState: SnackbarHostState,
     onDismiss: () -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
 
-    AlertDialog(
+    VideoGrabberAlertDialog(
         onDismissRequest = onDismiss,
+        snackbarHostState = snackbarHostState,
         title = {
             Text(
                 text = "关于应用 / About",

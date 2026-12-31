@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,9 +27,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.videograbber.app.data.LogStore
+import com.videograbber.app.ui.components.VideoGrabberAlertDialog
 
 @Composable
 fun RuntimeLogDialog(
+    snackbarHostState: SnackbarHostState,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -43,8 +45,9 @@ fun RuntimeLogDialog(
         .joinToString("\n") { it.formatted() }
         .ifBlank { "暂无运行日志" }
 
-    AlertDialog(
+    VideoGrabberAlertDialog(
         onDismissRequest = onDismiss,
+        snackbarHostState = snackbarHostState,
         title = {
             Text("运行日志")
         },
