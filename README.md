@@ -2,8 +2,8 @@
 
 > 一款**全中文、简洁易懂的原生安卓原媒体抓取与保存工具**——支持 **X（视频 / GIF 动图 / 高清原图）、YouTube、TikTok、抖音、B站** 等主流平台的**公开、无 DRM** 原画质保存。
 
-[![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B-10B981?style=flat-square)](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.1.0)
-[![Version](https://img.shields.io/badge/Release-v2.1.0-06B6D4?style=flat-square)](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.1.0)
+[![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B-10B981?style=flat-square)](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.1.1)
+[![Version](https://img.shields.io/badge/Release-v2.1.1-06B6D4?style=flat-square)](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.1.1)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-06B6D4?style=flat-square)](https://developer.android.com/compose)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](./LICENSE)
@@ -12,16 +12,16 @@
 
 ---
 
-## ⬇️ 下载安装（v2.1.0）
+## ⬇️ 下载安装（v2.1.1）
 
 点击下方链接直接下载安装包（Android 7.0+ 直接安装，正式签名；从 v2.0.1 及更早版本升级需先卸载旧版），也可查看 [最新 Releases](https://github.com/FAKE-LIE/VideoGrabber/releases/latest)：
 
 | 安装包 | 适用设备 | 大小 | SHA-256 |
 | --- | --- | --- | --- |
-| [**`VideoGrabber-v2.1.0-arm64-v8a-zh-CN.apk`**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.1.0/VideoGrabber-v2.1.0-arm64-v8a-zh-CN.apk)（推荐） | 绝大多数现代 64 位安卓手机 | 63.1 MB | `f3ddd1bc94643738fa8e445e13db58e697492adb923e47c7d67336ff6009b3b0` |
-| [**`VideoGrabber-v2.1.0-armeabi-v7a-zh-CN.apk`**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.1.0/VideoGrabber-v2.1.0-armeabi-v7a-zh-CN.apk) | 较老的 32 位安卓设备 | 56.8 MB | `49db955b5f381011642fe210fdd63dd594dea2b02db89f6cb93c29a18d163917` |
+| [**`VideoGrabber-v2.1.1-arm64-v8a-zh-CN.apk`**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.1.1/VideoGrabber-v2.1.1-arm64-v8a-zh-CN.apk)（推荐） | 绝大多数现代 64 位安卓手机 | 63.1 MB | `68a0eb09abbf4bb9d2f2459bfc459821ceed475f6eb2a5c4b6b253ad6525152f` |
+| [**`VideoGrabber-v2.1.1-armeabi-v7a-zh-CN.apk`**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.1.1/VideoGrabber-v2.1.1-armeabi-v7a-zh-CN.apk) | 较老的 32 位安卓设备 | 56.8 MB | `380ba3b97f54052082ee3ebffed8324d9d7dfd88ae072c10a6ba8b5927fac38c` |
 
-> v2.1.0 新增 **GitHub 私密仓库 Cookie 同步**，使用说明见下方 [Cookie 设置](#cookie-setup)。可直接覆盖安装 v2.0.4。
+> v2.1.1 在设置页「GitHub Cookie 管理」新增「**不知道怎么提取？点这里！**」入口，直达 Cookie 转换器仓库；v2.1.0 起支持 GitHub 私密仓库 Cookie 同步。可直接覆盖安装 v2.0.4。
 
 > 历史轻量版本 [v1.0.0（约 16 MB，仅直链/M3U8/B站）](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v1.0.0) 仍保留在 Releases 中。
 
@@ -129,7 +129,7 @@ flowchart LR
 
 > 如果手里是浏览器 JSON 或 Cookie 请求头，可以用 [Cookie 转换器](https://fake-lie.github.io/cookie-converter/) 转成 Netscape `cookies.txt`。
 >
-> **不知道怎么提取？** 在 App 的 **设置 → GitHub Cookie 管理** 里点「**不知道怎么提取？点这里！**」，会打开 [Cookie 转换器](https://github.com/FAKE-LIE/cookie-converter) 仓库。Cookie 转换器 Android 版内置网页提取器，可以打开网站、登录后一键提取当前页面 Cookie。
+> **不知道怎么提取？** 在 App 的 **设置 → GitHub Cookie 管理** 里点「**不知道怎么提取？点这里！**」，会打开 [Cookie 转换器](https://github.com/FAKE-LIE/cookie-converter) 仓库。Cookie 转换器 Android v1.0.1 内置网页提取器，可以打开网站、登录后一键提取当前页面 Cookie。
 
 ### 2. 上传到 GitHub 私密仓库
 
