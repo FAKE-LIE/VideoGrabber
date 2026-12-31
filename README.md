@@ -32,10 +32,23 @@ X · YouTube · TikTok · 抖音 · B站等公开、无 DRM 内容的原画质�
 
 | 安装包 Package | 适用设备 Devices | 大小 Size |
 | --- | --- | --- |
-| [**64 位（推荐）/ 64-bit (Recommended)**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.2.0/app-arm64-v8a-release.apk) | 绝大多数现代安卓手机 / Most modern Android phones | 以 Release 页面为准 / See Release page |
-| [**32 位 / 32-bit**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.2.0/app-armeabi-v7a-release.apk) | 较老的安卓设备 / Older Android devices | 以 Release 页面为准 / See Release page |
+| [**64 位（推荐）/ 64-bit (Recommended)**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.2.0/VideoGrabber-v2.2.0-arm64-v8a-zh-CN.apk) | 绝大多数现代安卓手机 / Most modern Android phones | 66,231,740 字节（约 63.2 MB） / 66,231,740 bytes (~63.2 MB) |
+| [**32 位 / 32-bit**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.2.0/VideoGrabber-v2.2.0-armeabi-v7a-zh-CN.apk) | 较老的安卓设备 / Older Android devices | 59,578,606 字节（约 56.8 MB） / 59,578,606 bytes (~56.8 MB) |
 
-> v2.2.0 的 APK 大小与 SHA-256 以 GitHub Release 页面实际发布的资产为准。 / The v2.2.0 APK sizes and SHA-256 will be published with the GitHub Release.
+> v2.2.0 的 APK 已通过 GitHub Actions 正式构建与校验。 / The v2.2.0 APKs were produced by the official GitHub Actions build and verified.
+
+<details>
+<summary>v2.2.0 SHA-256 校验值 / Current v2.2.0 SHA-256</summary>
+
+```text
+VideoGrabber-v2.2.0-arm64-v8a-zh-CN.apk
+cd395d72d38bdfccb568e699c479488b20de1efc18b0439923de8dadc18e7033
+
+VideoGrabber-v2.2.0-armeabi-v7a-zh-CN.apk
+367503def3aebbe1690043d379928a5171246428c76438a26a1c86424c6a7353
+```
+
+</details>
 
 <details>
 <summary>v2.1.2 历史版本 SHA-256 校验值 / Previous v2.1.2 SHA-256</summary>
