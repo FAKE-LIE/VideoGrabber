@@ -461,8 +461,8 @@ class TokenSecureStorage(context: Context) {
 
         val spec = KeyGenParameterSpec.Builder(
             KEY_ALIAS,
-            KeyGenParameterSpec.PURPOSE_ENCRYPT or
-                KeyGenParameterSpec.PURPOSE_DECRYPT
+            KeyProperties.PURPOSE_ENCRYPT or
+                KeyProperties.PURPOSE_DECRYPT
         )
             .setKeySize(KEY_SIZE)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
