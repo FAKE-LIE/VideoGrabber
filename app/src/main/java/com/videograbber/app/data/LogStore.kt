@@ -1,0 +1,142 @@
+
+package com.videograbber.app.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * 本地运行日志：仅保存在应用私有 SharedPreferences 中，不上传网络。
+ */
+object LogStore {
+    private const val PREFS_NAME = "videograbber_runtime_logs"
+    private const val KEY_ENTRIES = "entries"
+    private const val MAX_ENTRIES = 1000
+
+    data class Entry(
+        val timestamp: Long,
+        val level: String,
+        val category: String,
+        val message: String
+    ) {
+        fun formatted(): String {
+            val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+                .format(Date(timestamp))
+            return "[$time] [$level] [$category] $message"
+        }
+    }
+
+    @Synchronized
+    fun add(
+        context: Context,
+        level: String,
+        category: String,
+        message: String,
+        error: Throwable? = null
+    ) {
+        runCatching {
+            val safeMessage = redact(message)
+            val details = if (error == null) {
+                safeMessage
+            } else {
+                val causeText = generateSequence(error) { it.cause }
+                    .take(6)
+                    .map { cause ->
+                        val text = cause.message?.let(::redact).orEmpty()
+                        if (text.isBlank()) cause.javaClass.simpleName
+                        else "${cause.javaClass.simpleName}: $text"
+                    }
+                    .distinct()
+                    .joinToString(" <- ")
+
+                listOf(safeMessage, causeText)
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .joinToString(" | ")
+            }
+
+            val prefs = context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+            val old = runCatching {
+                JSONArray(prefs.getString(KEY_ENTRIES, "[]"))
+            }.getOrDefault(JSONArray())
+
+            val next = JSONArray()
+            val start = (old.length() - MAX_ENTRIES + 1).coerceAtLeast(0)
+
+            for (i in start until old.length()) {
+                next.put(old.getJSONObject(i))
+            }
+
+            next.put(
+                JSONObject()
+                    .put("timestamp", System.currentTimeMillis())
+                    .put("level", level.take(16))
+                    .put("category", category.take(40))
+                    .put("message", details.take(2000))
+            )
+
+            prefs.edit().putString(KEY_ENTRIES, next.toString()).apply()
+        }
+    }
+
+    @Synchronized
+    fun getAll(context: Context): List<Entry> = runCatching {
+        val prefs = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        val array = JSONArray(prefs.getString(KEY_ENTRIES, "[]"))
+
+        buildList {
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                add(
+                    Entry(
+                        timestamp = item.optLong("timestamp"),
+                        level = item.optString("level", "INFO"),
+                        category = item.optString("category", "App"),
+                        message = item.optString("message")
+                    )
+                )
+            }
+        }.asReversed()
+    }.getOrDefault(emptyList())
+
+    fun exportText(context: Context): String =
+        getAll(context).joinToString(separator = "\n") { it.formatted() }
+            .ifBlank { "暂无运行日志" }
+
+    @Synchronized
+    fun clear(context: Context) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_ENTRIES)
+            .apply()
+    }
+
+    private fun redact(input: String): String {
+        var value = input
+
+        value = value.replace(
+            Regex("(?i)(https?://)[^/@\\s]+:[^/@\\s]+@"),
+            "\${'$'}1[已隐藏]@"
+        )
+
+        value = value.replace(
+            Regex("(?i)([?&](?:token|access_token|refresh_token|auth|authorization|key|api_key|signature|sig|password|passwd|cookie)=)[^&#\\s]+"),
+            "\${'$'}1[已隐藏]"
+        )
+
+        value = value.replace(
+            Regex("(?i)(cookie|authorization|proxy-authorization)\\s*[:=]\\s*[^,;\\s]+"),
+            "\${'$'}1=[已隐藏]"
+        )
+
+        return value
+    }
+}
