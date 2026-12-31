@@ -223,6 +223,8 @@ fun SnifferScreen(
                                             } else reqUrl
                                             val ref = request?.requestHeaders?.get("Referer").orEmpty()
                                                 .ifBlank { addressText }
+                                            val origin = request?.requestHeaders?.get("Origin").orEmpty()
+                                            val agent = request?.requestHeaders?.get("User-Agent").orEmpty()
                                             val streamType = VideoExtractor.detectStreamType(upgradedUrl)
                                             val title = pageTitle.ifBlank { VideoExtractor.guessNameFromUrl(upgradedUrl) }
                                             val quality = when (streamType) {
@@ -239,6 +241,9 @@ fun SnifferScreen(
                                                         qualityLabel = quality,
                                                         streamType = streamType,
                                                         referer = ref,
+                                                        origin = origin,
+                                                        userAgent = agent,
+                                                        useWebCookies = true,
                                                         coverUrl = if (isImgOrGif) upgradedUrl else "",
                                                         sourceTag = "网页嗅探",
                                                         platformName = VideoExtractor.detectPlatform(addressText)
