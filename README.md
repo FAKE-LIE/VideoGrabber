@@ -77,7 +77,7 @@ flowchart LR
 
 ---
 
-**运行日志**（v2.0.4）：可查看、复制、分享和清空，最多保留 1000 条，常见敏感信息会自动隐藏；分享前请自行检查。
+**运行日志**：可查看、复制、分享和清空，最多保留 1000 条，常见敏感信息会自动隐藏；分享前请自行检查。
 
 ---
 
@@ -126,9 +126,9 @@ flowchart LR
 
 1. 打开原视频助手 → 右上角 **设置** → **GitHub Cookie 管理 / GitHub Cookie Management**。
 2. 把 Token 粘贴到 **GitHub Fine-grained Token**，点击 **安全保存 Token**。
-3. 点击 **测试 GitHub 连接**，应提示 **GitHub 私有仓库连接成功**。
-4. 点击 **从 GitHub 更新 Cookie**，本地 Cookie 状态应变为 **已加密保存**。
-5. 正常解析/下载即可；更新 Cookie 后不需要重启 App。
+3. 点击 **测试 GitHub 连接**，连接状态应显示 **连接成功 / Connected successfully**。
+4. 点击 **从 GitHub 更新 Cookie**，连接状态应提示 **Cookie 更新成功 / Cookies updated successfully**；本地 Cookie 显示 **已加密保存**。
+5. Cookie 操作会立即生效；完成后也可以点底部 **保存 / Save** 关闭设置。下一次 yt-dlp 解析或下载会使用新的 Cookie，不需要重启 App。
 
 ### 5. 更新与清理
 
