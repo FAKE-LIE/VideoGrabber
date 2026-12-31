@@ -17,18 +17,11 @@ data class GitHubConnectionResult(
     val message: String
 )
 
-/**
- * GitHub private repository connection.
- *
- * Only connects to the configured GitHub API endpoint.
- * The Token is read from encrypted Android Keystore storage.
- * Never logs or exposes the Token.
- */
 class GitHubCookieRepository(context: Context) {
 
-    private val appContext = context.applicationContext
-
-    private val tokenStorage = TokenSecureStorage(appContext)
+    private val tokenStorage = TokenSecureStorage(
+        context.applicationContext
+    )
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -64,33 +57,61 @@ class GitHubCookieRepository(context: Context) {
                 )
             }
 
-            val request = Request.Builder()
-                .url(API_URL)
-                .header("Authorization", "Bearer $token")
-                .header(
-                    "Accept",
-                    "application/vnd.github+json"
-                )
-                .header(
-                    "X-GitHub-Api-Version",
-                    "2022-11-28"
-                )
-                .header(
-                    "User-Agent",
-                    "VideoGrabber-Android"
-                )
-                .get()
-                .build()
-
             try {
+                val request = Request.Builder()
+                    .url(API_URL)
+                    .header("Authorization", "Bearer $token")
+                    .header(
+                        "Accept",
+                        "application/vnd.github+json"
+                    )
+                    .header(
+                        "X-GitHub-Api-Version",
+                        "2022-11-28"
+                    )
+                    .header(
+                        "User-Agent",
+                        "VideoGrabber-Android"
+                    )
+                    .get()
+                    .build()
+
                 client.newCall(request).execute().use { response ->
 
                     when (response.code) {
 
                         200 -> {
-                            val body = response.body?.string()
+                            val body = response.body
+                                ?: return@withContext GitHubConnectionResult(
+                                    false,
+                                    "GitHub 返回了空响应"
+                                )
 
-                            if (body.isNullOrBlank()) {
+                            if (
+                                body.contentLength() > MAX_RESPONSE_SIZE
+                            ) {
+                                return@withContext GitHubConnectionResult(
+                                    false,
+                                    "GitHub 响应内容超过安全限制"
+                                )
+                            }
+
+                            val source = body.source()
+
+                            source.request(MAX_RESPONSE_SIZE + 1L)
+
+                            if (
+                                source.buffer.size > MAX_RESPONSE_SIZE
+                            ) {
+                                return@withContext GitHubConnectionResult(
+                                    false,
+                                    "GitHub 响应内容超过安全限制"
+                                )
+                            }
+
+                            val responseText = source.readUtf8()
+
+                            if (responseText.isBlank()) {
                                 return@withContext GitHubConnectionResult(
                                     false,
                                     "GitHub 返回了空响应"
@@ -98,7 +119,7 @@ class GitHubCookieRepository(context: Context) {
                             }
 
                             val json = try {
-                                JSONObject(body)
+                                JSONObject(responseText)
                             } catch (error: Exception) {
                                 return@withContext GitHubConnectionResult(
                                     false,
@@ -131,11 +152,11 @@ class GitHubCookieRepository(context: Context) {
                         )
 
                         403 -> {
-                            val remaining = response.header(
-                                "X-RateLimit-Remaining"
-                            )
-
-                            if (remaining == "0") {
+                            if (
+                                response.header(
+                                    "X-RateLimit-Remaining"
+                                ) == "0"
+                            ) {
                                 GitHubConnectionResult(
                                     false,
                                     "GitHub API 请求次数已达到限制，请稍后重试"
@@ -187,5 +208,7 @@ class GitHubCookieRepository(context: Context) {
     companion object {
         private const val API_URL =
             "https://api.github.com/repos/FAKE-LIE/VideoGrabber-Cookies/contents/cookies.txt"
+
+        private const val MAX_RESPONSE_SIZE = 2L * 1024L * 1024L
     }
 }
