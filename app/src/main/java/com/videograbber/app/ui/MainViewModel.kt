@@ -203,6 +203,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun retryDownload(task: DownloadTask) {
+        if (_uiState.value.settings.wifiOnly && !isOnWifi()) {
+            _toast.tryEmit("当前已开启「仅 Wi-Fi 下载」，请连接 Wi-Fi 或在设置中关闭")
+            return
+        }
         val reset = task.copy(
             status = DownloadStatus.QUEUED,
             downloadedBytes = 0L,
