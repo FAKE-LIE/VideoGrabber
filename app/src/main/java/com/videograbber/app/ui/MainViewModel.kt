@@ -148,7 +148,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
 
-        viewModelScope.launch {
+        launchCookieOperation {
             try {
                 withContext(Dispatchers.IO) {
                     tokenStorage.saveToken(normalizedToken)
@@ -198,7 +198,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
 
-        viewModelScope.launch {
+        launchCookieOperation {
             try {
                 withContext(Dispatchers.IO) {
                     tokenStorage.deleteToken()
@@ -262,7 +262,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
 
-        viewModelScope.launch {
+        launchCookieOperation {
             try {
                 val result = cookieRepository.testConnection()
 
@@ -326,7 +326,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
 
-        viewModelScope.launch {
+        launchCookieOperation {
             try {
                 val result = cookieRepository.downloadAndSaveCookies()
 
@@ -398,7 +398,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
 
-        viewModelScope.launch {
+        launchCookieOperation {
             try {
                 val result = cookieRepository.deleteSavedCookies()
 
@@ -446,6 +446,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _toast.tryEmit(
                     "Cookie 删除异常 / Cookie deletion error"
                 )
+            }
+        }
+    }
+
+    /**
+     * Runs one Cookie operation and always releases the shared busy state,
+     * including when the coroutine is cancelled.
+     */
+    private fun launchCookieOperation(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                _uiState.update {
+                    if (it.cookieBusy) it.copy(cookieBusy = false) else it
+                }
             }
         }
     }
