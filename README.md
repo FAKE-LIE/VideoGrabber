@@ -2,13 +2,15 @@
 
 # 📥 原视频助手 · VideoGrabber
 
-**全中文、简洁易懂的原生安卓原媒体抓取与保存工具**
+**以简体中文为主、重要新界面中英双语的原生安卓原媒体抓取与保存工具**
+
+**A native Android media saver with a Simplified Chinese-first UI and bilingual labels on newer screens.**
 
 X · YouTube · TikTok · 抖音 · B站等公开、无 DRM 内容的原画质保存
 
 <p>
-  <a href="https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.1.2"><img src="https://img.shields.io/badge/Platform-Android%207.0%2B-10B981?style=flat-square" alt="Platform"></a>
-  <a href="https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.1.2"><img src="https://img.shields.io/badge/Release-v2.1.2-06B6D4?style=flat-square" alt="Version"></a>
+  <a href="https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.2.0"><img src="https://img.shields.io/badge/Platform-Android%207.0%2B-10B981?style=flat-square" alt="Platform"></a>
+  <a href="https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.2.0"><img src="https://img.shields.io/badge/Release-v2.2.0-06B6D4?style=flat-square" alt="Version"></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square" alt="Kotlin"></a>
   <a href="https://developer.android.com/compose"><img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-06B6D4?style=flat-square" alt="Compose"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" alt="License"></a>
@@ -24,17 +26,19 @@ X · YouTube · TikTok · 抖音 · B站等公开、无 DRM 内容的原画质�
 
 <a name="download"></a>
 
-## ⬇️ 下载安装（v2.1.2）
+## ⬇️ 下载安装 Download（v2.2.0）
 
 支持 Android 7.0+，正式签名。也可查看 [最新 Releases](https://github.com/FAKE-LIE/VideoGrabber/releases/latest)。
 
-| 安装包 | 适用设备 | 大小 |
+| 安装包 Package | 适用设备 Devices | 大小 Size |
 | --- | --- | --- |
-| [**64 位（推荐）**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.1.2/app-arm64-v8a-release.apk) | 绝大多数现代安卓手机 | 63.1 MB |
-| [**32 位**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.1.2/app-armeabi-v7a-release.apk) | 较老的安卓设备 | 56.8 MB |
+| [**64 位（推荐）/ 64-bit (Recommended)**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.2.0/app-arm64-v8a-release.apk) | 绝大多数现代安卓手机 / Most modern Android phones | 以 Release 页面为准 / See Release page |
+| [**32 位 / 32-bit**](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.2.0/app-armeabi-v7a-release.apk) | 较老的安卓设备 / Older Android devices | 以 Release 页面为准 / See Release page |
+
+> v2.2.0 的 APK 大小与 SHA-256 以 GitHub Release 页面实际发布的资产为准。 / The v2.2.0 APK sizes and SHA-256 will be published with the GitHub Release.
 
 <details>
-<summary>SHA-256 校验值</summary>
+<summary>v2.1.2 历史版本 SHA-256 校验值 / Previous v2.1.2 SHA-256</summary>
 
 ```text
 app-arm64-v8a-release.apk
@@ -49,8 +53,17 @@ app-armeabi-v7a-release.apk
 > [!NOTE]
 > 从 v2.0.1 及更早版本升级，需先卸载旧版。
 > 历史轻量版 [v1.0.0](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v1.0.0)（约 16 MB，仅直链 / M3U8 / B站）仍可下载。
+> 旧版 [v2.1.2](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.1.2) 仍保留在 Releases 页面。 / The previous v2.1.2 release remains available on the Releases page.
 
-### 🆕 v2.1.2
+### 🆕 v2.2.0
+
+- 版本升级至 2.2.0，Version Code 更新为 11，继续使用原有正式签名证书。 / Version 2.2.0 with versionCode 11 and the existing official signing certificate.
+- 新增浅色、深色、跟随系统三种主题模式，可在「设置 → 外观设置 → 主题模式」中切换；选择会保存并在下次启动继续生效。 / Added Light, Dark and System theme modes under Settings → Appearance → Theme Mode; the selection is saved and persists across launches.
+- 底部导航调整为「首页 / Home、下载 / Download、历史 / History、设置 / Settings」四个入口；新增历史记录页；网页嗅探入口移至顶部右侧和设置页。 / Bottom navigation now has Home, Download, History and Settings; a History screen was added; Web Sniffer is available from the top-right icon and Settings.
+- 设置页按外观、下载、解析、Cookie、日志、关于分类整理，原有设置和功能全部保留。 / Settings is grouped into Appearance, Download, Extraction, Cookie, Logs and About; all existing settings and features are preserved.
+- 原有视频解析、下载、GIF、Cookie、yt-dlp、运行日志等功能保持不变。 / Existing extraction, download, GIF, Cookie, yt-dlp and logging features remain unchanged.
+
+### v2.1.2（历史版本 / Previous release）
 
 - Version Code 更新为 10，沿用原正式签名证书。
 - 已完成视频解析、下载、播放、取消、Cookie 同步及运行日志功能测试。
@@ -101,38 +114,52 @@ flowchart LR
 
 ## 📝 操作教程
 
-应用只有 **3 个标签页**（解析下载 / 网页嗅探 / 下载管理），全部简体中文。
+应用底部有 **4 个入口**：**首页 / Home、下载 / Download、历史 / History、设置 / Settings**；网页嗅探入口位于顶部右侧，也可以从设置页进入。
 
-### 1. 解析下载
+The bottom navigation has four entries: Home, Download, History and Settings. Web Sniffer is reachable from the top-right icon and from Settings.
 
-1. 打开应用，默认在「**解析下载**」页。
+### 1. 首页 / Home
+
+1. 打开应用，默认在「**首页 / Home**」页。 / Open the app; it starts on the Home screen.
 2. 粘贴分享文案（会自动提取链接并识别平台），或在浏览器 / X / YouTube / TikTok / 抖音等应用里选择「**分享 → 原视频助手**」。
 3. 点击「**解析原视频 / 动图 / 原图**」。
 4. 解析完成后，在候选列表中选择需要的清晰度 / 资源下载；X 多图 / 动图推文可以点「**一键下载全部图片 / GIF**」。
-5. 在底部「**下载管理**」查看实时进度、网速、ETA 与合并 / 转 GIF 状态；完成后按类型保存到：
+5. 在底部「**下载 / Download**」查看实时进度、网速、ETA 与合并 / 转 GIF 状态；完成后按类型保存到： / Check progress, speed, ETA and merge/GIF status in the Download tab; saved files are grouped as follows:
    - 视频 → `Movies/原视频助手`
    - 高清原图与真 GIF → `Pictures/原视频助手`
    - 音频 → `Music/原视频助手`
 
 > 解析失败时，错误提示里通常会提供「**转到「网页嗅探」打开此页面**」或「**用「网页嗅探」打开并捕捉**」按钮，可直接跳转重试。
 
-### 2. 网页嗅探
+### 2. 网页嗅探 / Web Sniffer
 
 内置 WebView 与快捷平台入口，实时捕捉 MP4 / WebM / MOV / M3U8 视频、`.gif` 及 X 原图。
 
-1. 切换到底部「**网页嗅探**」。
+1. 点击顶部右侧的网页嗅探图标，或从「**设置 → 解析设置 → 网页嗅探**」进入。 / Tap the Web Sniffer icon at the top right, or open Settings → Extraction → Web Sniffer.
 2. 输入网页地址，或点击顶部的 X / YouTube / TikTok / 抖音 / B站快捷入口。
 3. 在页面里播放视频；需要登录的网站先在 WebView 内登录。
 4. 等待捕获结果出现，可按「全部 / 视频 / GIF与图片」筛选并下载。
 
-### 3. 设置与更新
+### 3. 设置与更新 / Settings & Updates
 
-右上角「**设置**」中可以切换解析引擎策略（智能自动 / 强制 yt-dlp / 仅原生轻量）、默认优先画质、X GIF 保存方式、M3U8 并发线程数、仅 Wi-Fi 下载，以及：
+底部最右侧「**设置 / Settings**」按功能分为外观设置、下载设置、解析设置、Cookie 设置、日志管理、关于应用。原有解析引擎策略（智能自动 / 强制 yt-dlp / 仅原生轻量）、默认优先画质、X GIF 保存方式、M3U8 并发线程数、仅 Wi-Fi 下载等设置全部保留，并可在「**解析设置**」中更新 yt-dlp，在「**Cookie 设置**」中管理 GitHub Cookie。
+
+The rightmost Settings tab is grouped into Appearance, Download, Extraction, Cookie, Logs and About. All previous options—engine mode, preferred quality, X GIF mode, M3U8 concurrency, Wi-Fi-only downloads, yt-dlp updates and GitHub Cookie management—are still available.
 
 - **在线检查并更新 yt-dlp**：YouTube / TikTok 等平台解析失败时先更新核心引擎。
-- **GitHub Cookie 管理**：从 GitHub 私密仓库读取 `cookies.txt`，主要供 yt-dlp 引擎使用；完整步骤见下方 [Cookie 设置](#cookie-setup)。
+- **Cookie 设置 → Cookie 管理与同步 / Cookie Management & Sync**：从 GitHub 私密仓库读取 `cookies.txt`，主要供 yt-dlp 引擎使用；完整步骤见下方 [Cookie 设置](#cookie-setup)。
 
-### 4. 运行日志
+### 4. 主题模式 / Theme Modes
+
+在「**设置 / Settings**」→「**外观设置 / Appearance**」→「**主题模式 / Theme Mode**」中切换：
+
+- **浅色 / Light**：白色背景、深色文字。 / White background with dark text.
+- **深色 / Dark**：深色背景、浅色文字。 / Dark background with light text.
+- **跟随系统 / System**：自动跟随 Android 系统主题。 / Automatically follows the Android system theme.
+
+主题选择会保存，重新打开应用后仍然生效。 / The selected theme is saved and persists after the app is restarted.
+
+### 5. 运行日志 / Runtime Logs
 
 可查看、复制、分享和清空，最多保留 1000 条，常见敏感信息会自动隐藏；分享前请自行检查。
 
@@ -162,7 +189,7 @@ flowchart LR
 
 > 如果手里是浏览器 JSON 或 Cookie 请求头，可以用 [Cookie 转换器](https://fake-lie.github.io/cookie-converter/) 转成 Netscape `cookies.txt`。
 >
-> **不知道怎么提取？** 在 App 的 **设置 → GitHub Cookie 管理** 里点「**不知道怎么提取？点这里！**」，会打开 [Cookie 转换器](https://github.com/FAKE-LIE/cookie-converter) 仓库。Cookie 转换器 Android v1.0.1 内置网页提取器，可以打开网站、登录后一键提取当前页面 Cookie。
+> **不知道怎么提取？ / Need help extracting?** 在 App 的 **设置 → Cookie 设置 → Cookie 管理与同步** 里点「**不知道怎么提取？点这里！**」，会打开 [Cookie 转换器](https://github.com/FAKE-LIE/cookie-converter) 仓库。Cookie 转换器 Android v1.0.1 内置网页提取器，可以打开网站、登录后一键提取当前页面 Cookie。 / Open **Settings → Cookie → Cookie Management & Sync** in the app and tap **Need help extracting? Click here!** to open the Cookie Converter repository.
 
 ### 2. 上传到 GitHub 私密仓库
 
@@ -183,11 +210,11 @@ flowchart LR
 
 ### 4. 在 App 里设置
 
-1. 打开原视频助手 → 右上角 **设置** → **GitHub Cookie 管理 / GitHub Cookie Management**。
+1. 打开原视频助手 → 底部 **设置 / Settings** → **Cookie 设置 / Cookie** → **Cookie 管理与同步 / Cookie Management & Sync**。
 2. 把 Token 粘贴到 **GitHub Fine-grained Token**，点击 **安全保存 Token**。
 3. 点击 **测试 GitHub 连接**，连接状态应显示 **连接成功 / Connected successfully**。
 4. 点击 **从 GitHub 更新 Cookie**，连接状态应提示 **Cookie 更新成功 / Cookies updated successfully**；本地 Cookie 显示 **已加密保存**。
-5. Cookie 操作会立即生效；完成后也可以点底部 **保存 / Save** 关闭设置。下一次 yt-dlp 解析或下载会使用新的 Cookie，不需要重启 App。
+5. Cookie 操作会立即生效；完成后点 **关闭 / Close** 关闭 Cookie 设置窗口。下一次 yt-dlp 解析或下载会使用新的 Cookie，不需要重启 App。 / Cookie changes take effect immediately; tap **Close** when finished. The next yt-dlp extraction or download will use the new cookies without restarting the app.
 
 ### 5. 更新与清理
 
@@ -223,14 +250,14 @@ flowchart LR
 ### 下载与解析
 
 - **支持哪些平台？** 支持 X（视频 / GIF / 高清原图）、YouTube、TikTok、抖音、B站、Instagram、Reddit、Vimeo、通用直链、HLS M3U8 以及网页嗅探。
-- **YouTube / TikTok 解析失败怎么办？** 先在右上角设置里更新 `yt-dlp`；如果提示需要登录或“确认不是机器人”，请配置 GitHub Cookie（见上方）。
+- **YouTube / TikTok 解析失败怎么办？** 先在底部「**设置 / Settings**」→「**解析设置 / Extraction**」中更新 `yt-dlp`；如果提示需要登录或“确认不是机器人”，请配置 GitHub Cookie（见上方）。
 - **支持 DRM、付费墙或私密账号内容吗？** 不支持。本工具严格拒绝 DRM 版权保护内容、`#EXT-X-KEY` 加密流，也不绕过付费墙/登录限制。Cookie 只用于有公开访问权限、但平台要求登录验证的情况。
 - **为什么不支持微信视频号？** 包括 `channels.weixin.qq.com` 与 `weixin.qq.com/sph/...` 分享短链；这类链接只用于唤起微信客户端，本工具只处理公开、无加密的网页视频流。
 - **需要登录才能看的页面怎么办？** 可以试试「网页嗅探」：在应用的 WebView 里打开平台并登录，再播放/刷新页面捕捉媒体。使用 yt-dlp 解析的平台则用 GitHub Cookie。
 
 ### Cookie 与 GitHub 私密仓库
 
-- **Cookie 设置在哪里？** 右上角设置 → GitHub Cookie 管理；完整步骤见上方 [Cookie 设置](#cookie-setup)。
+- **Cookie 设置在哪里？** 底部 **设置 / Settings** → **Cookie 设置 / Cookie** → **Cookie 管理与同步 / Cookie Management & Sync**；完整步骤见上方 [Cookie 设置](#cookie-setup)。
 - **为什么我填了 Token 还是提示 404 / 没有权限？** 当前代码固定读取 `FAKE-LIE/VideoGrabber-Cookies` 仓库根目录的 `cookies.txt`。Token 必须能读取这个私有仓库，并勾选 `Contents: Read-only`。用自己的仓库需要 fork 后修改 `GitHubCookieRepository.kt` 的 `API_URL` 再编译。
 - **Cookie 可以是 JSON 吗？** 不可以，必须是 Netscape 格式的 `cookies.txt`，大小不超过 1 MiB，文件名和路径固定。可以用扩展导出，或用 [Cookie 转换器](https://fake-lie.github.io/cookie-converter/) 转换。
 - **Token 和 Cookie 安全吗？** 都通过 Android Keystore 加密保存在本机；Token 只发送给 `api.github.com`。不要把 Token 或 `cookies.txt` 发到公开地方，也不要给 Token 写权限或全权限。

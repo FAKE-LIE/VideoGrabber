@@ -50,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.videograbber.app.data.AppStorage
+import com.videograbber.app.data.ThemeMode
 import com.videograbber.app.ui.MainViewModel
 import com.videograbber.app.ui.screens.DownloadsScreen
 import com.videograbber.app.ui.screens.HistoryScreen
@@ -65,6 +67,7 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        applyStartupTheme()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         readShareIntent(intent)
@@ -301,6 +304,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun applyStartupTheme() {
+        val themeMode = AppStorage(applicationContext).loadSettings().themeMode
+        setTheme(
+            when (themeMode) {
+                ThemeMode.LIGHT -> R.style.Theme_VideoGrabber_Light
+                ThemeMode.DARK -> R.style.Theme_VideoGrabber_Dark
+                ThemeMode.SYSTEM -> R.style.Theme_VideoGrabber
+            }
+        )
     }
 
     override fun onNewIntent(intent: Intent) {

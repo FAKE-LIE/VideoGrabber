@@ -1,8 +1,10 @@
-# 原视频助手（VideoGrabber）v2.0.0 产品介绍
+# 原视频助手（VideoGrabber）v2.2.0 产品介绍
 
 ## 一、产品定位
 
-**原视频助手** 是一款面向普通手机用户与内容创作者的**全中文、简洁易懂的原生安卓原媒体保存工具**。界面精简为三大标签页（**解析下载 / 网页嗅探 / 下载管理**），粘贴链接或直接从任意应用分享，即可保存公开、无 DRM 保护的**原始视频、X 动图（GIF）与高清原图**到手机相册。
+**原视频助手** 是一款面向普通手机用户与内容创作者的**以简体中文为主、重要新界面提供中英双语的原生安卓原媒体保存工具**。界面底部提供 **首页 / 下载 / 历史 / 设置** 四个入口，并支持 **浅色 / 深色 / 跟随系统** 三种主题模式；粘贴链接或直接从任意应用分享，即可保存公开、无 DRM 保护的**原始视频、X 动图（GIF）与高清原图**到手机相册。
+
+**VideoGrabber** is a native Android media saver with a Simplified Chinese-first UI and bilingual labels on newer screens. The bottom navigation has four entries (Home, Download, History, Settings), and the app supports Light, Dark and System theme modes. Paste a link or share from any app to save publicly accessible, non-DRM original videos, X GIFs and high-resolution images to your phone.
 
 ## 二、解决什么痛点
 
@@ -18,13 +20,14 @@
 | **X 专属解析** | 官方 Syndication → FxTwitter → VxTwitter 三级公开兜底；原画视频多码率排序；高清原图 `name=orig`；GIF 动图支持原 MP4 及 FFmpeg 本地转真 `.gif`；多图一键批量下载 |
 | **主流视频引擎** | 内置 `yt-dlp` + `FFmpeg` 本地运行（含 QuickJS 与 Python 运行时），支持 YouTube / TikTok / 抖音 / B站 / Instagram / Reddit 等平台最高原画质合并与 **M4A 纯音频提取** |
 | **抖音与 B站极速解析** | 抖音公开分享短链（视频 + 图文笔记）与 B站公开视频（含 `b23.tv`）优先原生极速解析，失败自动交由 `yt-dlp` 或嗅探器兜底 |
-| **网页嗅探器** | 内置 WebView 浏览器与平台快捷入口，实时捕捉视频流、`.gif` 及 `pbs.twimg.com` 高清原图，支持分类筛选与一键下载 |
+| **网页嗅探器** | 内置 WebView 浏览器与平台快捷入口，实时捕捉视频流、`.gif` 及 `pbs.twimg.com` 高清原图，支持分类筛选与一键下载；入口位于顶部右侧和设置页 / Entry: top-right icon or Settings → Extraction → Web Sniffer |
 | **下载管理与分类存储** | 实时进度条、网速、ETA、合并/转 GIF 状态显示；自动按类型写入 `Movies/原视频助手`、`Pictures/原视频助手`、`Music/原视频助手`，支持分类筛选、播放/查看、分享与删除 |
 | **引擎与设置** | 解析引擎策略切换（智能自动 / 强制 yt-dlp / 仅原生轻量）、默认优先画质、X GIF 默认保存方式、M3U8 并发线程数、仅 Wi-Fi 下载、`yt-dlp` 一键在线更新 |
+| **主题与界面** | 底部导航为首页、下载、历史、设置；设置页按外观、下载、解析、Cookie、日志、关于分类；支持浅色、深色、跟随系统主题并持久化 / Home, Download, History and Settings bottom tabs; categorized Settings; Light, Dark and System themes with persistence |
 
 ## 四、技术选型
 
-- **UI 框架**：Kotlin 2.0.21 + Jetpack Compose + Material 3（100% 简体中文）
+- **UI 框架**：Kotlin 2.0.21 + Jetpack Compose + Material 3（以简体中文为主，重要新界面中英双语 / Simplified Chinese-first with bilingual labels on newer screens）
 - **多平台引擎**：`youtubedl-android` 0.18.1（`yt-dlp` + CPython + QuickJS + `FFmpeg`）
 - **原生网络与并发**：OkHttp 4.12 + Kotlin Coroutines（Semaphore 并发限流）
 - **系统媒体库**：Android `MediaStore`（Android 10+ 分区存储免权限直接入库相册，兼容 Android 7–9）
@@ -42,7 +45,10 @@
 X 平台底层将所有 GIF 存储为无声循环 MP4 文件。**动图原 MP4** 体积更小、画质无损；**真 GIF 动图** 会在手机本地调用 FFmpeg 转换为真正的 `.gif` 文件，方便直接用于微信、评论区和图床。
 
 **4. YouTube / TikTok 解析失败怎么办？**
-视频平台会不定期更新网页结构。请在右上角 **「设置」→「在线检查并更新 yt-dlp」** 更新核心引擎后再试，或使用 **「网页嗅探」** 功能。
+视频平台会不定期更新网页结构。请在底部 **「设置」→「解析设置」→「在线检查并更新 yt-dlp」** 更新核心引擎后再试，或使用 **「网页嗅探」** 功能。 / If YouTube or TikTok extraction fails, update yt-dlp from the bottom Settings → Extraction screen and try again, or use Web Sniffer.
+
+**5. 主题模式在哪里切换？**
+打开底部 **「设置」→「外观设置」→「主题模式」**，可选择浅色、深色或跟随系统；选择会自动保存，重新打开应用后仍然生效。 / Open the bottom Settings → Appearance → Theme Mode and choose Light, Dark or System. The selection is saved automatically and persists after restart.
 
 ## 六、免责声明与开源协议
 
