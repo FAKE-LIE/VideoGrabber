@@ -73,17 +73,111 @@ flowchart LR
    - 视频 → `Movies/原视频助手`
    - 高清原图与真 GIF → `Pictures/原视频助手`
    - 音频 → `Music/原视频助手`
-4. **右上角设置**：支持切换解析引擎策略（智能自动 / 强制 yt-dlp / 仅原生轻量）、默认优先画质、X GIF 保存方式、M3U8 并发线程数、仅 Wi-Fi 下载，以及 **一键在线更新 `yt-dlp` 核心引擎**。
+4. **右上角设置**：支持切换解析引擎策略（智能自动 / 强制 yt-dlp / 仅原生轻量）、默认优先画质、X GIF 保存方式、M3U8 并发线程数、仅 Wi-Fi 下载、**GitHub 私密仓库 Cookie 同步**（见下方 [Cookie 设置](#cookie-setup)），以及 **一键在线更新 `yt-dlp` 核心引擎**。
 
 ---
 
 **运行日志**（v2.0.4）：可查看、复制、分享和清空，最多保留 1000 条，常见敏感信息会自动隐藏；分享前请自行检查。
 
+---
+
+<a name="cookie-setup"></a>
+
+## 🍪 Cookie 设置（GitHub 私密仓库）
+
+`yt-dlp` 引擎可以读取一份 Netscape 格式的 `cookies.txt`，用于处理“内容本来公开、但平台要求登录验证”的情况。把这份文件放在 GitHub **私密仓库** 里，手机端只保存一个只读 Token，就可以随时从仓库更新，不需要反复传文件。
+
+> **这是可选功能**
+> - 这套 Cookie 只交给 **yt-dlp 引擎** 使用（YouTube、TikTok、Instagram、Reddit、Vimeo 等）。
+> - 「网页嗅探」使用内嵌 WebView 自己的登录状态；「X 原生解析」使用公开接口。它们**不会**读取 GitHub 仓库里的 `cookies.txt`。
+> - `cookies.txt` 等同于目标网站的登录凭证，**只能放在 Private 仓库**。
+
+> **当前实现固定读取**  
+> `FAKE-LIE/VideoGrabber-Cookies` 仓库根目录的 `cookies.txt`。  
+> 想用自己的 GitHub 账号/仓库，请 fork 本项目，修改 `GitHubCookieRepository.kt` 里的 `API_URL` 后自行编译；安装包不会自动识别其他仓库。
+
+### 1. 导出 `cookies.txt`
+
+1. 在电脑浏览器里登录目标平台（例如 YouTube）。
+2. 安装 **Get cookies.txt LOCALLY** 浏览器扩展（Chrome / Edge / Firefox），在目标网站页面导出 `cookies.txt`。
+3. 必须是 **Netscape 格式**，文件名必须是 `cookies.txt`，大小不能超过 **1 MiB**。
+4. 多个平台可以追加到同一个文件里，但总大小仍不能超过 1 MiB。
+
+> 如果手里是浏览器 JSON 或 Cookie 请求头，可以用 [Cookie 转换器](https://fake-lie.github.io/cookie-converter/) 转成 Netscape `cookies.txt`。
+
+### 2. 上传到 GitHub 私密仓库
+
+以 `FAKE-LIE/VideoGrabber-Cookies` 为例：
+
+1. 在 GitHub 新建一个 **Private** 仓库，名称 `VideoGrabber-Cookies`。
+2. 把 `cookies.txt` 上传到仓库**根目录**；不要改名，不要放进子文件夹。
+3. 确认文件已经提交到仓库的默认分支。
+4. 不要把 `cookies.txt` 放进公开仓库、Gist、Issue，也不要把内容发到聊天里。
+
+### 3. 创建只读 Token
+
+1. 打开 GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens**。
+2. 点击 **Generate new token**，按需设置有效期。
+3. **Repository access** 选 **Only select repositories**，只勾选 `VideoGrabber-Cookies`。
+4. **Repository permissions** → **Contents** 设为 **Read-only**（`Metadata` 会自动带 Read-only）。
+5. 生成并复制 Token。不要使用账号密码或全权限 Token。
+
+### 4. 在 App 里设置
+
+1. 打开原视频助手 → 右上角 **设置** → **GitHub Cookie 管理 / GitHub Cookie Management**。
+2. 把 Token 粘贴到 **GitHub Fine-grained Token**，点击 **安全保存 Token**。
+3. 点击 **测试 GitHub 连接**，应提示 **GitHub 私有仓库连接成功**。
+4. 点击 **从 GitHub 更新 Cookie**，本地 Cookie 状态应变为 **已加密保存**。
+5. 正常解析/下载即可；更新 Cookie 后不需要重启 App。
+
+### 5. 更新与清理
+
+- **Cookie 过期**：电脑重新导出 `cookies.txt` → 在 GitHub 仓库替换文件并提交 → App 里点 **从 GitHub 更新 Cookie**。
+- **Token 过期或被撤销**：重新生成只读 Token 并保存。
+- **不再使用**：点 **删除本地 Cookie** 或 **删除已保存 Token**。
+
+### 6. 安全说明
+
+- Token 和 Cookie 通过 **Android Keystore** 加密后保存在应用私有目录，不会写入普通设置或日志。
+- yt-dlp 任务执行时才会临时解密到应用私有临时文件，任务结束后会尽量覆盖并删除。
+- App 只把 Token 发送给 `api.github.com`，不会上传到其他服务器。
+- Cookie 等同于目标网站的登录凭证，不要分享给任何人。
+
+### 常见报错
+
+| 提示 | 原因与处理 |
+| --- | --- |
+| Token 无效或已过期 | 重新生成 Fine-grained Token 并保存 |
+| GitHub 拒绝访问，请检查 Token 的仓库选择和 Contents 读取权限 | Token 没有勾选 `VideoGrabber-Cookies`，或缺少 `Contents: Read-only` |
+| 仓库或 cookies.txt 不存在，或 Token 无权访问 | 检查仓库名、根目录 `cookies.txt`，以及 Token 是否能访问这个私有仓库 |
+| 未找到有效的 cookies.txt 文件 / Cookie 文件不是有效的 Netscape 格式 | 确认文件名是 `cookies.txt`、格式是 Netscape；用扩展重新导出 |
+| Cookie 文件为空、大小无效或超过 1 MiB 限制 | 文件必须非空且不超过 1 MiB |
+| Token 解密失败，请重新保存 Token | 重新输入 Token 保存 |
+| GitHub API 请求次数已达到限制 | 稍后再试，避免频繁点击 |
+
+---
+
 ## ❓ 常见问题
 
-- **不支持 DRM 解密**：本工具严格拒绝处理 DRM 版权保护内容（如 Widevine/FairPlay/PlayReady）、`#EXT-X-KEY` 加密流或绕过付费墙/登录限制的视频。
-- **不支持微信视频号**：包括 `channels.weixin.qq.com` 与 `weixin.qq.com/sph/...` 分享短链（该链接仅用于唤起微信客户端，不提供公开无加密网页视频流）。
-- **YouTube / TikTok 解析失败**：请在右上角 **「设置」→「在线检查并更新 yt-dlp」** 更新核心引擎后再试。
+### 下载与解析
+
+- **支持哪些平台？** 支持 X（视频 / GIF / 高清原图）、YouTube、TikTok、抖音、B站、Instagram、Reddit、Vimeo、通用直链、HLS M3U8 以及网页嗅探。
+- **YouTube / TikTok 解析失败怎么办？** 先在右上角设置里更新 `yt-dlp`；如果提示需要登录或“确认不是机器人”，请配置 GitHub Cookie（见上方）。
+- **支持 DRM、付费墙或私密账号内容吗？** 不支持。本工具严格拒绝 DRM 版权保护内容、`#EXT-X-KEY` 加密流，也不绕过付费墙/登录限制。Cookie 只用于有公开访问权限、但平台要求登录验证的情况。
+- **为什么不支持微信视频号？** 包括 `channels.weixin.qq.com` 与 `weixin.qq.com/sph/...` 分享短链；这类链接只用于唤起微信客户端，本工具只处理公开、无加密的网页视频流。
+- **需要登录才能看的页面怎么办？** 可以试试「网页嗅探」：在应用的 WebView 里打开平台并登录，再播放/刷新页面捕捉媒体。使用 yt-dlp 解析的平台则用 GitHub Cookie。
+
+### Cookie 与 GitHub 私密仓库
+
+- **Cookie 设置在哪里？** 右上角设置 → GitHub Cookie 管理；完整步骤见上方 [Cookie 设置](#cookie-setup)。
+- **为什么我填了 Token 还是提示 404 / 没有权限？** 当前代码固定读取 `FAKE-LIE/VideoGrabber-Cookies` 仓库根目录的 `cookies.txt`。Token 必须能读取这个私有仓库，并勾选 `Contents: Read-only`。用自己的仓库需要 fork 后修改 `GitHubCookieRepository.kt` 的 `API_URL` 再编译。
+- **Cookie 可以是 JSON 吗？** 不可以，必须是 Netscape 格式的 `cookies.txt`，大小不超过 1 MiB，文件名和路径固定。可以用扩展导出，或用 [Cookie 转换器](https://fake-lie.github.io/cookie-converter/) 转换。
+- **Token 和 Cookie 安全吗？** 都通过 Android Keystore 加密保存在本机；Token 只发送给 `api.github.com`。不要把 Token 或 `cookies.txt` 发到公开地方，也不要给 Token 写权限或全权限。
+- **为什么配置了 GitHub Cookie，网页嗅探还是没登录？** GitHub Cookie 只供 yt-dlp 使用；网页嗅探使用内置 WebView 自己的登录状态，两者相互独立。
+- **为什么配置了 GitHub Cookie，X 还是失败？** X 原生解析使用公开接口，不读取 GitHub Cookie；公开接口拿不到时会走网页嗅探。需要登录的页面请在「网页嗅探」里登录。
+- **支持多个平台 / 多个 Cookie 文件吗？** 当前只读取一个 `cookies.txt`；多个平台的 Cookie 可以合并进去，但文件大小不能超过 1 MiB。
+- **更新 Cookie 后要重启 App 吗？** 通常不需要；下一次 yt-dlp 解析或下载会使用新的 Cookie。
+- **Token 或 Cookie 过期了怎么办？** Token 过期就重新生成并保存；Cookie 过期就在电脑重新导出、替换仓库内的 `cookies.txt`，再点「从 GitHub 更新 Cookie」。
 
 ---
 
