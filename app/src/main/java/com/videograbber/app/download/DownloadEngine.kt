@@ -30,7 +30,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -259,13 +258,9 @@ object DownloadEngine {
         outputFile: File,
         onProgress: (downloaded: Long, total: Long, speed: Long) -> Unit
     ): Long = withContext(Dispatchers.IO) {
-        val req = Request.Builder()
-            .url(candidate.url)
-            .header("User-Agent", ua)
-            .apply { if (candidate.referer.isNotBlank()) header("Referer", candidate.referer) }
-            .build()
+        val req = RequestContext.request(candidate.url, candidate, ua)
 
-        VideoExtractor.httpClient.newCall(req).execute().use { resp ->
+        RequestContext.client(candidate).newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) {
                 throw IllegalStateException("服务器返回 HTTP ${resp.code}")
             }
@@ -309,12 +304,8 @@ object DownloadEngine {
         outputFile: File,
         onProgress: (doneSeg: Int, totalSeg: Int, bytes: Long, speed: Long, status: DownloadStatus) -> Unit
     ): Long = coroutineScope {
-        val req = Request.Builder()
-            .url(candidate.url)
-            .header("User-Agent", ua)
-            .apply { if (candidate.referer.isNotBlank()) header("Referer", candidate.referer) }
-            .build()
-        val playlistBody = VideoExtractor.httpClient.newCall(req).execute().use { resp ->
+        val req = RequestContext.request(candidate.url, candidate, ua)
+        val playlistBody = RequestContext.client(candidate).newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("M3U8 获取失败 HTTP ${resp.code}")
             resp.body?.string().orEmpty()
         }
@@ -364,12 +355,8 @@ object DownloadEngine {
                     var lastErr: Exception? = null
                     for (attempt in 0 until 2) {
                         try {
-                            val sReq = Request.Builder()
-                                .url(segUrl)
-                                .header("User-Agent", ua)
-                                .apply { if (candidate.referer.isNotBlank()) header("Referer", candidate.referer) }
-                                .build()
-                            VideoExtractor.httpClient.newCall(sReq).execute().use { resp ->
+                            val sReq = RequestContext.request(segUrl, candidate, ua)
+                            RequestContext.client(candidate).newCall(sReq).execute().use { resp ->
                                 if (!resp.isSuccessful) throw IllegalStateException("分片 #$idx HTTP ${resp.code}")
                                 val bytes = resp.body?.bytes() ?: ByteArray(0)
                                 if (bytes.isEmpty()) {
