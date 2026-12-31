@@ -29,7 +29,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- 支持从浏览器或其他应用直接“分享链接到原视频助手” -->
+            <!-- 支持从浏览器、X、YouTube、抖音、TikTok 等应用直接“分享链接到原视频助手” -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

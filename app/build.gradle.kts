@@ -12,11 +12,20 @@ android {
         applicationId = "com.videograbber.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
 
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
         }
     }
 
@@ -46,6 +55,10 @@ android {
         buildConfig = true
     }
     packaging {
+        jniLibs {
+            // Required for youtubedl-android so bundled Python/FFmpeg executables are extracted to nativeLibraryDir
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -69,4 +82,10 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    // Mainstream platform extractor & media muxing engine (yt-dlp + Python + QuickJS + FFmpeg, GPL-3.0)
+    // Used strictly for publicly accessible, non-DRM media streams.
+    val youtubeDlVersion = "0.18.1"
+    implementation("io.github.junkfood02.youtubedl-android:library:$youtubeDlVersion")
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:$youtubeDlVersion")
 }

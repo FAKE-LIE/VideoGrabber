@@ -1,0 +1,361 @@
+package com.videograbber.app.extract
+
+import android.content.Context
+import com.videograbber.app.data.ExtractResult
+import com.videograbber.app.data.PreferredQuality
+import com.videograbber.app.data.VideoCandidate
+import com.videograbber.app.data.VideoStreamType
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * 本地 yt-dlp + FFmpeg 引擎封装。
+ * 支持 YouTube、TikTok、抖音、X（视频）、B站、Instagram、Reddit 等主流平台的
+ * 公开、非 DRM 媒体解析、最高原画质音视频合并、音频提取与本地 MP4 -> 真 GIF 转换。
+ *
+ * 合规说明：显式拒绝任何 DRM 保护格式（has_drm == true），绝不传入任何绕过保护的参数。
+ */
+object YtDlpEngine {
+    private val initMutex = Mutex()
+    @Volatile
+    private var isReady = false
+
+    suspend fun ensureInitialized(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
+        if (isReady) return@withContext Result.success(Unit)
+        initMutex.withLock {
+            if (isReady) return@withContext Result.success(Unit)
+            runCatching {
+                val appCtx = context.applicationContext
+                YoutubeDL.getInstance().init(appCtx)
+                FFmpeg.getInstance().init(appCtx)
+                isReady = true
+            }
+        }
+    }
+
+    fun isInitialized(): Boolean = isReady
+
+    suspend fun getVersion(context: Context): String = withContext(Dispatchers.IO) {
+        if (!isReady) return@withContext "未初始化"
+        runCatching { YoutubeDL.getInstance().version(context.applicationContext).orEmpty() }
+            .getOrDefault("未知版本")
+            .ifBlank { "已就绪" }
+    }
+
+    suspend fun updateEngine(context: Context): Result<String> = withContext(Dispatchers.IO) {
+        ensureInitialized(context).getOrElse { return@withContext Result.failure(it) }
+        runCatching {
+            val status = YoutubeDL.getInstance().updateYoutubeDL(
+                context.applicationContext,
+                YoutubeDL.UpdateChannel.STABLE
+            )
+            val ver = getVersion(context)
+            when (status) {
+                YoutubeDL.UpdateStatus.DONE -> "已更新到最新版 yt-dlp ($ver)"
+                YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE -> "当前已是最新版 yt-dlp ($ver)"
+                else -> "更新完成 ($ver)"
+            }
+        }
+    }
+
+    suspend fun extractInfo(
+        context: Context,
+        url: String,
+        platformName: String,
+        preferredQuality: PreferredQuality
+    ): ExtractResult = withContext(Dispatchers.IO) {
+        ensureInitialized(context).getOrElse { err ->
+            return@withContext ExtractResult(
+                sourceUrl = url,
+                pageTitle = "",
+                platformName = platformName,
+                errorMessage = "内置 yt-dlp 引擎初始化失败：${err.message ?: err.javaClass.simpleName}"
+            )
+        }
+
+        val req = YoutubeDLRequest(url).apply {
+            addOption("--dump-single-json")
+            addOption("--no-playlist")
+            addOption("--no-warnings")
+            addOption("--skip-download")
+            addOption("--no-check-certificates")
+            addOption("--socket-timeout", "20")
+        }
+
+        val output = runCatching {
+            YoutubeDL.getInstance().execute(req, "probe_${System.currentTimeMillis()}").out
+        }.getOrElse { err ->
+            val msg = err.message.orEmpty()
+            val friendly = when {
+                msg.contains("DRM", ignoreCase = true) ->
+                    "检测到 DRM 版权保护内容，本工具不支持解密或绕过 DRM。"
+                msg.contains("Sign in", ignoreCase = true) || msg.contains("cookies", ignoreCase = true) ->
+                    "该内容需要登录验证或受地区/年龄限制，本工具仅支持公开免登录内容，可尝试「网页嗅探」。"
+                msg.contains("Private video", ignoreCase = true) ->
+                    "该视频为私密视频，无法公开访问。"
+                else ->
+                    "yt-dlp 解析失败：${msg.lineSequence().lastOrNull()?.take(180) ?: "未知错误"}"
+            }
+            return@withContext ExtractResult(
+                sourceUrl = url,
+                pageTitle = "",
+                platformName = platformName,
+                errorMessage = friendly
+            )
+        }
+
+        val json = runCatching { JSONObject(output) }.getOrElse {
+            return@withContext ExtractResult(
+                sourceUrl = url,
+                pageTitle = "",
+                platformName = platformName,
+                errorMessage = "解析返回数据异常，请重试或尝试更新 yt-dlp 引擎"
+            )
+        }
+
+        val rawTitle = json.optString("title").ifBlank { VideoExtractor.guessNameFromUrl(url) }
+        val uploader = json.optString("uploader").ifBlank { json.optString("channel") }
+        val thumb = json.optString("thumbnail")
+        val durationSec = json.optDouble("duration", 0.0).toInt()
+        val formats = json.optJSONArray("formats") ?: JSONArray()
+
+        // 检测是否全部为 DRM 加密流
+        var hasPlayableVideo = false
+        var hasDrmOnly = false
+        var hasAudio = false
+        val heightBestSize = linkedMapOf<Int, Long>()
+
+        for (i in 0 until formats.length()) {
+            val f = formats.optJSONObject(i) ?: continue
+            val hasDrm = f.optBoolean("has_drm", false) ||
+                f.optString("has_drm").equals("true", true) ||
+                f.optString("has_drm").equals("maybe", true)
+            if (hasDrm) {
+                hasDrmOnly = true
+                continue
+            }
+            val vcodec = f.optString("vcodec", "none")
+            val acodec = f.optString("acodec", "none")
+            val height = f.optInt("height", 0)
+            val fsize = f.optLong("filesize", f.optLong("filesize_approx", -1L))
+
+            if (vcodec != "none" && height > 0) {
+                hasPlayableVideo = true
+                val prev = heightBestSize[height] ?: -1L
+                if (fsize > prev) heightBestSize[height] = fsize
+            }
+            if (acodec != "none") {
+                hasAudio = true
+            }
+        }
+
+        if (!hasPlayableVideo && hasDrmOnly) {
+            return@withContext ExtractResult(
+                sourceUrl = url,
+                pageTitle = rawTitle,
+                platformName = platformName,
+                authorName = uploader,
+                coverUrl = thumb,
+                durationSec = durationSec,
+                tipMessage = "该视频受 DRM 版权保护，本工具不提供 DRM 解密或绕过功能。"
+            )
+        }
+
+        val candidates = mutableListOf<VideoCandidate>()
+
+        // 1. 推荐：最高原画质自动合并
+        val bestSelector = when (preferredQuality) {
+            PreferredQuality.BEST -> "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
+            PreferredQuality.P1080 -> "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"
+            PreferredQuality.P720 -> "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best"
+        }
+        candidates.add(
+            VideoCandidate(
+                url = url,
+                title = rawTitle,
+                qualityLabel = when (preferredQuality) {
+                    PreferredQuality.BEST -> "最高原画质（自动合并）"
+                    PreferredQuality.P1080 -> "默认 1080P（自动合并）"
+                    PreferredQuality.P720 -> "默认 720P（自动合并）"
+                },
+                streamType = VideoStreamType.YTDLP_VIDEO,
+                durationSec = durationSec,
+                coverUrl = thumb,
+                sourceTag = "yt-dlp · FFmpeg 合并",
+                platformName = platformName,
+                useYtDlpEngine = true,
+                ytFormatSelector = bestSelector
+            )
+        )
+
+        // 2. 分档画质选择（选取常见分辨率）
+        val standardHeights = listOf(2160, 1440, 1080, 720, 480, 360)
+        val availableTiers = heightBestSize.keys
+            .filter { h -> standardHeights.any { kotlin.math.abs(h - it) <= 20 } }
+            .sortedDescending()
+            .distinctBy { h -> standardHeights.minByOrNull { kotlin.math.abs(h - it) } }
+            .take(5)
+
+        availableTiers.forEach { h ->
+            val label = when {
+                h >= 2160 -> "4K (${h}P) 原画"
+                h >= 1440 -> "2K (${h}P) 超清"
+                h >= 1080 -> "1080P 全高清"
+                h >= 720 -> "720P 高清"
+                h >= 480 -> "480P 标清"
+                else -> "${h}P 流畅"
+            }
+            val approxSize = heightBestSize[h] ?: -1L
+            candidates.add(
+                VideoCandidate(
+                    url = url,
+                    title = rawTitle,
+                    qualityLabel = label,
+                    streamType = VideoStreamType.YTDLP_VIDEO,
+                    contentLength = approxSize,
+                    durationSec = durationSec,
+                    coverUrl = thumb,
+                    sourceTag = "yt-dlp 指定画质",
+                    platformName = platformName,
+                    useYtDlpEngine = true,
+                    ytFormatSelector = "bestvideo[height<=$h]+bestaudio/best[height<=$h]/best"
+                )
+            )
+        }
+
+        // 3. 仅提取音频
+        if (hasAudio) {
+            candidates.add(
+                VideoCandidate(
+                    url = url,
+                    title = rawTitle,
+                    qualityLabel = "仅提取原声音频 (M4A)",
+                    streamType = VideoStreamType.YTDLP_AUDIO,
+                    durationSec = durationSec,
+                    coverUrl = thumb,
+                    sourceTag = "yt-dlp 音频提取",
+                    platformName = platformName,
+                    useYtDlpEngine = true,
+                    ytFormatSelector = "bestaudio[ext=m4a]/bestaudio/best"
+                )
+            )
+        }
+
+        ExtractResult(
+            sourceUrl = url,
+            pageTitle = rawTitle,
+            platformName = platformName,
+            authorName = uploader,
+            coverUrl = thumb,
+            durationSec = durationSec,
+            candidates = candidates
+        )
+    }
+
+    /**
+     * 使用 yt-dlp 下载并自动调用内置 FFmpeg 合并音视频或提取音频。
+     */
+    suspend fun downloadMedia(
+        context: Context,
+        candidate: VideoCandidate,
+        outputDir: File,
+        processId: String,
+        onProgress: (percent: Float, detail: String) -> Unit
+    ): File = withContext(Dispatchers.IO) {
+        ensureInitialized(context).getOrThrow()
+        outputDir.mkdirs()
+
+        val safeBase = VideoExtractor.sanitizeBaseName(candidate.title)
+        val outTemplate = File(outputDir, "$safeBase.%(ext)s").absolutePath
+        val req = YoutubeDLRequest(candidate.url).apply {
+            addOption("--no-playlist")
+            addOption("--no-warnings")
+            addOption("--newline")
+            addOption("--no-mtime")
+            addOption("--no-check-certificates")
+            addOption("-f", candidate.ytFormatSelector.ifBlank { "bestvideo+bestaudio/best" })
+            if (candidate.streamType == VideoStreamType.YTDLP_AUDIO) {
+                addOption("-x")
+                addOption("--audio-format", "m4a")
+                addOption("--audio-quality", "0")
+            } else {
+                addOption("--merge-output-format", "mp4")
+            }
+            addOption("-o", outTemplate)
+        }
+
+        val resp = YoutubeDL.getInstance().execute(req, processId) { progress, etaInSeconds, line ->
+            val p = progress.coerceIn(0f, 100f)
+            val detail = buildString {
+                if (line.contains("[Merger]", true) || line.contains("[ffmpeg]", true)) {
+                    append("正在合并音视频...")
+                } else {
+                    if (p > 0f) append("${p.toInt()}%")
+                    if (etaInSeconds > 0) append(" · 剩余 ${etaInSeconds}s")
+                }
+            }.ifBlank { "正在拉取数据..." }
+            onProgress(p, detail)
+        }
+
+        if (resp.exitCode != 0) {
+            throw IllegalStateException("yt-dlp 下载退出异常 (${resp.exitCode})")
+        }
+
+        // 查找输出文件
+        val files = outputDir.listFiles()
+            ?.filter { it.isFile && it.length() > 0L && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
+            ?.sortedByDescending { it.lastModified() }
+            ?: emptyList()
+
+        files.firstOrNull() ?: throw IllegalStateException("未找到下载完成的媒体文件")
+    }
+
+    /**
+     * 使用内置 FFmpeg 将 X 的动图 MP4 转换为高画质真 .gif（调色盘优化）。
+     */
+    suspend fun convertMp4ToGif(
+        context: Context,
+        inputMp4: File,
+        outputGif: File
+    ): File = withContext(Dispatchers.IO) {
+        ensureInitialized(context).getOrThrow()
+        val ffmpegPath = File(context.applicationInfo.nativeLibraryDir, "libffmpeg.so")
+        val cmd = listOf(
+            if (ffmpegPath.exists()) ffmpegPath.absolutePath else "ffmpeg",
+            "-y",
+            "-i", inputMp4.absolutePath,
+            "-vf", "fps=15,scale='min(720,iw)':-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3",
+            "-loop", "0",
+            outputGif.absolutePath
+        )
+
+        val pb = ProcessBuilder(cmd)
+            .redirectErrorStream(true)
+        val packagesDir = File(context.noBackupFilesDir, "youtubedl-android/packages")
+        val ldPaths = listOf(
+            File(packagesDir, "ffmpeg/usr/lib").absolutePath,
+            File(packagesDir, "python/usr/lib").absolutePath,
+            context.applicationInfo.nativeLibraryDir
+        )
+        pb.environment()["LD_LIBRARY_PATH"] = ldPaths.joinToString(":")
+        val process = pb.start()
+        val log = process.inputStream.bufferedReader().readText()
+        val code = process.waitFor()
+        if (code != 0 || !outputGif.exists() || outputGif.length() == 0L) {
+            throw IllegalStateException("本地转换 GIF 失败（exit=$code）：${log.takeLast(120)}")
+        }
+        outputGif
+    }
+
+    fun cancel(processId: String) {
+        runCatching { YoutubeDL.getInstance().destroyProcessById(processId) }
+    }
+}

@@ -16,9 +16,11 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.videograbber.app.data.DownloadStatus
 import com.videograbber.app.data.DownloadTask
+import com.videograbber.app.data.MediaKind
 import com.videograbber.app.data.VideoCandidate
 import com.videograbber.app.data.VideoStreamType
 import com.videograbber.app.extract.VideoExtractor
+import com.videograbber.app.extract.YtDlpEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -43,10 +45,10 @@ object DownloadEngine {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(
                 CHANNEL_ID,
-                "视频下载通知",
+                "媒体下载通知",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "原视频保存完成或失败时提醒"
+                description = "视频、GIF 动图、图片或音频保存完成时提醒"
             }
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(ch)
@@ -68,6 +70,10 @@ object DownloadEngine {
         runCatching { NotificationManagerCompat.from(context).notify(id, n) }
     }
 
+    fun cancelNativeProcess(taskId: String) {
+        YtDlpEngine.cancel(taskId)
+    }
+
     suspend fun runDownload(
         context: Context,
         task: DownloadTask,
@@ -77,72 +83,155 @@ object DownloadEngine {
     ): DownloadTask = withContext(Dispatchers.IO) {
         val ua = if (useDesktopUa) VideoExtractor.DESKTOP_UA else VideoExtractor.MOBILE_UA
         val tempDir = File(context.cacheDir, "dl_${task.id}").apply { mkdirs() }
-        val tempFile = File(tempDir, task.fileName)
+        var tempFile = File(tempDir, task.fileName)
+        var finalFileName = task.fileName
+        var finalStreamType = task.candidate.streamType
 
         try {
-            val working = task.copy(status = DownloadStatus.DOWNLOADING, errorMessage = "")
+            val working = task.copy(status = DownloadStatus.DOWNLOADING, errorMessage = "", statusDetail = "")
             onUpdate(working)
 
             if (task.candidate.isEncrypted) {
-                throw IllegalStateException("该视频流为加密/受保护内容，本工具不提供解密功能")
+                throw IllegalStateException("该媒体受 DRM 或加密保护，本工具不提供解密功能")
             }
 
-            val finalBytes = if (task.candidate.streamType == VideoStreamType.HLS_M3U8) {
-                downloadHlsAndMerge(
-                    candidate = task.candidate,
-                    ua = ua,
-                    concurrency = hlsConcurrency,
-                    tempDir = tempDir,
-                    outputFile = tempFile,
-                    onProgress = { doneSeg, totalSeg, bytes, speed, status ->
-                        onUpdate(
-                            working.copy(
-                                status = status,
-                                segmentDone = doneSeg,
-                                segmentTotal = totalSeg,
-                                downloadedBytes = bytes,
-                                speedBytesPerSec = speed
+            val finalBytes: Long = when {
+                // 1. yt-dlp + FFmpeg 主流平台下载与音视频合并
+                task.candidate.useYtDlpEngine -> {
+                    val outDir = File(tempDir, "ytdlp").apply { mkdirs() }
+                    val produced = YtDlpEngine.downloadMedia(
+                        context = context,
+                        candidate = task.candidate,
+                        outputDir = outDir,
+                        processId = task.id,
+                        onProgress = { pct, detail ->
+                            val st = if (detail.contains("合并")) DownloadStatus.MERGING else DownloadStatus.DOWNLOADING
+                            onUpdate(
+                                working.copy(
+                                    status = st,
+                                    progressPercent = pct,
+                                    statusDetail = detail
+                                )
                             )
-                        )
+                        }
+                    )
+                    tempFile = produced
+                    val realExt = produced.extension.lowercase().ifBlank { finalStreamType.ext }
+                    finalFileName = VideoExtractor.sanitizeFileName(task.candidate.title, realExt)
+                    finalStreamType = when (realExt) {
+                        "m4a", "mp3", "opus", "webm" -> if (task.candidate.streamType == VideoStreamType.YTDLP_AUDIO) {
+                            VideoStreamType.YTDLP_AUDIO
+                        } else if (realExt == "webm") VideoStreamType.WEBM else VideoStreamType.YTDLP_VIDEO
+                        else -> finalStreamType
                     }
-                )
-            } else {
-                downloadDirect(
-                    candidate = task.candidate,
-                    ua = ua,
-                    outputFile = tempFile,
-                    onProgress = { bytes, total, speed ->
-                        onUpdate(
-                            working.copy(
-                                downloadedBytes = bytes,
-                                totalBytes = total,
-                                speedBytesPerSec = speed
+                    produced.length()
+                }
+
+                // 2. X 动图 MP4 下载后通过内置 FFmpeg 本地转换为真 .gif
+                task.candidate.convertToGif -> {
+                    val mp4File = File(tempDir, "source_gif.mp4")
+                    downloadDirect(
+                        candidate = task.candidate,
+                        ua = ua,
+                        outputFile = mp4File,
+                        onProgress = { bytes, total, speed ->
+                            onUpdate(
+                                working.copy(
+                                    downloadedBytes = bytes,
+                                    totalBytes = total,
+                                    speedBytesPerSec = speed,
+                                    statusDetail = "拉取动图原 MP4"
+                                )
                             )
+                        }
+                    )
+                    onUpdate(
+                        working.copy(
+                            status = DownloadStatus.CONVERTING,
+                            speedBytesPerSec = 0L,
+                            progressPercent = -1f,
+                            statusDetail = "FFmpeg 本地转换为真 GIF 中..."
                         )
-                    }
-                )
+                    )
+                    val gifFile = File(tempDir, task.fileName.substringBeforeLast(".") + ".gif")
+                    YtDlpEngine.convertMp4ToGif(context, mp4File, gifFile)
+                    tempFile = gifFile
+                    finalStreamType = VideoStreamType.GIF_IMAGE
+                    finalFileName = VideoExtractor.sanitizeFileName(task.candidate.title, "gif")
+                    gifFile.length()
+                }
+
+                // 3. HLS M3U8 分片并发下载与合并
+                task.candidate.streamType == VideoStreamType.HLS_M3U8 -> {
+                    downloadHlsAndMerge(
+                        candidate = task.candidate,
+                        ua = ua,
+                        concurrency = hlsConcurrency,
+                        tempDir = tempDir,
+                        outputFile = tempFile,
+                        onProgress = { doneSeg, totalSeg, bytes, speed, status ->
+                            onUpdate(
+                                working.copy(
+                                    status = status,
+                                    segmentDone = doneSeg,
+                                    segmentTotal = totalSeg,
+                                    downloadedBytes = bytes,
+                                    speedBytesPerSec = speed
+                                )
+                            )
+                        }
+                    )
+                }
+
+                // 4. 直链视频 / GIF / 高清原图
+                else -> {
+                    downloadDirect(
+                        candidate = task.candidate,
+                        ua = ua,
+                        outputFile = tempFile,
+                        onProgress = { bytes, total, speed ->
+                            onUpdate(
+                                working.copy(
+                                    downloadedBytes = bytes,
+                                    totalBytes = total,
+                                    speedBytesPerSec = speed
+                                )
+                            )
+                        }
+                    )
+                }
             }
 
-            val mimeType = when (task.candidate.streamType) {
-                VideoStreamType.WEBM -> "video/webm"
-                VideoStreamType.MOV -> "video/quicktime"
-                VideoStreamType.HLS_M3U8 -> "video/mp2t"
-                else -> "video/mp4"
-            }
-
-            val (savedUri, savedPath) = saveToMediaStore(context, tempFile, task.fileName, mimeType)
-            notifyFinished(context, "视频保存完成", task.fileName, task.id.hashCode())
+            val mimeType = finalStreamType.mimeType
+            val (savedUri, savedPath) = saveToMediaStore(
+                context = context,
+                sourceFile = tempFile,
+                fileName = finalFileName,
+                mimeType = mimeType,
+                kind = finalStreamType.kind
+            )
+            notifyFinished(
+                context,
+                "${finalStreamType.kind.label}保存完成",
+                finalFileName,
+                task.id.hashCode()
+            )
 
             working.copy(
+                fileName = finalFileName,
+                candidate = working.candidate.copy(streamType = finalStreamType),
                 status = DownloadStatus.COMPLETED,
                 downloadedBytes = finalBytes,
                 totalBytes = finalBytes,
                 speedBytesPerSec = 0L,
+                progressPercent = 100f,
+                statusDetail = "已保存到 $savedPath",
                 savedUri = savedUri.toString(),
                 savedPath = savedPath,
                 finishedAt = System.currentTimeMillis()
             ).also(onUpdate)
         } catch (ce: CancellationException) {
+            YtDlpEngine.cancel(task.id)
             task.copy(status = DownloadStatus.CANCELED, speedBytesPerSec = 0L).also(onUpdate)
             throw ce
         } catch (e: Exception) {
@@ -223,7 +312,6 @@ object DownloadEngine {
             throw IllegalStateException("检测到加密 M3U8 流，不支持解密或绕过保护")
         }
 
-        // If user accidentally gave a master playlist, pick the first variant automatically
         if (lines.any { it.startsWith("#EXT-X-STREAM-INF:") }) {
             val next = lines.indexOfFirst { it.startsWith("#EXT-X-STREAM-INF:") }
             val subUrl = lines.drop(next + 1).firstOrNull { !it.startsWith("#") }
@@ -235,7 +323,6 @@ object DownloadEngine {
             )
         }
 
-        // Optional fMP4 init segment
         val mapLine = lines.firstOrNull { it.startsWith("#EXT-X-MAP:") }
         val initUri = mapLine?.let { Regex("""URI="([^"]+)"""").find(it)?.groupValues?.get(1) }
             ?.let { URI(candidate.url).resolve(it).toString() }
@@ -311,28 +398,44 @@ object DownloadEngine {
         context: Context,
         sourceFile: File,
         fileName: String,
-        mimeType: String
+        mimeType: String,
+        kind: MediaKind
     ): Pair<Uri, String> {
+        val baseDirName = when (kind) {
+            MediaKind.IMAGE, MediaKind.GIF -> Environment.DIRECTORY_PICTURES
+            MediaKind.AUDIO -> Environment.DIRECTORY_MUSIC
+            MediaKind.VIDEO -> Environment.DIRECTORY_MOVIES
+        }
+        val folderDisplay = when (kind) {
+            MediaKind.IMAGE, MediaKind.GIF -> "Pictures/$SAVE_FOLDER"
+            MediaKind.AUDIO -> "Music/$SAVE_FOLDER"
+            MediaKind.VIDEO -> "Movies/$SAVE_FOLDER"
+        }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val collection = when (kind) {
+                MediaKind.IMAGE, MediaKind.GIF -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                MediaKind.AUDIO -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                MediaKind.VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            }
             val values = ContentValues().apply {
-                put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
-                put(MediaStore.Video.Media.MIME_TYPE, mimeType)
-                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/$SAVE_FOLDER")
-                put(MediaStore.Video.Media.IS_PENDING, 1)
+                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "$baseDirName/$SAVE_FOLDER")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("无法写入系统相册（MediaStore）")
+            val uri = resolver.insert(collection, values)
+                ?: throw IllegalStateException("无法写入系统媒体库（MediaStore）")
             resolver.openOutputStream(uri)?.use { out ->
                 FileInputStream(sourceFile).use { input -> input.copyTo(out) }
-            } ?: throw IllegalStateException("无法打开相册输出流")
+            } ?: throw IllegalStateException("无法打开媒体库输出流")
             values.clear()
-            values.put(MediaStore.Video.Media.IS_PENDING, 0)
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
-            uri to "Movies/$SAVE_FOLDER/$fileName"
+            uri to "$folderDisplay/$fileName"
         } else {
             val dir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                Environment.getExternalStoragePublicDirectory(baseDirName),
                 SAVE_FOLDER
             ).apply { mkdirs() }
             var dest = File(dir, fileName)

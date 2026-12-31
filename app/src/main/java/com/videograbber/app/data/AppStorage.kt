@@ -30,7 +30,11 @@ class AppStorage(context: Context) {
                                 durationSec = c.optInt("durationSec", 0),
                                 referer = c.optString("referer"),
                                 coverUrl = c.optString("coverUrl"),
-                                sourceTag = c.optString("sourceTag")
+                                sourceTag = c.optString("sourceTag"),
+                                platformName = c.optString("platformName"),
+                                useYtDlpEngine = c.optBoolean("useYtDlpEngine", false),
+                                ytFormatSelector = c.optString("ytFormatSelector"),
+                                convertToGif = c.optBoolean("convertToGif", false)
                             ),
                             fileName = o.optString("fileName"),
                             status = DownloadStatus.COMPLETED,
@@ -49,7 +53,7 @@ class AppStorage(context: Context) {
 
     fun saveCompleted(list: List<DownloadTask>) {
         val arr = JSONArray()
-        list.take(150).forEach { t ->
+        list.take(200).forEach { t ->
             arr.put(JSONObject().apply {
                 put("id", t.id)
                 put("fileName", t.fileName)
@@ -70,6 +74,10 @@ class AppStorage(context: Context) {
                     put("referer", t.candidate.referer)
                     put("coverUrl", t.candidate.coverUrl)
                     put("sourceTag", t.candidate.sourceTag)
+                    put("platformName", t.candidate.platformName)
+                    put("useYtDlpEngine", t.candidate.useYtDlpEngine)
+                    put("ytFormatSelector", t.candidate.ytFormatSelector)
+                    put("convertToGif", t.candidate.convertToGif)
                 })
             })
         }
@@ -88,6 +96,7 @@ class AppStorage(context: Context) {
                             url = o.optString("url"),
                             title = o.optString("title"),
                             count = o.optInt("count", 0),
+                            platformName = o.optString("platformName"),
                             timestamp = o.optLong("timestamp")
                         )
                     )
@@ -98,11 +107,12 @@ class AppStorage(context: Context) {
 
     fun saveHistory(list: List<ParseHistoryItem>) {
         val arr = JSONArray()
-        list.take(20).forEach { item ->
+        list.take(25).forEach { item ->
             arr.put(JSONObject().apply {
                 put("url", item.url)
                 put("title", item.title)
                 put("count", item.count)
+                put("platformName", item.platformName)
                 put("timestamp", item.timestamp)
             })
         }
@@ -117,7 +127,16 @@ class AppStorage(context: Context) {
                 hlsConcurrency = o.optInt("hlsConcurrency", 4).coerceIn(1, 8),
                 useDesktopUserAgent = o.optBoolean("useDesktopUserAgent", true),
                 autoPasteClipboard = o.optBoolean("autoPasteClipboard", true),
-                wifiOnly = o.optBoolean("wifiOnly", false)
+                wifiOnly = o.optBoolean("wifiOnly", false),
+                engineMode = runCatching {
+                    EngineMode.valueOf(o.optString("engineMode", EngineMode.AUTO.name))
+                }.getOrDefault(EngineMode.AUTO),
+                preferredQuality = runCatching {
+                    PreferredQuality.valueOf(o.optString("preferredQuality", PreferredQuality.BEST.name))
+                }.getOrDefault(PreferredQuality.BEST),
+                xGifMode = runCatching {
+                    XGifMode.valueOf(o.optString("xGifMode", XGifMode.BOTH.name))
+                }.getOrDefault(XGifMode.BOTH)
             )
         }.getOrDefault(AppSettings())
     }
@@ -130,6 +149,9 @@ class AppStorage(context: Context) {
                 put("useDesktopUserAgent", settings.useDesktopUserAgent)
                 put("autoPasteClipboard", settings.autoPasteClipboard)
                 put("wifiOnly", settings.wifiOnly)
+                put("engineMode", settings.engineMode.name)
+                put("preferredQuality", settings.preferredQuality.name)
+                put("xGifMode", settings.xGifMode.name)
             }.toString()
         ).apply()
     }

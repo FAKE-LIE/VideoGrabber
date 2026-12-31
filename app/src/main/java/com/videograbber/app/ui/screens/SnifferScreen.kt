@@ -7,6 +7,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,9 +32,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Button
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -56,8 +59,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.videograbber.app.data.MediaKind
 import com.videograbber.app.data.VideoCandidate
+import com.videograbber.app.data.VideoStreamType
 import com.videograbber.app.extract.VideoExtractor
+import com.videograbber.app.extract.XMediaExtractor
 import com.videograbber.app.ui.MainUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,6 +80,7 @@ fun SnifferScreen(
     var loadProgress by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var showSheet by remember { mutableStateOf(false) }
+    var filterTab by remember { mutableIntStateOf(0) } // 0=全部, 1=视频, 2=GIF与图片
 
     LaunchedEffect(state.snifferUrl) {
         if (state.snifferUrl.isNotBlank() && state.snifferUrl != addressText) {
@@ -130,6 +137,28 @@ fun SnifferScreen(
                 }
             }
 
+            // 快捷平台入口
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "X (Twitter)" to "https://x.com",
+                    "YouTube" to "https://m.youtube.com",
+                    "TikTok" to "https://www.tiktok.com",
+                    "抖音" to "https://www.douyin.com",
+                    "B站" to "https://m.bilibili.com"
+                ).forEach { (label, siteUrl) ->
+                    AssistChip(
+                        onClick = { navigate(siteUrl) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+
             if (loadProgress in 1..99) {
                 LinearProgressIndicator(
                     progress = { loadProgress / 100f },
@@ -145,9 +174,9 @@ fun SnifferScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("内置网页视频嗅探器", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("内置网页媒体嗅探器", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            "在上方输入任何视频网页地址并打开，点击播放视频后，应用会自动捕捉真实的 MP4 / WebM / M3U8 视频地址。",
+                            "点击上方快捷平台或输入网址打开，播放视频或浏览 X 推文时，应用会自动捕捉 MP4 / WebM / M3U8 视频、GIF 动图与 X 高清原图（自动升级为 orig）。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -185,22 +214,37 @@ fun SnifferScreen(
                                     request: WebResourceRequest?
                                 ): WebResourceResponse? {
                                     val reqUrl = request?.url?.toString().orEmpty()
-                                    if (reqUrl.startsWith("http") && VideoExtractor.isMediaUrl(reqUrl)) {
-                                        val ref = request?.requestHeaders?.get("Referer").orEmpty()
-                                            .ifBlank { addressText }
-                                        val streamType = VideoExtractor.detectStreamType(reqUrl)
-                                        val title = pageTitle.ifBlank { VideoExtractor.guessNameFromUrl(reqUrl) }
-                                        view?.post {
-                                            onVideoDetected(
-                                                VideoCandidate(
-                                                    url = reqUrl,
-                                                    title = title,
-                                                    qualityLabel = "嗅探原流",
-                                                    streamType = streamType,
-                                                    referer = ref,
-                                                    sourceTag = "网页嗅探"
+                                    if (reqUrl.startsWith("http")) {
+                                        val isVideo = VideoExtractor.isMediaUrl(reqUrl)
+                                        val isImgOrGif = VideoExtractor.isSniffableImageOrGif(reqUrl)
+                                        if (isVideo || isImgOrGif) {
+                                            val upgradedUrl = if (reqUrl.contains("pbs.twimg.com/media/", true)) {
+                                                XMediaExtractor.upgradeTwitterImageToOrig(reqUrl)
+                                            } else reqUrl
+                                            val ref = request?.requestHeaders?.get("Referer").orEmpty()
+                                                .ifBlank { addressText }
+                                            val streamType = VideoExtractor.detectStreamType(upgradedUrl)
+                                            val title = pageTitle.ifBlank { VideoExtractor.guessNameFromUrl(upgradedUrl) }
+                                            val quality = when (streamType) {
+                                                VideoStreamType.GIF_MP4 -> "嗅探动图 MP4"
+                                                VideoStreamType.GIF_IMAGE -> "嗅探 GIF 动图"
+                                                VideoStreamType.IMAGE_JPG, VideoStreamType.IMAGE_PNG, VideoStreamType.IMAGE_WEBP -> "X 高清原图 (orig)"
+                                                else -> "嗅探原流"
+                                            }
+                                            view?.post {
+                                                onVideoDetected(
+                                                    VideoCandidate(
+                                                        url = upgradedUrl,
+                                                        title = title,
+                                                        qualityLabel = quality,
+                                                        streamType = streamType,
+                                                        referer = ref,
+                                                        coverUrl = if (isImgOrGif) upgradedUrl else "",
+                                                        sourceTag = "网页嗅探",
+                                                        platformName = VideoExtractor.detectPlatform(addressText)
+                                                    )
                                                 )
-                                            )
+                                            }
                                         }
                                     }
                                     return super.shouldInterceptRequest(view, request)
@@ -221,7 +265,7 @@ fun SnifferScreen(
             ExtendedFloatingActionButton(
                 onClick = { showSheet = true },
                 icon = { Icon(Icons.Rounded.Download, contentDescription = null) },
-                text = { Text("发现 ${state.sniffedVideos.size} 个视频 · 点击下载") },
+                text = { Text("发现 ${state.sniffedVideos.size} 个媒体 · 点击下载") },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
@@ -232,6 +276,11 @@ fun SnifferScreen(
     }
 
     if (showSheet) {
+        val filteredList = when (filterTab) {
+            1 -> state.sniffedVideos.filter { it.streamType.kind == MediaKind.VIDEO }
+            2 -> state.sniffedVideos.filter { it.streamType.kind == MediaKind.GIF || it.streamType.kind == MediaKind.IMAGE }
+            else -> state.sniffedVideos
+        }
         ModalBottomSheet(
             onDismissRequest = { showSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -248,7 +297,7 @@ fun SnifferScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "已嗅探到的视频（${state.sniffedVideos.size}）",
+                        "已嗅探到的媒体（${state.sniffedVideos.size}）",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -261,15 +310,25 @@ fun SnifferScreen(
                         Text("清空")
                     }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("全部", "视频", "GIF与图片").forEachIndexed { idx, label ->
+                        FilterChip(
+                            selected = filterTab == idx,
+                            onClick = { filterTab = idx },
+                            label = { Text(label) }
+                        )
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
-                    items(state.sniffedVideos, key = { it.id }) { candidate ->
+                    items(filteredList, key = { it.id }) { candidate ->
                         Column(modifier = Modifier.fillMaxWidth()) {
                             CandidateRowCard(
                                 candidate = candidate,
+                                showThumb = candidate.streamType.kind == MediaKind.IMAGE || candidate.streamType.kind == MediaKind.GIF,
                                 onDownload = {
                                     onDownload(candidate)
                                     showSheet = false

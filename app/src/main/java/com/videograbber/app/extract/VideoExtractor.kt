@@ -1,8 +1,12 @@
 package com.videograbber.app.extract
 
+import android.content.Context
+import com.videograbber.app.data.EngineMode
 import com.videograbber.app.data.ExtractResult
+import com.videograbber.app.data.PreferredQuality
 import com.videograbber.app.data.VideoCandidate
 import com.videograbber.app.data.VideoStreamType
+import com.videograbber.app.data.XGifMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -10,7 +14,6 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.net.URI
 import java.util.concurrent.TimeUnit
-import java.util.regex.Pattern
 
 object VideoExtractor {
     const val DESKTOP_UA =
@@ -27,7 +30,8 @@ object VideoExtractor {
 
     private val urlInTextRegex = Regex("""https?://[^\s"'<>]+""")
     private val bvRegex = Regex("""BV[0-9A-Za-z]{10}""")
-    private val directExtRegex = Regex("""\.(mp4|webm|mov|m4v|mkv|flv)(\?|#|$)""", RegexOption.IGNORE_CASE)
+    private val directVideoExtRegex = Regex("""\.(mp4|webm|mov|m4v|mkv|flv)(\?|#|$)""", RegexOption.IGNORE_CASE)
+    private val directImageExtRegex = Regex("""\.(gif|jpe?g|png|webp)(\?|#|$)""", RegexOption.IGNORE_CASE)
     private val m3u8ExtRegex = Regex("""\.m3u8(\?|#|$)""", RegexOption.IGNORE_CASE)
     private val titleRegex = Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val metaOgRegex = Regex(
@@ -57,72 +61,203 @@ object VideoExtractor {
 
     fun extractFirstUrl(rawText: String): String? {
         val m = urlInTextRegex.find(rawText.trim()) ?: return null
-        return m.value.trimEnd(')', ']', '}', ',', '，', '。', '！', '；', ';')
+        return m.value.trimEnd(')', ']', '}', ',', '，', '。', '！', '；', ';', '、')
+    }
+
+    fun detectPlatform(url: String): String {
+        val lower = url.lowercase()
+        return when {
+            XMediaExtractor.isXUrl(url) -> "X / Twitter"
+            lower.contains("youtube.com") || lower.contains("youtu.be") -> "YouTube"
+            lower.contains("tiktok.com") -> "TikTok"
+            DouyinExtractor.isDouyinUrl(url) -> "抖音"
+            lower.contains("bilibili.com") || lower.contains("b23.tv") -> "B站"
+            lower.contains("instagram.com") -> "Instagram"
+            lower.contains("reddit.com") || lower.contains("v.redd.it") -> "Reddit"
+            lower.contains("vimeo.com") -> "Vimeo"
+            lower.contains("weixin.qq.com") || lower.contains("channels.weixin.qq.com") -> "微信视频号（不支持）"
+            m3u8ExtRegex.containsMatchIn(url) -> "M3U8 流"
+            directVideoExtRegex.containsMatchIn(url) -> "视频直链"
+            directImageExtRegex.containsMatchIn(url) -> "图片/动图"
+            else -> "通用网页"
+        }
     }
 
     fun isMediaUrl(url: String): Boolean {
-        return directExtRegex.containsMatchIn(url) || m3u8ExtRegex.containsMatchIn(url)
+        return directVideoExtRegex.containsMatchIn(url) || m3u8ExtRegex.containsMatchIn(url)
+    }
+
+    fun isSniffableImageOrGif(url: String): Boolean {
+        val lower = url.lowercase()
+        if (lower.contains("pbs.twimg.com/media/")) return true
+        if (lower.contains("video.twimg.com/tweet_video/")) return true
+        return Regex("""\.gif(\?|#|$)""", RegexOption.IGNORE_CASE).containsMatchIn(url)
     }
 
     fun detectStreamType(url: String): VideoStreamType = when {
         m3u8ExtRegex.containsMatchIn(url) -> VideoStreamType.HLS_M3U8
+        url.contains("video.twimg.com/tweet_video/", true) -> VideoStreamType.GIF_MP4
+        Regex("""\.gif(\?|#|$)""", RegexOption.IGNORE_CASE).containsMatchIn(url) -> VideoStreamType.GIF_IMAGE
+        url.contains(".png", ignoreCase = true) || url.contains("format=png", true) -> VideoStreamType.IMAGE_PNG
+        url.contains(".webp", ignoreCase = true) || url.contains("format=webp", true) -> VideoStreamType.IMAGE_WEBP
+        Regex("""\.jpe?g(\?|#|$)""", RegexOption.IGNORE_CASE).containsMatchIn(url) || url.contains("format=jpg", true) -> VideoStreamType.IMAGE_JPG
         url.contains(".webm", ignoreCase = true) -> VideoStreamType.WEBM
         url.contains(".mov", ignoreCase = true) -> VideoStreamType.MOV
         url.contains(".mp4", ignoreCase = true) || url.contains(".m4v", ignoreCase = true) -> VideoStreamType.MP4
         else -> VideoStreamType.OTHER
     }
 
-    suspend fun extract(rawInput: String, useDesktopUa: Boolean = true): ExtractResult =
-        withContext(Dispatchers.IO) {
-            val url = extractFirstUrl(rawInput)
-                ?: return@withContext ExtractResult(
-                    sourceUrl = rawInput,
-                    pageTitle = "",
-                    errorMessage = "未识别到有效的网页或视频链接（请确保以 http:// 或 https:// 开头）"
-                )
-            val ua = if (useDesktopUa) DESKTOP_UA else MOBILE_UA
+    suspend fun extract(
+        context: Context,
+        rawInput: String,
+        useDesktopUa: Boolean = true,
+        engineMode: EngineMode = EngineMode.AUTO,
+        preferredQuality: PreferredQuality = PreferredQuality.BEST,
+        xGifMode: XGifMode = XGifMode.BOTH
+    ): ExtractResult = withContext(Dispatchers.IO) {
+        val url = extractFirstUrl(rawInput)
+            ?: return@withContext ExtractResult(
+                sourceUrl = rawInput,
+                pageTitle = "",
+                errorMessage = "未识别到有效的网页或媒体链接（请确保以 http:// 或 https:// 开头）"
+            )
+        val ua = if (useDesktopUa) DESKTOP_UA else MOBILE_UA
+        val platform = detectPlatform(url)
 
-            try {
-                // 1. 直链 MP4 / WebM / MOV
-                if (directExtRegex.containsMatchIn(url)) {
-                    val info = probeDirectMedia(url, ua, url)
-                    return@withContext ExtractResult(
-                        sourceUrl = url,
-                        pageTitle = info.title,
-                        candidates = listOf(info)
-                    )
-                }
-
-                // 2. 直链 M3U8 流
-                if (m3u8ExtRegex.containsMatchIn(url)) {
-                    val candidates = parseM3u8Candidates(url, guessNameFromUrl(url), "", ua)
-                    val encrypted = candidates.any { it.isEncrypted }
-                    return@withContext ExtractResult(
-                        sourceUrl = url,
-                        pageTitle = guessNameFromUrl(url),
-                        candidates = candidates,
-                        tipMessage = if (encrypted) "检测到加密流（#EXT-X-KEY），本工具不提供解密或绕过 DRM 功能" else null
-                    )
-                }
-
-                // 3. Bilibili 公开视频（含 b23.tv 短链）
-                if (url.contains("bilibili.com", ignoreCase = true) || url.contains("b23.tv", ignoreCase = true)) {
-                    val biliRes = extractBilibiliPublic(url, ua)
-                    if (biliRes != null) return@withContext biliRes
-                }
-
-                // 4. 通用网页 HTML 自动提取
-                extractFromHtml(url, ua)
-            } catch (e: Exception) {
-                ExtractResult(
+        try {
+            // 0. 微信视频号：明确提示暂不支持（含 channels.weixin.qq.com 与 weixin.qq.com/sph/ 分享短链）
+            if (url.contains("channels.weixin.qq.com", true) || url.contains("weixin.qq.com/sph/", true)) {
+                return@withContext ExtractResult(
                     sourceUrl = url,
-                    pageTitle = "",
-                    errorMessage = "解析失败：${e.message ?: e.javaClass.simpleName}"
+                    pageTitle = "微信视频号",
+                    platformName = "微信视频号",
+                    errorMessage = "暂不支持微信视频号（weixin.qq.com/sph/）：该链接仅用于唤起微信客户端播放，不提供公开无加密的网页视频流，本工具仅支持公开、非加密媒体。"
                 )
             }
-        }
 
-    private fun probeDirectMedia(url: String, ua: String, referer: String): VideoCandidate {
+            // 1. 直链视频 / GIF / 图片
+            if (directVideoExtRegex.containsMatchIn(url) || directImageExtRegex.containsMatchIn(url)) {
+                val upgraded = if (url.contains("pbs.twimg.com/media/", true)) {
+                    XMediaExtractor.upgradeTwitterImageToOrig(url)
+                } else url
+                val info = probeDirectMedia(upgraded, ua, url, platform)
+                return@withContext ExtractResult(
+                    sourceUrl = url,
+                    pageTitle = info.title,
+                    platformName = platform,
+                    coverUrl = if (info.streamType.kind.name == "IMAGE") upgraded else "",
+                    candidates = listOf(info)
+                )
+            }
+
+            // 2. 直链 M3U8 流（严格拦截 #EXT-X-KEY 加密流）
+            if (m3u8ExtRegex.containsMatchIn(url)) {
+                val candidates = parseM3u8Candidates(url, guessNameFromUrl(url), "", ua)
+                val encrypted = candidates.any { it.isEncrypted }
+                return@withContext ExtractResult(
+                    sourceUrl = url,
+                    pageTitle = guessNameFromUrl(url),
+                    platformName = "M3U8 流",
+                    candidates = candidates,
+                    tipMessage = if (encrypted) "检测到加密流（#EXT-X-KEY），本工具不提供解密或绕过 DRM 功能。" else null
+                )
+            }
+
+            // 3. X（Twitter）：优先专属解析器（支持原画视频 + GIF 动图 + 高清多图）
+            if (XMediaExtractor.isXUrl(url)) {
+                val xRes = XMediaExtractor.extract(url, ua, xGifMode)
+                if (xRes != null && xRes.candidates.isNotEmpty()) return@withContext xRes
+
+                if (engineMode != EngineMode.NATIVE) {
+                    val ytRes = YtDlpEngine.extractInfo(context, url, "X / Twitter", preferredQuality)
+                    if (ytRes.candidates.isNotEmpty() || ytRes.tipMessage != null) return@withContext ytRes
+                }
+                return@withContext ExtractResult(
+                    sourceUrl = url,
+                    pageTitle = "X 推文媒体",
+                    platformName = "X / Twitter",
+                    tipMessage = "未能从公开接口获取到该推文媒体（可能是私密/敏感/已删除推文或网络波动），可尝试「网页嗅探」打开捕捉。"
+                )
+            }
+
+            // 4. YouTube / TikTok / Instagram / Reddit / Vimeo：使用内置 yt-dlp + FFmpeg 本地引擎
+            val isMainstreamYtDlp = url.contains("youtube.com", true) ||
+                url.contains("youtu.be", true) ||
+                url.contains("tiktok.com", true) ||
+                url.contains("instagram.com", true) ||
+                url.contains("reddit.com", true) ||
+                url.contains("v.redd.it", true) ||
+                url.contains("vimeo.com", true)
+
+            if (isMainstreamYtDlp || engineMode == EngineMode.YTDLP) {
+                if (engineMode == EngineMode.NATIVE && isMainstreamYtDlp) {
+                    return@withContext ExtractResult(
+                        sourceUrl = url,
+                        pageTitle = platform,
+                        platformName = platform,
+                        tipMessage = "当前为「仅原生轻量」模式；$platform 建议在设置中切换为「智能自动」或「强制 yt-dlp」以获取原画质音视频合并。"
+                    )
+                }
+                val ytRes = YtDlpEngine.extractInfo(context, url, platform, preferredQuality)
+                if (ytRes.candidates.isNotEmpty() || ytRes.tipMessage != null || isMainstreamYtDlp) {
+                    return@withContext ytRes
+                }
+            }
+
+            // 5. 抖音公开分享链接（先轻量解析，失败自动交由 yt-dlp）
+            if (DouyinExtractor.isDouyinUrl(url)) {
+                val dyRes = DouyinExtractor.extract(url)
+                if (dyRes != null && dyRes.candidates.isNotEmpty()) return@withContext dyRes
+                if (engineMode != EngineMode.NATIVE) {
+                    val ytRes = YtDlpEngine.extractInfo(context, url, "抖音", preferredQuality)
+                    if (ytRes.candidates.isNotEmpty() || ytRes.tipMessage != null) return@withContext ytRes
+                }
+                return@withContext ExtractResult(
+                    sourceUrl = url,
+                    pageTitle = "抖音作品",
+                    platformName = "抖音",
+                    tipMessage = "未能直接解析该抖音链接（可能触发了验证或需要更新 yt-dlp），请点击「网页嗅探」打开页面自动捕捉。"
+                )
+            }
+
+            // 6. B站公开视频（含 b23.tv 短链）
+            if (url.contains("bilibili.com", true) || url.contains("b23.tv", true)) {
+                val biliRes = extractBilibiliPublic(url, ua)
+                if (biliRes != null && biliRes.candidates.isNotEmpty()) return@withContext biliRes
+                if (engineMode != EngineMode.NATIVE) {
+                    val ytRes = YtDlpEngine.extractInfo(context, url, "B站", preferredQuality)
+                    if (ytRes.candidates.isNotEmpty() || ytRes.tipMessage != null) return@withContext ytRes
+                }
+                if (biliRes != null) return@withContext biliRes
+            }
+
+            // 7. 通用网页 HTML 提取
+            val htmlRes = extractFromHtml(url, ua, platform)
+            if (htmlRes.candidates.isNotEmpty()) return@withContext htmlRes
+
+            // 8. 通用网页兜底尝试 yt-dlp
+            if (engineMode == EngineMode.AUTO) {
+                val ytRes = YtDlpEngine.extractInfo(context, url, platform, preferredQuality)
+                if (ytRes.candidates.isNotEmpty()) return@withContext ytRes
+            }
+
+            htmlRes
+        } catch (e: Exception) {
+            ExtractResult(
+                sourceUrl = url,
+                pageTitle = "",
+                platformName = platform,
+                errorMessage = "解析失败：${e.message ?: e.javaClass.simpleName}"
+            )
+        }
+    }
+
+    private fun probeDirectMedia(
+        url: String,
+        ua: String,
+        referer: String,
+        platform: String
+    ): VideoCandidate {
         var size = -1L
         var ctype = ""
         runCatching {
@@ -140,6 +275,10 @@ object VideoExtractor {
             }
         }
         val streamType = when {
+            ctype.contains("image/gif", true) -> VideoStreamType.GIF_IMAGE
+            ctype.contains("image/png", true) -> VideoStreamType.IMAGE_PNG
+            ctype.contains("image/webp", true) -> VideoStreamType.IMAGE_WEBP
+            ctype.contains("image/jpeg", true) -> VideoStreamType.IMAGE_JPG
             ctype.contains("webm", true) -> VideoStreamType.WEBM
             ctype.contains("quicktime", true) -> VideoStreamType.MOV
             else -> detectStreamType(url)
@@ -147,11 +286,13 @@ object VideoExtractor {
         return VideoCandidate(
             url = url,
             title = guessNameFromUrl(url),
-            qualityLabel = "原始直链",
+            qualityLabel = if (streamType.kind.name == "IMAGE" || streamType.kind.name == "GIF") "原始高清" else "原始直链",
             streamType = streamType,
             contentLength = size,
             referer = referer,
-            sourceTag = "视频直链"
+            coverUrl = if (streamType.kind.name == "IMAGE") url else "",
+            sourceTag = "直链资源",
+            platformName = platform
         )
     }
 
@@ -174,7 +315,6 @@ object VideoExtractor {
         val lines = body.lines().map { it.trim() }.filter { it.isNotBlank() }
         val isEncrypted = lines.any { it.startsWith("#EXT-X-KEY:") && !it.contains("METHOD=NONE", true) }
 
-        // Master playlist: multiple resolutions
         if (lines.any { it.startsWith("#EXT-X-STREAM-INF:") }) {
             val found = mutableListOf<Pair<Int, VideoCandidate>>()
             for (i in lines.indices) {
@@ -199,6 +339,7 @@ object VideoExtractor {
                             streamType = VideoStreamType.HLS_M3U8,
                             referer = referer.ifBlank { m3u8Url },
                             sourceTag = "M3U8 多画质",
+                            platformName = "M3U8 流",
                             isEncrypted = isEncrypted
                         )
                     )
@@ -209,7 +350,6 @@ object VideoExtractor {
             }
         }
 
-        // Single media playlist: estimate total duration
         var duration = 0.0
         lines.filter { it.startsWith("#EXTINF:") }.forEach { line ->
             val sec = line.removePrefix("#EXTINF:").substringBefore(",").toDoubleOrNull() ?: 0.0
@@ -219,11 +359,12 @@ object VideoExtractor {
             VideoCandidate(
                 url = m3u8Url,
                 title = title,
-                qualityLabel = if (isEncrypted) "已加密流（不可解密）" else "原始 M3U8",
+                qualityLabel = if (isEncrypted) "已加密流（不支持解密）" else "原始 M3U8",
                 streamType = VideoStreamType.HLS_M3U8,
                 durationSec = duration.toInt(),
                 referer = referer.ifBlank { m3u8Url },
                 sourceTag = "M3U8 流",
+                platformName = "M3U8 流",
                 isEncrypted = isEncrypted
             )
         )
@@ -253,6 +394,7 @@ object VideoExtractor {
             return ExtractResult(
                 sourceUrl = finalUrl,
                 pageTitle = bvid,
+                platformName = "B站",
                 errorMessage = "B站公开接口提示：${viewJson.optString("message", "无法获取视频信息")}"
             )
         }
@@ -261,11 +403,11 @@ object VideoExtractor {
         val pic = data.optString("pic").replace("http://", "https://")
         val cid = data.optLong("cid", 0L)
         val duration = data.optInt("duration", 0)
+        val owner = data.optJSONObject("owner")?.optString("name").orEmpty()
         if (cid == 0L) return null
 
         val candidates = mutableListOf<VideoCandidate>()
-        // Request public HTML5 progressive MP4 streams (non-VIP, non-DRM)
-        for ((qn, qLabel) in listOf(64 to "720P 高清", 32 to "480P 清晰", 16 to "360P 流畅")) {
+        for ((qn, qLabel) in listOf(80 to "1080P 超清", 64 to "720P 高清", 32 to "480P 清晰", 16 to "360P 流畅")) {
             runCatching {
                 val playUrl = "https://api.bilibili.com/x/player/playurl?bvid=$bvid&cid=$cid&qn=$qn&fnval=1&platform=html5&high_quality=1"
                 val req = Request.Builder()
@@ -302,7 +444,8 @@ object VideoExtractor {
                                             durationSec = duration,
                                             referer = "https://www.bilibili.com/video/$bvid/",
                                             coverUrl = pic,
-                                            sourceTag = "B站公开视频"
+                                            sourceTag = "B站公开视频",
+                                            platformName = "B站"
                                         )
                                     )
                                 }
@@ -316,16 +459,18 @@ object VideoExtractor {
         return ExtractResult(
             sourceUrl = finalUrl,
             pageTitle = title,
+            platformName = "B站",
+            authorName = owner,
             coverUrl = pic,
             durationSec = duration,
             candidates = candidates,
             tipMessage = if (candidates.isEmpty()) {
-                "该 B站视频可能受登录/大会员或区域限制，请仅解析公开免登录视频，或尝试「网页嗅探」"
+                "该 B站视频可能受登录/大会员或区域限制，请仅解析公开免登录视频，或尝试「网页嗅探」。"
             } else null
         )
     }
 
-    private fun extractFromHtml(pageUrl: String, ua: String): ExtractResult {
+    private fun extractFromHtml(pageUrl: String, ua: String, platform: String): ExtractResult {
         val req = Request.Builder()
             .url(pageUrl)
             .header("User-Agent", ua)
@@ -340,10 +485,9 @@ object VideoExtractor {
             Triple(resp.request.url.toString(), if (ct.startsWith("video/", true)) "" else resp.body?.string().orEmpty(), ct)
         }
 
-        // If URL actually redirected directly to a video file
-        if (contentType.startsWith("video/", true)) {
-            val info = probeDirectMedia(finalUrl, ua, pageUrl)
-            return ExtractResult(sourceUrl = finalUrl, pageTitle = info.title, candidates = listOf(info))
+        if (contentType.startsWith("video/", true) || contentType.startsWith("image/", true)) {
+            val info = probeDirectMedia(finalUrl, ua, pageUrl, platform)
+            return ExtractResult(sourceUrl = finalUrl, pageTitle = info.title, platformName = platform, candidates = listOf(info))
         }
 
         var pageTitle = titleRegex.find(html)?.groupValues?.get(1)?.trim()
@@ -384,7 +528,6 @@ object VideoExtractor {
             if (u.startsWith("http")) rawVideoUrls.add(u)
         }
 
-        // Unescaped & JSON-escaped direct video links inside scripts
         val normalizedHtml = html.replace("\\/", "/").replace("\\u0026", "&").replace("\\u003d", "=")
         embeddedUnescapedRegex.findAll(normalizedHtml).take(16).forEach { m ->
             val u = m.value.trimEnd('\\', '"', '\'', ')', ']')
@@ -397,7 +540,6 @@ object VideoExtractor {
             if (u.startsWith("http")) rawVideoUrls.add(u)
         }
 
-        // Filter out obvious non-media player pages or duplicates
         val filteredUrls = rawVideoUrls
             .filter { it.startsWith("http") && !it.endsWith(".png", true) && !it.endsWith(".jpg", true) }
             .distinct()
@@ -417,12 +559,13 @@ object VideoExtractor {
                             streamType = VideoStreamType.HLS_M3U8,
                             referer = finalUrl,
                             coverUrl = coverUrl,
-                            sourceTag = "网页提取"
+                            sourceTag = "网页提取",
+                            platformName = platform
                         )
                     )
                 }
                 candidates.addAll(m3u8List)
-            } else if (directExtRegex.containsMatchIn(u)) {
+            } else if (directVideoExtRegex.containsMatchIn(u)) {
                 candidates.add(
                     VideoCandidate(
                         url = u,
@@ -431,7 +574,8 @@ object VideoExtractor {
                         streamType = detectStreamType(u),
                         referer = finalUrl,
                         coverUrl = coverUrl,
-                        sourceTag = "网页提取"
+                        sourceTag = "网页提取",
+                        platformName = platform
                     )
                 )
             }
@@ -441,10 +585,11 @@ object VideoExtractor {
         return ExtractResult(
             sourceUrl = finalUrl,
             pageTitle = pageTitle,
+            platformName = platform,
             coverUrl = coverUrl,
             candidates = unique,
             tipMessage = if (unique.isEmpty()) {
-                "静态网页中未发现直接视频地址（许多站点使用 JS 动态加载），请点击「网页嗅探」打开页面自动捕捉！"
+                "静态网页中未发现直接媒体地址（很多站点使用 JS 动态加载），请点击「网页嗅探」打开页面自动捕捉！"
             } else null
         )
     }
@@ -483,17 +628,19 @@ object VideoExtractor {
         val last = clean.substringAfterLast('/')
         return if (last.isNotBlank() && last.length <= 60) {
             last.substringBeforeLast('.')
-                .ifBlank { "未命名视频" }
+                .ifBlank { "未命名媒体" }
         } else {
-            "视频_${System.currentTimeMillis() % 100000}"
+            "媒体_${System.currentTimeMillis() % 100000}"
         }
     }
 
-    fun sanitizeFileName(raw: String, ext: String): String {
-        val base = raw.replace(Regex("""[\\/:*?"<>|\r\n]+"""), "_")
+    fun sanitizeBaseName(raw: String): String {
+        return raw.replace(Regex("""[\\/:*?"<>|\r\n]+"""), "_")
             .trim()
+            .trimEnd('.')
             .take(56)
-            .ifBlank { "video_${System.currentTimeMillis()}" }
-        return "$base.$ext"
+            .ifBlank { "media_${System.currentTimeMillis()}" }
     }
+
+    fun sanitizeFileName(raw: String, ext: String): String = "${sanitizeBaseName(raw)}.$ext"
 }
