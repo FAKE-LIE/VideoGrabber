@@ -22,36 +22,25 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Secure encrypted storage for Netscape cookies.txt.
- *
- * AES-256-GCM encryption.
- * Android Keystore protected key.
- * Files stored in noBackupFilesDir.
- *
- * Cookie plaintext is never logged or stored in preferences.
- */
 class CookieSecureStorage(context: Context) {
 
-    private val appContext = context.applicationContext
-
     private val cookieFile = File(
-        appContext.noBackupFilesDir,
+        context.applicationContext.noBackupFilesDir,
         COOKIE_FILE_NAME
     )
 
     private val tempFile = File(
-        appContext.noBackupFilesDir,
+        context.applicationContext.noBackupFilesDir,
         TEMP_FILE_NAME
     )
 
     private val backupFile = File(
-        appContext.noBackupFilesDir,
+        context.applicationContext.noBackupFilesDir,
         BACKUP_FILE_NAME
     )
 
     /**
-     * Validates and encrypts Netscape cookies.txt.
+     * Encrypts and saves validated Netscape cookies.
      */
     @Synchronized
     @Throws(IOException::class, GeneralSecurityException::class)
@@ -59,12 +48,15 @@ class CookieSecureStorage(context: Context) {
 
         recoverFiles()
 
-        if (bytes.isEmpty() || bytes.size > MAX_COOKIE_SIZE) {
+        if (
+            bytes.isEmpty() ||
+            bytes.size > MAX_COOKIE_SIZE
+        ) {
             throw IOException("Invalid Cookie file size")
         }
 
         if (!isValidNetscapeCookieFile(bytes)) {
-            throw IOException("Invalid Netscape Cookie file format")
+            throw IOException("Invalid Netscape Cookie format")
         }
 
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -74,8 +66,8 @@ class CookieSecureStorage(context: Context) {
             getOrCreateKey()
         )
 
-        val encrypted = cipher.doFinal(bytes)
         val iv = cipher.iv
+        val encrypted = cipher.doFinal(bytes)
 
         if (
             iv.size != GCM_IV_LENGTH ||
@@ -121,8 +113,7 @@ class CookieSecureStorage(context: Context) {
     }
 
     /**
-     * Deletes encrypted Cookie files first.
-     * The Keystore key is deleted only after file cleanup succeeds.
+     * Deletes Cookie files before deleting the encryption key.
      */
     @Synchronized
     @Throws(IOException::class, GeneralSecurityException::class)
@@ -137,7 +128,7 @@ class CookieSecureStorage(context: Context) {
         for (file in files) {
             if (file.exists() && !file.delete()) {
                 throw IOException(
-                    "Unable to delete Cookie storage file"
+                    "Unable to delete Cookie storage"
                 )
             }
         }
@@ -150,7 +141,8 @@ class CookieSecureStorage(context: Context) {
     }
 
     /**
-     * Checks whether a valid encrypted Cookie file exists.
+     * Returns true only when encrypted cookies can be decrypted
+     * and their plaintext format is valid.
      */
     @Synchronized
     fun hasCookies(): Boolean {
@@ -158,10 +150,11 @@ class CookieSecureStorage(context: Context) {
         return try {
             recoverFiles()
 
-            if (!cookieFile.exists() || !cookieFile.isFile) {
+            if (!cookieFile.exists()) {
                 false
             } else {
-                decryptFile(cookieFile)
+                val plaintext = decryptFile(cookieFile)
+                plaintext.fill(0)
                 true
             }
         } catch (error: Exception) {
@@ -174,7 +167,7 @@ class CookieSecureStorage(context: Context) {
      *
      * Supports:
      * - Ordinary comments.
-     * - #HttpOnly_ cookie records.
+     * - #HttpOnly_ records.
      * - Empty Cookie values.
      */
     fun isValidNetscapeCookieFile(bytes: ByteArray): Boolean {
@@ -197,30 +190,24 @@ class CookieSecureStorage(context: Context) {
             return false
         }
 
-        var validCookieCount = 0
+        var count = 0
 
         for (rawLine in text.split('\n')) {
 
-            var line = rawLine.trimEnd('\r')
+            var line = rawLine.removeSuffix("\r")
 
             if (line.isBlank()) {
                 continue
             }
 
-            // HttpOnly records are real Cookie records.
             if (line.startsWith(HTTP_ONLY_PREFIX)) {
                 line = line.removePrefix(HTTP_ONLY_PREFIX)
             } else if (line.startsWith("#")) {
                 continue
             }
 
-            // Positive limit preserves an empty final field.
-            // Limit 8 also detects unexpected additional fields.
-            val fields = line.split('\t', limit = 8)
-
-            if (fields.size != 7) {
-                return false
-            }
+            val fields = parseCookieLine(line)
+                ?: return false
 
             val domain = fields[0]
             val includeSubdomains = fields[1]
@@ -228,7 +215,6 @@ class CookieSecureStorage(context: Context) {
             val secure = fields[3]
             val expiry = fields[4]
             val name = fields[5]
-            val value = fields[6]
 
             if (domain.isBlank()) {
                 return false
@@ -260,31 +246,53 @@ class CookieSecureStorage(context: Context) {
                 return false
             }
 
-            // Empty value is valid in Netscape Cookie format.
-            // Do not reject fields[6] when it is empty.
-            @Suppress("UNUSED_VARIABLE")
-            val validatedValue = value
-
-            validCookieCount++
+            // fields[6] may legitimately be empty.
+            count++
         }
 
-        return validCookieCount > 0
+        return count > 0
+    }
+
+    /**
+     * Splits exactly seven fields without dropping
+     * an empty seventh field.
+     */
+    private fun parseCookieLine(line: String): List<String>? {
+
+        val fields = ArrayList<String>(7)
+        var start = 0
+
+        repeat(6) {
+
+            val separator = line.indexOf('\t', start)
+
+            if (separator < 0) {
+                return null
+            }
+
+            fields.add(line.substring(start, separator))
+            start = separator + 1
+        }
+
+        // The remaining text is field seven.
+        // An empty string is explicitly allowed.
+        val value = line.substring(start)
+
+        if (value.contains('\t')) {
+            return null
+        }
+
+        fields.add(value)
+
+        return fields
     }
 
     /**
      * Recovers interrupted file replacement.
-     *
-     * Valid primary file:
-     *     Keep primary and remove stale backup.
-     *
-     * Missing primary:
-     *     Restore valid backup.
-     *
-     * Invalid primary:
-     *     Restore valid backup when available.
      */
     private fun recoverFiles() {
 
+        // Temporary files are never treated as committed data.
         if (tempFile.exists() && !tempFile.delete()) {
             throw IOException(
                 "Unable to clean temporary Cookie file"
@@ -292,32 +300,37 @@ class CookieSecureStorage(context: Context) {
         }
 
         if (!backupFile.exists()) {
-            return
-        }
 
-        val primaryValid = isEncryptedFileUsable(cookieFile)
-        val backupValid = isEncryptedFileUsable(backupFile)
-
-        if (primaryValid) {
-
-            // Primary is already verified.
-            // A leftover backup is no longer needed.
-            if (!backupFile.delete()) {
-                throw IOException(
-                    "Unable to remove obsolete Cookie backup"
+            if (cookieFile.exists() &&
+                !isEncryptedFileUsable(cookieFile)
+            ) {
+                throw GeneralSecurityException(
+                    "Cookie storage is invalid"
                 )
             }
 
             return
         }
 
+        val primaryValid = isEncryptedFileUsable(cookieFile)
+        val backupValid = isEncryptedFileUsable(backupFile)
+
+        // A verified primary represents the committed version.
+        if (primaryValid) {
+
+            // A stale backup is harmless if cleanup fails.
+            backupFile.delete()
+
+            return
+        }
+
+        // Never destroy the only remaining backup.
         if (!backupValid) {
             throw GeneralSecurityException(
                 "Cookie storage and backup are invalid"
             )
         }
 
-        // Backup is verified before replacing the primary.
         if (cookieFile.exists() && !cookieFile.delete()) {
             throw IOException(
                 "Unable to remove invalid Cookie storage"
@@ -332,84 +345,98 @@ class CookieSecureStorage(context: Context) {
 
         if (!isEncryptedFileUsable(cookieFile)) {
             throw GeneralSecurityException(
-                "Restored Cookie storage verification failed"
+                "Restored Cookie verification failed"
             )
         }
     }
 
     /**
-     * Writes encrypted data using temporary and backup files.
+     * Writes encrypted data with rollback support.
      */
     private fun writeAtomically(bytes: ByteArray) {
 
         try {
+
+            if (backupFile.exists()) {
+
+                if (!backupFile.delete()) {
+                    throw IOException(
+                        "Unable to clean previous Cookie backup"
+                    )
+                }
+            }
 
             FileOutputStream(tempFile).use { output ->
                 output.write(bytes)
                 output.fd.sync()
             }
 
-            if (backupFile.exists()) {
-                throw IOException(
-                    "Cookie backup must be recovered first"
+            // Verify temporary encrypted file before replacement.
+            if (!isEncryptedFileUsable(tempFile)) {
+                throw GeneralSecurityException(
+                    "Temporary Cookie verification failed"
                 )
             }
 
             val hadOldFile = cookieFile.exists()
 
-            if (hadOldFile && !cookieFile.renameTo(backupFile)) {
-                throw IOException(
-                    "Unable to preserve old Cookie file"
-                )
+            if (hadOldFile) {
+
+                if (!cookieFile.renameTo(backupFile)) {
+                    throw IOException(
+                        "Unable to preserve old Cookie file"
+                    )
+                }
             }
 
             if (!tempFile.renameTo(cookieFile)) {
 
                 if (hadOldFile && backupFile.exists()) {
+
                     if (!backupFile.renameTo(cookieFile)) {
                         throw IOException(
-                            "Replacement failed and recovery failed"
+                            "Replacement failed and rollback failed"
                         )
                     }
                 }
 
                 throw IOException(
-                    "Unable to save encrypted Cookie file"
+                    "Unable to replace Cookie file"
                 )
             }
 
-            // Verify the new encrypted file before accepting it.
+            // Verify committed file.
             if (!isEncryptedFileUsable(cookieFile)) {
 
                 if (cookieFile.exists() && !cookieFile.delete()) {
                     throw IOException(
-                        "Unable to remove invalid replacement"
+                        "Unable to remove invalid new Cookie file"
                     )
                 }
 
-                if (backupFile.exists()) {
+                if (hadOldFile && backupFile.exists()) {
+
                     if (!backupFile.renameTo(cookieFile)) {
                         throw IOException(
-                            "New file invalid and old file recovery failed"
+                            "Unable to restore previous Cookie file"
                         )
                     }
                 }
 
                 throw GeneralSecurityException(
-                    "New Cookie file verification failed"
+                    "Committed Cookie verification failed"
                 )
             }
 
-            // New file is verified.
-            // Failure to remove backup does not invalidate the new file.
+            // At this point the new primary file is verified.
+            // A leftover backup can be cleaned on the next operation.
             if (backupFile.exists()) {
                 backupFile.delete()
             }
 
         } finally {
 
-            // A leftover temporary file is never used as the primary.
-            // Failed cleanup will be retried during the next operation.
+            // Never use temporary files as valid Cookie storage.
             if (tempFile.exists()) {
                 tempFile.delete()
             }
@@ -417,47 +444,48 @@ class CookieSecureStorage(context: Context) {
     }
 
     /**
-     * Checks whether an encrypted file can be fully decrypted
-     * and its plaintext passes Netscape validation.
+     * Tests whether an encrypted file is usable.
      */
     private fun isEncryptedFileUsable(file: File): Boolean {
 
         return try {
+
             if (!file.exists() || !file.isFile) {
-                false
-            } else {
-                decryptFile(file)
-                true
+                return false
             }
+
+            val plaintext = decryptFile(file)
+
+            plaintext.fill(0)
+
+            true
+
         } catch (error: Exception) {
             false
         }
     }
 
     /**
-     * Reads, validates and decrypts an encrypted Cookie file.
+     * Decrypts and validates encrypted Cookie storage.
      */
     private fun decryptFile(file: File): ByteArray {
 
-        val fileLength = file.length()
+        val length = file.length()
 
         if (
-            fileLength < MIN_FILE_SIZE ||
-            fileLength > MAX_ENCRYPTED_FILE_SIZE
+            length < MIN_FILE_SIZE ||
+            length > MAX_ENCRYPTED_FILE_SIZE
         ) {
             throw GeneralSecurityException(
-                "Invalid encrypted Cookie file size"
+                "Invalid encrypted file size"
             )
         }
 
         val fileBytes = file.readBytes()
 
-        if (
-            fileBytes.size.toLong() != fileLength ||
-            fileBytes.size.toLong() > MAX_ENCRYPTED_FILE_SIZE
-        ) {
+        if (fileBytes.size.toLong() != length) {
             throw IOException(
-                "Cookie storage file changed during reading"
+                "Cookie storage changed during reading"
             )
         }
 
@@ -477,7 +505,7 @@ class CookieSecureStorage(context: Context) {
 
         if (ivLength != GCM_IV_LENGTH) {
             throw GeneralSecurityException(
-                "Invalid Cookie IV length"
+                "Invalid GCM IV length"
             )
         }
 
@@ -492,7 +520,7 @@ class CookieSecureStorage(context: Context) {
             encryptedLength != input.available()
         ) {
             throw GeneralSecurityException(
-                "Invalid encrypted Cookie content"
+                "Invalid encrypted content length"
             )
         }
 
@@ -501,7 +529,7 @@ class CookieSecureStorage(context: Context) {
 
         if (input.available() != 0) {
             throw GeneralSecurityException(
-                "Unexpected encrypted Cookie data"
+                "Unexpected encrypted data"
             )
         }
 
@@ -524,16 +552,13 @@ class CookieSecureStorage(context: Context) {
 
         if (
             decrypted.isEmpty() ||
-            decrypted.size > MAX_COOKIE_SIZE
+            decrypted.size > MAX_COOKIE_SIZE ||
+            !isValidNetscapeCookieFile(decrypted)
         ) {
-            throw GeneralSecurityException(
-                "Invalid decrypted Cookie size"
-            )
-        }
+            decrypted.fill(0)
 
-        if (!isValidNetscapeCookieFile(decrypted)) {
             throw GeneralSecurityException(
-                "Saved Cookie file format is invalid"
+                "Decrypted Cookie data is invalid"
             )
         }
 
@@ -549,15 +574,12 @@ class CookieSecureStorage(context: Context) {
 
         if (keyStore.containsAlias(KEY_ALIAS)) {
 
-            val existing = keyStore.getKey(KEY_ALIAS, null)
+            val key = keyStore.getKey(KEY_ALIAS, null)
 
-            if (existing is SecretKey) {
-                return existing
-            }
-
-            throw GeneralSecurityException(
-                "Invalid Cookie encryption key"
-            )
+            return key as? SecretKey
+                ?: throw GeneralSecurityException(
+                    "Invalid Cookie encryption key"
+                )
         }
 
         val generator = KeyGenerator.getInstance(
@@ -585,14 +607,14 @@ class CookieSecureStorage(context: Context) {
     }
 
     /**
-     * Retrieves an existing encryption key.
-     * Never silently creates a replacement during decryption.
+     * Does not silently create a new key when decrypting.
      */
     private fun getExistingKey(): SecretKey {
 
-        val keyStore = getKeyStore()
-
-        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        return getKeyStore().getKey(
+            KEY_ALIAS,
+            null
+        ) as? SecretKey
             ?: throw GeneralSecurityException(
                 "Cookie encryption key not found"
             )
