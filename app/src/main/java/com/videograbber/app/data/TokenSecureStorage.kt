@@ -20,14 +20,13 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * GitHub Token 安全存储。
+ * Secure GitHub Token storage.
  *
- * 使用 Android Keystore 保存 AES 密钥，
- * 使用 AES-256-GCM 加密 Token，
- * 密文存放在 noBackupFilesDir 中。
+ * AES-256-GCM encryption with Android Keystore.
+ * Encrypted data is stored in noBackupFilesDir.
  *
- * 不使用 SharedPreferences 或 DataStore 保存 Token。
- * 本类不输出任何 Token 或密钥日志。
+ * Token plaintext is never stored in SharedPreferences or DataStore.
+ * No Token or encryption key is written to logs.
  */
 class TokenSecureStorage(context: Context) {
 
@@ -43,21 +42,28 @@ class TokenSecureStorage(context: Context) {
     fun saveToken(token: String) {
         val normalizedToken = token.trim()
 
-        require(normalizedToken.isNotEmpty()) {
-            "Token 不能为空"
+        val tokenBytes = normalizedToken.toByteArray(
+            StandardCharsets.UTF_8
+        )
+
+        require(tokenBytes.isNotEmpty()) {
+            "Token cannot be empty"
+        }
+
+        require(tokenBytes.size <= MAX_TOKEN_SIZE) {
+            "Token exceeds the maximum allowed size"
         }
 
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
 
-        val encrypted = cipher.doFinal(
-            normalizedToken.toByteArray(StandardCharsets.UTF_8)
-        )
-
+        val encrypted = cipher.doFinal(tokenBytes)
         val iv = cipher.iv
 
         if (iv.size != GCM_IV_LENGTH) {
-            throw GeneralSecurityException("加密参数异常")
+            throw GeneralSecurityException(
+                "Invalid encryption parameters"
+            )
         }
 
         val output = ByteArrayOutputStream()
@@ -80,6 +86,16 @@ class TokenSecureStorage(context: Context) {
             return null
         }
 
+        val fileLength = tokenFile.length()
+
+        if (fileLength < MIN_FILE_SIZE ||
+            fileLength > MAX_FILE_SIZE
+        ) {
+            throw GeneralSecurityException(
+                "Invalid Token file size"
+            )
+        }
+
         val fileBytes = tokenFile.readBytes()
 
         val input = DataInputStream(
@@ -89,13 +105,17 @@ class TokenSecureStorage(context: Context) {
         val version = input.readInt()
 
         if (version != FILE_VERSION) {
-            throw GeneralSecurityException("Token 文件版本不受支持")
+            throw GeneralSecurityException(
+                "Unsupported Token file version"
+            )
         }
 
         val ivLength = input.readInt()
 
         if (ivLength != GCM_IV_LENGTH) {
-            throw GeneralSecurityException("Token 文件格式错误")
+            throw GeneralSecurityException(
+                "Invalid Token file format"
+            )
         }
 
         val iv = ByteArray(ivLength)
@@ -106,15 +126,19 @@ class TokenSecureStorage(context: Context) {
         if (encryptedLength < GCM_TAG_LENGTH / 8 ||
             encryptedLength > MAX_ENCRYPTED_SIZE
         ) {
-            throw GeneralSecurityException("Token 文件长度异常")
+            throw GeneralSecurityException(
+                "Invalid encrypted Token length"
+            )
+        }
+
+        if (encryptedLength != input.available()) {
+            throw GeneralSecurityException(
+                "Invalid Token file content"
+            )
         }
 
         val encrypted = ByteArray(encryptedLength)
         input.readFully(encrypted)
-
-        if (input.available() != 0) {
-            throw GeneralSecurityException("Token 文件包含无效数据")
-        }
 
         val cipher = Cipher.getInstance(TRANSFORMATION)
 
@@ -126,6 +150,12 @@ class TokenSecureStorage(context: Context) {
 
         val decrypted = cipher.doFinal(encrypted)
 
+        if (decrypted.size > MAX_TOKEN_SIZE) {
+            throw GeneralSecurityException(
+                "Decrypted Token exceeds the maximum allowed size"
+            )
+        }
+
         return String(decrypted, StandardCharsets.UTF_8)
     }
 
@@ -133,7 +163,7 @@ class TokenSecureStorage(context: Context) {
     @Throws(GeneralSecurityException::class, IOException::class)
     fun deleteToken() {
         if (tokenFile.exists() && !tokenFile.delete()) {
-            throw IOException("无法删除 Token 文件")
+            throw IOException("Unable to delete Token file")
         }
 
         val keyStore = getKeyStore()
@@ -147,17 +177,23 @@ class TokenSecureStorage(context: Context) {
             TEMP_FILE_NAME
         )
 
-        if (tempFile.exists()) {
-            tempFile.delete()
+        if (tempFile.exists() && !tempFile.delete()) {
+            throw IOException("Unable to delete temporary file")
         }
     }
 
     @Synchronized
     fun hasToken(): Boolean {
-        return tokenFile.exists() && tokenFile.length() > 0
+        return tokenFile.exists() &&
+            tokenFile.isFile &&
+            tokenFile.length() in MIN_FILE_SIZE..MAX_FILE_SIZE
     }
 
     private fun writeEncryptedFile(bytes: ByteArray) {
+        if (bytes.size > MAX_FILE_SIZE) {
+            throw IOException("Encrypted Token file is too large")
+        }
+
         val tempFile = File(
             appContext.noBackupFilesDir,
             TEMP_FILE_NAME
@@ -170,11 +206,11 @@ class TokenSecureStorage(context: Context) {
             }
 
             if (tokenFile.exists() && !tokenFile.delete()) {
-                throw IOException("无法替换旧 Token 文件")
+                throw IOException("Unable to replace old Token file")
             }
 
             if (!tempFile.renameTo(tokenFile)) {
-                throw IOException("无法保存加密后的 Token")
+                throw IOException("Unable to save encrypted Token")
             }
         } finally {
             if (tempFile.exists()) {
@@ -221,7 +257,7 @@ class TokenSecureStorage(context: Context) {
 
         return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
             ?: throw GeneralSecurityException(
-                "加密密钥不存在，无法解密 Token"
+                "Encryption key not found"
             )
     }
 
@@ -254,6 +290,14 @@ class TokenSecureStorage(context: Context) {
 
         private const val FILE_VERSION = 1
 
-        private const val MAX_ENCRYPTED_SIZE = 1024 * 1024
+        private const val MAX_TOKEN_SIZE = 64 * 1024
+
+        private const val MAX_ENCRYPTED_SIZE =
+            MAX_TOKEN_SIZE + GCM_TAG_LENGTH / 8
+
+        private const val MIN_FILE_SIZE = 40L
+
+        private const val MAX_FILE_SIZE =
+            (24 + MAX_ENCRYPTED_SIZE).toLong()
     }
 }
