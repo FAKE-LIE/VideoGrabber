@@ -60,42 +60,175 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
+          set -euo pipefail
           test -n "$KEYSTORE_BASE64" || { echo "Missing keystore"; exit 1; }
           test -n "$KEYSTORE_PASSWORD" || { echo "Missing password"; exit 1; }
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
           gradle assembleRelease --no-daemon
 
-          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          mkdir dist
-          for abi in arm64-v8a armeabi-v7a; do
-            cp app/build/outputs/apk/release/app-$abi-release.apk \
-              dist/VideoGrabber-v$VERSION-$abi-zh-CN.apk
+      - name: Validate release outputs and stage APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          metadata="app/build/outputs/apk/release/output-metadata.json"
+          apk_dir="app/build/outputs/apk/release"
+
+          test -f "$metadata" || {
+            echo "Missing output metadata: $metadata"
+            exit 1
+          }
+
+          jq -e '
+            def non_blank_string:
+              type == "string" and (gsub("\\s"; "") | length > 0);
+            def abi_values:
+              [.filters[]? | select(.filterType == "ABI") | .value];
+            (
+              (.elements | type == "array" and length == 2)
+              and ([.elements[] | abi_values | length] | all(. == 1))
+              and (([.elements[] | abi_values[]] | sort) == (["arm64-v8a", "armeabi-v7a"] | sort))
+              and ([.elements[].versionCode] | all(type == "number" and . > 0 and . == floor))
+              and (([.elements[].versionCode] | unique | length) == 1)
+              and ([.elements[].versionName] | all(non_blank_string))
+              and (([.elements[].versionName] | unique | length) == 1)
+              and ([.elements[].outputFile] | all(type == "string" and length > 0))
+              and (([.elements[].outputFile] | unique | length) == 2)
+            )
+          ' "$metadata" > /dev/null
+
+          VERSION_CODE="$(jq -er '.elements[0].versionCode' "$metadata")"
+          VERSION_NAME="$(jq -er '.elements[0].versionName' "$metadata")"
+
+          mapfile -t output_files < <(jq -r '.elements[].outputFile' "$metadata")
+          for output_file in "${output_files[@]}"; do
+            test -f "$apk_dir/$output_file" || {
+              echo "Missing APK: $apk_dir/$output_file"
+              exit 1
+            }
           done
 
-      - name: Upload Release APK artifacts
+          mkdir -p dist
+          for abi in arm64-v8a armeabi-v7a; do
+            output_file="$(jq -er --arg abi "$abi" '
+              .elements[]
+              | select(any(.filters[]?; .filterType == "ABI" and .value == $abi))
+              | .outputFile
+            ' "$metadata")"
+            cp "$apk_dir/$output_file" \
+              "dist/VideoGrabber-v${VERSION_NAME}-${abi}-zh-CN.apk"
+          done
+
+          {
+            echo "VERSION_CODE=$VERSION_CODE"
+            echo "VERSION_NAME=$VERSION_NAME"
+          } >> "$GITHUB_ENV"
+
+          printf 'Validated release outputs: versionCode=%s versionName=%s ABIs=arm64-v8a,armeabi-v7a\n' \
+            "$VERSION_CODE" "$VERSION_NAME"
+          ls -l dist
+
+      - name: Generate update metadata
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected_tag="v${VERSION_NAME}"
+          test "${GITHUB_REF_NAME:-}" = "$expected_tag" || {
+            echo "Tag ${GITHUB_REF_NAME:-<unset>} does not match version v${VERSION_NAME}"
+            exit 1
+          }
+
+          notes_file="release-notes/${VERSION_NAME}.json"
+          test -f "$notes_file" || {
+            echo "Missing release notes: $notes_file"
+            exit 1
+          }
+
+          jq -e '
+            def non_blank_string:
+              type == "string" and (gsub("\\s"; "") | length > 0);
+            (type == "object")
+            and (."zh-CN" | non_blank_string)
+            and (.en | non_blank_string)
+          ' "$notes_file" > /dev/null
+
+          jq -n \
+            --argjson versionCode "$VERSION_CODE" \
+            --arg versionName "$VERSION_NAME" \
+            --slurpfile notes "$notes_file" \
+            '{
+              schemaVersion: 1,
+              versionCode: $versionCode,
+              versionName: $versionName,
+              releaseNotes: {
+                "zh-CN": $notes[0]["zh-CN"],
+                "en": $notes[0]["en"]
+              }
+            }' > dist/update-metadata.json
+
+          ls -l dist/update-metadata.json
+
+      - name: Upload Release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: VideoGrabber-APKs
-          path: dist/*.apk
+          path: dist/*
           if-no-files-found: error
           retention-days: 30
 
   release:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download APK artifacts
+      - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
           name: VideoGrabber-APKs
           path: dist
 
-      - name: Publish APKs to GitHub Release
+      - name: Validate release artifact set
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f dist/update-metadata.json || {
+            echo "Missing update metadata"
+            exit 1
+          }
+
+          VERSION_NAME="$(jq -er '
+            .versionName
+            | select(type == "string" and (gsub("\\s"; "") | length > 0))
+          ' dist/update-metadata.json)"
+
+          test "${GITHUB_REF_NAME:-}" = "v${VERSION_NAME}" || {
+            echo "Tag ${GITHUB_REF_NAME:-<unset>} does not match metadata version v${VERSION_NAME}"
+            exit 1
+          }
+
+          shopt -s nullglob
+          apk_files=(dist/*.apk)
+          test "${#apk_files[@]}" -eq 2 || {
+            echo "Expected exactly 2 APKs, found ${#apk_files[@]}"
+            exit 1
+          }
+
+          test -f "dist/VideoGrabber-v${VERSION_NAME}-arm64-v8a-zh-CN.apk" || {
+            echo "Missing arm64-v8a APK for ${VERSION_NAME}"
+            exit 1
+          }
+          test -f "dist/VideoGrabber-v${VERSION_NAME}-armeabi-v7a-zh-CN.apk" || {
+            echo "Missing armeabi-v7a APK for ${VERSION_NAME}"
+            exit 1
+          }
+
+      - name: Publish release assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.apk
+          files: |
+            dist/*.apk
+            dist/update-metadata.json
           fail_on_unmatched_files: true
