@@ -49,4 +49,16 @@ class AppNavStateTest {
         assertEquals(SettingsRouteState.Home, home.settingsRoute)
         assertFalse(home.canHandleBack)
     }
+
+    @Test
+    fun openingDonateUsesSettingsDetailAndBackPops() {
+        val opened = AppNavState().openSettingsDetail(SettingsDetail.DONATE)
+
+        assertTrue(opened.canHandleBack)
+        assertEquals(SettingsDetail.DONATE, opened.settingsRoute.detail)
+
+        val home = opened.back()
+        assertEquals(SettingsRouteState.Home, home.settingsRoute)
+        assertFalse(home.canHandleBack)
+    }
 }

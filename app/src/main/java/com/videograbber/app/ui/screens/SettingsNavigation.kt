@@ -14,6 +14,7 @@ enum class SettingsDetail(
     COOKIE(R.string.settings_cookie_title),
     PLATFORM_COOKIES(R.string.platform_cookie_title),
     LOGS(R.string.settings_logs_entry),
+    DONATE(R.string.settings_support_entry),
     UPDATE(R.string.settings_update_title),
     ABOUT(R.string.settings_about_detail_title)
 }

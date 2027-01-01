@@ -116,6 +116,8 @@ fun SettingsFullScreenHost(
 
                 SettingsDetail.LOGS -> RuntimeLogContent()
 
+                SettingsDetail.DONATE -> DonateScreen()
+
                 SettingsDetail.UPDATE -> UpdateSettingsPage(
                     state = updateState,
                     language = settings.language,
