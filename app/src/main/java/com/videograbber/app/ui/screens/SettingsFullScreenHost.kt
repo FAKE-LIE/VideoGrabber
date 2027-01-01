@@ -67,6 +67,11 @@ fun SettingsFullScreenHost(
                     }
                 )
 
+                SettingsDetail.THEME -> ThemeSettingsPage(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
+                )
+
                 SettingsDetail.DOWNLOAD -> DownloadSettingsPage(
                     initial = settings,
                     onSave = {

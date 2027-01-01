@@ -9,9 +9,11 @@ class VideoGrabberApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        val settings = container.settingsRepository.loadSettings()
         AppLanguageManager.setCurrentLanguage(
-            container.settingsRepository.loadSettings().language
+            settings.language
         )
+        AppIconManager.apply(this, settings.appIconStyle)
         DownloadEngine.ensureNotificationChannel(this)
     }
 }

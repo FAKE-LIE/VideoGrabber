@@ -17,12 +17,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.videograbber.app.R
+import com.videograbber.app.domain.model.AppIconStyle
 import com.videograbber.app.ui.designsystem.AuroraRadii
 
 @Composable
 fun AuroraAppIcon(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
+    style: AppIconStyle = AppIconStyle.AURORA,
 ) {
     Box(
         modifier = modifier
@@ -32,7 +34,7 @@ fun AuroraAppIcon(
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground),
+            painter = painterResource(style.foregroundRes),
             contentDescription = stringResource(R.string.app_name),
             modifier = Modifier
                 .fillMaxSize()

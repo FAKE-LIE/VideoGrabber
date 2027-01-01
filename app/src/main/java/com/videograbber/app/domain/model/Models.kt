@@ -1,5 +1,6 @@
 package com.videograbber.app.domain.model
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.videograbber.app.i18n.UiText
 import java.util.UUID
@@ -86,6 +87,87 @@ enum class GlassEffectMode(
     LIQUID(com.videograbber.app.R.string.glass_effect_liquid)
 }
 
+enum class ThemePreset(
+    @StringRes val labelRes: Int
+) {
+    DEFAULT(com.videograbber.app.R.string.theme_color_default),
+    SEA_SALT(com.videograbber.app.R.string.theme_color_sea_salt),
+    PINE(com.videograbber.app.R.string.theme_color_pine),
+    SUNSET(com.videograbber.app.R.string.theme_color_sunset),
+    VIOLET(com.videograbber.app.R.string.theme_color_violet),
+    CUSTOM(com.videograbber.app.R.string.theme_color_custom)
+}
+
+enum class AppIconStyle(
+    @StringRes val labelRes: Int,
+    @DrawableRes val foregroundRes: Int,
+    val aliasSimpleName: String
+) {
+    AURORA(
+        com.videograbber.app.R.string.theme_icon_aurora,
+        com.videograbber.app.R.drawable.ic_launcher_foreground,
+        "LauncherIconAurora"
+    ),
+    BLUE(
+        com.videograbber.app.R.string.theme_icon_blue,
+        com.videograbber.app.R.drawable.ic_launcher_foreground_blue,
+        "LauncherIconBlue"
+    ),
+    FOREST(
+        com.videograbber.app.R.string.theme_icon_forest,
+        com.videograbber.app.R.drawable.ic_launcher_foreground_forest,
+        "LauncherIconForest"
+    ),
+    SUNSET(
+        com.videograbber.app.R.string.theme_icon_sunset,
+        com.videograbber.app.R.drawable.ic_launcher_foreground_sunset,
+        "LauncherIconSunset"
+    ),
+    GRAPHITE(
+        com.videograbber.app.R.string.theme_icon_graphite,
+        com.videograbber.app.R.drawable.ic_launcher_foreground_graphite,
+        "LauncherIconGraphite"
+    )
+}
+
+enum class SplashImage(
+    @StringRes val labelRes: Int,
+    @DrawableRes val imageRes: Int,
+    val lightContent: Boolean
+) {
+    NONE(
+        com.videograbber.app.R.string.theme_splash_none,
+        0,
+        false
+    ),
+    AURORA(
+        com.videograbber.app.R.string.theme_splash_aurora,
+        com.videograbber.app.R.drawable.theme_splash_aurora,
+        true
+    ),
+    MIST(
+        com.videograbber.app.R.string.theme_splash_mist,
+        com.videograbber.app.R.drawable.theme_splash_mist,
+        false
+    ),
+    NIGHT_SEA(
+        com.videograbber.app.R.string.theme_splash_night_sea,
+        com.videograbber.app.R.drawable.theme_splash_night_sea,
+        true
+    )
+}
+
+enum class WallpaperStyle(
+    @StringRes val labelRes: Int,
+    @DrawableRes val imageRes: Int
+) {
+    NONE(com.videograbber.app.R.string.theme_wallpaper_none, 0),
+    AURORA(com.videograbber.app.R.string.theme_wallpaper_aurora, com.videograbber.app.R.drawable.theme_wallpaper_aurora),
+    MIST(com.videograbber.app.R.string.theme_wallpaper_mist, com.videograbber.app.R.drawable.theme_wallpaper_mist),
+    NIGHT_SEA(com.videograbber.app.R.string.theme_wallpaper_night_sea, com.videograbber.app.R.drawable.theme_wallpaper_night_sea),
+    PINE(com.videograbber.app.R.string.theme_wallpaper_pine, com.videograbber.app.R.drawable.theme_wallpaper_pine)
+}
+
 data class VideoCandidate(
     val id: String = UUID.randomUUID().toString(),
     val url: String,
@@ -170,6 +252,14 @@ data class AppSettings(
     val xGifMode: XGifMode = XGifMode.BOTH,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val glassEffect: GlassEffectMode = GlassEffectMode.LIQUID,
+    val themePreset: ThemePreset = ThemePreset.DEFAULT,
+    val customLightPrimary: Int? = null,
+    val customLightBackground: Int? = null,
+    val customDarkPrimary: Int? = null,
+    val customDarkBackground: Int? = null,
+    val appIconStyle: AppIconStyle = AppIconStyle.AURORA,
+    val splashImage: SplashImage = SplashImage.NONE,
+    val wallpaper: WallpaperStyle = WallpaperStyle.NONE,
     val language: AppLanguage = AppLanguage.ZH_CN
 )
 

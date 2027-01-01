@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Tune
@@ -45,6 +46,7 @@ import com.videograbber.app.BuildConfig
 import com.videograbber.app.R
 import com.videograbber.app.domain.model.ThemeMode
 import com.videograbber.app.domain.model.GlassEffectMode
+import com.videograbber.app.domain.model.AppIconStyle
 import com.videograbber.app.ui.components.AuroraSegmentedControl
 import com.videograbber.app.ui.components.AuroraListGroup
 import com.videograbber.app.ui.components.AuroraListRow
@@ -61,6 +63,7 @@ fun SettingsScreen(
     glassEffect: GlassEffectMode,
     effectiveGlassEffect: GlassEffectMode,
     onSelectGlassEffect: (GlassEffectMode) -> Unit,
+    appIconStyle: AppIconStyle,
     onOpenDetail: (SettingsDetail) -> Unit,
     onOpenSniffer: () -> Unit,
     bottomContentPadding: Dp,
@@ -103,6 +106,12 @@ fun SettingsScreen(
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                    )
+                    AuroraListRow(
+                        title = stringResource(R.string.settings_theme_center_entry),
+                        icon = Icons.Rounded.Palette,
+                        onClick = { onOpenDetail(SettingsDetail.THEME) },
+                        showDivider = true,
                     )
                     Column(
                         modifier = Modifier.padding(
@@ -220,7 +229,7 @@ fun SettingsScreen(
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AuroraAppIcon()
+                        AuroraAppIcon(style = appIconStyle)
                         Spacer(Modifier.width(12.dp))
                         Column(
                             modifier = Modifier.weight(1f),

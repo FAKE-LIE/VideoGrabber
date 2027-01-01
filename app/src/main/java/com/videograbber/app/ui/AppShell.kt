@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -75,10 +76,13 @@ import com.videograbber.app.ui.components.FloatingCapsuleBottomBar
 import com.videograbber.app.ui.components.GlassHost
 import com.videograbber.app.ui.components.LocalGlassHost
 import com.videograbber.app.ui.components.LocalPagePreviewMode
+import com.videograbber.app.ui.components.LaunchSplashOverlay
+import com.videograbber.app.ui.components.ThemeBackdrop
 import com.videograbber.app.ui.components.rememberEffectiveGlassMode
 import com.videograbber.app.ui.designsystem.AuroraMotion
 import com.videograbber.app.ui.designsystem.AuroraTypography
 import com.videograbber.app.ui.designsystem.VideoGrabberTheme
+import com.videograbber.app.ui.designsystem.neutralSplashColor
 import com.videograbber.app.ui.navigation.MainTab
 import com.videograbber.app.ui.navigation.pageCrossfadeAlpha
 import com.videograbber.app.ui.navigation.titleCrossfadeAlpha
@@ -91,6 +95,8 @@ import com.videograbber.app.ui.screens.SettingsRouteState
 import com.videograbber.app.ui.screens.SettingsScreen
 import com.videograbber.app.ui.screens.SnifferScreen
 import com.videograbber.app.domain.model.GlassEffectMode
+import com.videograbber.app.domain.model.SplashImage
+import com.videograbber.app.domain.model.ThemeMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 import kotlinx.coroutines.CancellationException
@@ -108,7 +114,7 @@ private fun SettingsScene.stateKey(): String = when (this) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppShell() {
+fun AppShell(showLaunchSplash: Boolean = false) {
     val vm: MainViewModel = viewModel()
     val updateVm: AppUpdateViewModel = viewModel()
     val appViewModel: AppViewModel = viewModel()
@@ -121,6 +127,12 @@ fun AppShell() {
     val hazeState = remember { HazeState() }
     val effectiveGlassMode = rememberEffectiveGlassMode(state.settings.glassEffect)
     val useBackdropBlur = effectiveGlassMode != GlassEffectMode.OFF
+    val darkTheme = when (state.settings.themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+    val neutralSplashBackground = neutralSplashColor(darkTheme)
     val glassHost = remember(effectiveGlassMode, hazeState) {
         GlassHost(
             effectiveMode = effectiveGlassMode,
@@ -291,9 +303,10 @@ fun AppShell() {
         derivedStateOf { snifferProgress.value >= 0.5f }
     }
 
-    VideoGrabberTheme(themeMode = state.settings.themeMode) {
+    VideoGrabberTheme(settings = state.settings) {
         CompositionLocalProvider(LocalGlassHost provides glassHost) {
             Box(modifier = Modifier.fillMaxSize()) {
+            ThemeBackdrop(wallpaper = state.settings.wallpaper)
             AnimatedContent(
                 targetState = settingsScene,
                 modifier = Modifier
@@ -499,6 +512,7 @@ fun AppShell() {
                                                                 state.settings.copy(glassEffect = mode)
                                                             )
                                                         },
+                                                        appIconStyle = state.settings.appIconStyle,
                                                         onOpenDetail = appViewModel::openSettingsDetail,
                                                         onOpenSniffer = appViewModel::openSniffer,
                                                         bottomContentPadding = bottomContentPadding,
@@ -565,6 +579,26 @@ fun AppShell() {
                     .padding(horizontal = 16.dp)
                     .padding(bottom = AuroraBottomBarDefaults.ContentClearance)
             )
+            var launchSplashConsumed by remember { mutableStateOf(false) }
+            LaunchedEffect(showLaunchSplash, state.settings.splashImage) {
+                if (!showLaunchSplash ||
+                    state.settings.splashImage == SplashImage.NONE
+                ) {
+                    launchSplashConsumed = true
+                }
+            }
+            if (
+                !launchSplashConsumed &&
+                showLaunchSplash &&
+                state.settings.splashImage != SplashImage.NONE
+            ) {
+                LaunchSplashOverlay(
+                    image = state.settings.splashImage,
+                    iconStyle = state.settings.appIconStyle,
+                    backgroundColor = neutralSplashBackground,
+                    onFinished = { launchSplashConsumed = true },
+                )
+            }
             }
         }
     }
