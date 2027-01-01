@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -62,6 +63,7 @@ import com.videograbber.app.data.AppStorage
 import com.videograbber.app.data.ThemeMode
 import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.ui.MainViewModel
+import com.videograbber.app.ui.AppUpdateViewModel
 import com.videograbber.app.ui.components.FloatingGlassBottomBar
 import com.videograbber.app.ui.components.FloatingGlassBottomBarDefaults
 import com.videograbber.app.ui.components.FloatingGlassTab
@@ -71,6 +73,8 @@ import com.videograbber.app.ui.screens.HistoryScreen
 import com.videograbber.app.ui.screens.HomeScreen
 import com.videograbber.app.ui.screens.SettingsScreen
 import com.videograbber.app.ui.screens.SettingsFullScreenHost
+import com.videograbber.app.ui.screens.SettingsCategory
+import com.videograbber.app.ui.screens.SettingsDetail
 import com.videograbber.app.ui.screens.SettingsRouteState
 import com.videograbber.app.ui.screens.SnifferScreen
 import com.videograbber.app.ui.theme.VideoGrabberTheme
@@ -99,7 +103,9 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val vm: MainViewModel = viewModel()
+            val updateVm: AppUpdateViewModel = viewModel()
             val state by vm.uiState.collectAsState()
+            val updateState by updateVm.uiState.collectAsState()
             val snackbarHostState = remember { SnackbarHostState() }
             val hazeState = remember { HazeState() }
             val useBackdropBlur = rememberBackdropBlurAvailable()
@@ -135,6 +141,27 @@ class MainActivity : ComponentActivity() {
                 }
                 vm.toast.collect { msg ->
                     snackbarHostState.showSnackbar(msg.resolve(toastContext))
+                }
+            }
+
+            LaunchedEffect(Unit) {
+                updateVm.uiState.collect { update ->
+                    val prompt = update.pendingPrompt ?: return@collect
+                    updateVm.consumePrompt()
+                    val result = snackbarHostState.showSnackbar(
+                        message = toastContext.getString(
+                            R.string.update_snackbar_available,
+                            prompt.versionName
+                        ),
+                        actionLabel = toastContext.getString(R.string.update_action_view)
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        currentTab = 3
+                        settingsRoute = SettingsRouteState(
+                            category = SettingsCategory.ABOUT_UPDATE,
+                            detail = SettingsDetail.UPDATE
+                        )
+                    }
                 }
             }
 
@@ -182,7 +209,12 @@ class MainActivity : ComponentActivity() {
                             settingsRoute = SettingsRouteState.Home
                             currentTab = 0
                             showSniffer = true
-                        }
+                        },
+                        updateState = updateState,
+                        onCheckUpdate = updateVm::checkForUpdates,
+                        onDownloadUpdate = updateVm::startDownload,
+                        onCancelDownload = updateVm::cancelDownload,
+                        onInstallUpdate = updateVm::installDownloaded
                     )
                 } else {
                 Scaffold(

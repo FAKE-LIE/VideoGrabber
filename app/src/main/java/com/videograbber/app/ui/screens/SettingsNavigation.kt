@@ -40,6 +40,7 @@ enum class SettingsDetail(
     EXTRACTION(R.string.settings_extraction_settings_title, SettingsCategory.DOWNLOAD_EXTRACTION),
     COOKIE(R.string.settings_cookie_title, SettingsCategory.COOKIE),
     LOGS(R.string.settings_logs_entry, SettingsCategory.LOGS),
+    UPDATE(R.string.settings_update_title, SettingsCategory.ABOUT_UPDATE),
     ABOUT(R.string.settings_about_detail_title, SettingsCategory.ABOUT_UPDATE)
 }
 

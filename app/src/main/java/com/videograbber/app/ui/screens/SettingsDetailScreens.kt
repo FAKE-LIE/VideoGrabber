@@ -20,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -51,8 +52,14 @@ import com.videograbber.app.data.PreferredQuality
 import com.videograbber.app.data.ThemeMode
 import com.videograbber.app.data.XGifMode
 import com.videograbber.app.data.YtDlpStatus
+import com.videograbber.app.data.update.AppUpdateDownloadState
+import com.videograbber.app.data.update.AppUpdateRelease
+import com.videograbber.app.ui.AppUpdateUiState
 import com.videograbber.app.i18n.UiText
 import com.videograbber.app.i18n.asString
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 internal fun ThemeSettingsPage(
@@ -558,3 +565,186 @@ internal fun AboutSettingsPage() {
         }
     }
 }
+
+@Composable
+internal fun UpdateSettingsPage(
+    state: AppUpdateUiState,
+    language: AppLanguage,
+    onCheck: () -> Unit,
+    onDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstall: () -> Unit,
+) {
+    val dateFormat = remember {
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+    }
+    val latest = state.latest
+    val download = state.download
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(
+                R.string.update_current_version,
+                BuildConfig.VERSION_NAME,
+                state.currentVersionCode
+            ),
+            style = MaterialTheme.typography.bodyLarge
+        )
+
+        Text(
+            text = state.lastSuccessAt?.let {
+                stringResource(
+                    R.string.update_last_success,
+                    dateFormat.format(Date(it))
+                )
+            } ?: stringResource(R.string.update_no_check_yet),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        state.lastMetadataMissingAt?.let {
+            Text(
+                text = stringResource(
+                    R.string.update_last_metadata_missing,
+                    dateFormat.format(Date(it))
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (BuildConfig.DEBUG && BuildConfig.UPDATE_TEST_SOURCE_URL.isNotBlank()) {
+            Text(
+                text = stringResource(
+                    R.string.update_debug_source,
+                    BuildConfig.UPDATE_TEST_SOURCE_URL
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+        }
+
+        Button(
+            onClick = onCheck,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.isChecking &&
+                download !is AppUpdateDownloadState.Downloading
+        ) {
+            if (state.isChecking) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.update_checking))
+            } else {
+                Text(stringResource(R.string.update_check))
+            }
+        }
+
+        state.statusMessage?.let {
+            Text(
+                text = it.asString(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (latest != null && state.updateAvailable) {
+            Text(
+                text = stringResource(
+                    R.string.update_available,
+                    latest.versionName,
+                    latest.versionCode
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = stringResource(R.string.update_release_notes),
+                style = MaterialTheme.typography.labelLarge
+            )
+            Text(
+                text = releaseNotes(latest, language),
+                style = MaterialTheme.typography.bodySmall
+            )
+            when (download) {
+                AppUpdateDownloadState.Idle -> {
+                    Button(
+                        onClick = onDownload,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.update_download))
+                    }
+                }
+
+                is AppUpdateDownloadState.Downloading -> {
+                    val fraction = if (download.total > 0L) {
+                        (download.downloaded.toFloat() / download.total.toFloat())
+                            .coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                    val percent = (fraction * 100f).toInt()
+                    Text(
+                        text = stringResource(
+                            R.string.update_downloading,
+                            percent,
+                            download.downloaded,
+                            download.total
+                        ),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedButton(
+                        onClick = onCancelDownload,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.update_cancel_download))
+                    }
+                }
+
+                is AppUpdateDownloadState.Ready -> {
+                    Text(
+                        text = stringResource(R.string.update_ready_install),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(
+                        onClick = onInstall,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.update_install))
+                    }
+                }
+
+                is AppUpdateDownloadState.Failed -> {
+                    Text(
+                        text = download.message.asString(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Button(
+                        onClick = onDownload,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.update_retry_download))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun releaseNotes(release: AppUpdateRelease, language: AppLanguage): String =
+    when (language) {
+        AppLanguage.ZH_CN -> release.releaseNotesZh
+        else -> release.releaseNotesEn
+    }

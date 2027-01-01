@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Card
@@ -42,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import com.videograbber.app.BuildConfig
 import com.videograbber.app.R
 import com.videograbber.app.data.AppSettings
+import com.videograbber.app.data.update.AppUpdateDownloadState
+import com.videograbber.app.ui.AppUpdateUiState
 import com.videograbber.app.ui.MainUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +63,11 @@ fun SettingsFullScreenHost(
     onDeleteCookies: () -> Unit,
     onUpdateYtDlp: () -> Unit,
     onOpenSniffer: () -> Unit,
+    updateState: AppUpdateUiState,
+    onCheckUpdate: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstallUpdate: () -> Unit,
 ) {
     BackHandler(enabled = true) {
         onBack()
@@ -161,6 +169,15 @@ fun SettingsFullScreenHost(
 
                     SettingsDetail.LOGS -> RuntimeLogContent()
 
+                    SettingsDetail.UPDATE -> UpdateSettingsPage(
+                        state = updateState,
+                        language = settings.language,
+                        onCheck = onCheckUpdate,
+                        onDownload = onDownloadUpdate,
+                        onCancelDownload = onCancelDownload,
+                        onInstall = onInstallUpdate
+                    )
+
                     SettingsDetail.ABOUT -> AboutSettingsPage()
                 }
             } else if (category != null) {
@@ -240,6 +257,7 @@ private fun detailSummary(detail: SettingsDetail, state: MainUiState): String = 
     SettingsDetail.EXTRACTION -> stringResource(R.string.settings_extraction_summary)
     SettingsDetail.COOKIE -> stringResource(R.string.settings_cookie_summary)
     SettingsDetail.LOGS -> stringResource(R.string.settings_logs_summary)
+    SettingsDetail.UPDATE -> stringResource(R.string.settings_update_summary)
     SettingsDetail.ABOUT -> stringResource(
         R.string.settings_about_summary,
         BuildConfig.VERSION_NAME,
@@ -254,5 +272,6 @@ private fun SettingsDetail.icon(): ImageVector = when (this) {
     SettingsDetail.EXTRACTION -> Icons.Rounded.Tune
     SettingsDetail.COOKIE -> Icons.Rounded.Cookie
     SettingsDetail.LOGS -> Icons.AutoMirrored.Rounded.Article
+    SettingsDetail.UPDATE -> Icons.Rounded.SystemUpdate
     SettingsDetail.ABOUT -> Icons.Rounded.Info
 }

@@ -4,6 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val testUpdateVersionCode = (project.findProperty("videograbberTestUpdateVersionCode") as String?)
+    ?.trim()
+    ?.toIntOrNull()
+if (testUpdateVersionCode != null) {
+    require(testUpdateVersionCode > 0) {
+        "videograbberTestUpdateVersionCode must be positive"
+    }
+}
+
 android {
     namespace = "com.videograbber.app"
     compileSdk = 35
@@ -55,9 +64,21 @@ android {
                 "proguard-rules.pro"
             )
             signingConfig = signingConfigs.getByName("release")
+            buildConfigField("String", "UPDATE_TEST_SOURCE_URL", "\"\"")
         }
         debug {
             isDebuggable = true
+            val testSourceUrl = (project.findProperty("videograbberUpdateTestSourceUrl") as String?)
+                ?.trim()
+                .orEmpty()
+            require(testSourceUrl.isBlank() || testSourceUrl.startsWith("https://")) {
+                "videograbberUpdateTestSourceUrl must be an HTTPS URL"
+            }
+            buildConfigField(
+                "String",
+                "UPDATE_TEST_SOURCE_URL",
+                buildConfigString(testSourceUrl)
+            )
         }
     }
 
@@ -87,6 +108,21 @@ android {
         }
     }
 }
+
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        if (testUpdateVersionCode != null) {
+            variant.outputs.forEach { output ->
+                output.versionCode.set(testUpdateVersionCode)
+            }
+        }
+    }
+}
+
+fun buildConfigString(value: String): String =
+    "\"" + value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"") + "\""
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
