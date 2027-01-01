@@ -7,20 +7,20 @@
 
 - 仓库：`/root/workspace/VideoGrabber`
 - 当前分支：`FAKE`
-- 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`、`feature/glass-ui`、`feature/theme-center`
-- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`、`59a8bdf Merge branch 'feature/glass-ui' into FAKE`、`88b6584 Merge branch 'feature/theme-center' into FAKE`
+- 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`、`feature/glass-ui`、`feature/theme-center`、`feature/douyin-xhs`
+- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`、`59a8bdf Merge branch 'feature/glass-ui' into FAKE`、`88b6584 Merge branch 'feature/theme-center' into FAKE`、`c571728 Merge branch 'feature/douyin-xhs' into FAKE`
 - 远端分支：`origin/FAKE`
 - 分支基线：`b9d5744`（PR #5 `feature/new-look` 合并后，未打 Tag、未发版）
-- 当前代码提交：`88b6584 Merge branch 'feature/theme-center' into FAKE`
-- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui、theme-center 已完成并合并到 FAKE**
+- 当前代码提交：`c571728 Merge branch 'feature/douyin-xhs' into FAKE`
+- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui、theme-center、douyin-xhs 已完成并合并到 FAKE**
 - 已按用户要求合并到 `FAKE`；未创建 PR、未打 Tag、未发版；本次未改 README，README 保留此前用户要求的免责声明更新。
-- 当前全量单元测试：Debug 93 个、Release 93 个，全部通过，0 失败。
+- 当前全量单元测试：Debug 99 个、Release 99 个，全部通过，0 失败。
 - 最终已交付 APK：
-  - `VideoGrabber-v2.3.1-theme-center-debug-arm64-v8a.apk`
-    - SHA-256：`d3e5e81e844b6c4228b174365e9a14782f5a3210d821464a9372c52db44b0de1`
-  - `VideoGrabber-v2.3.1-theme-center-debug-armeabi-v7a.apk`
-    - SHA-256：`0e0779cef3c55ad04de6fc3a329555dd79d5dc843c6bddfab3ecbbcece41cde3`
-- 最终测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-theme-center-5步测试清单.md`
+  - `VideoGrabber-v2.3.1-douyin-xhs-livefix-debug-arm64-v8a.apk`
+    - SHA-256：`b649cd28987edc822b9e410c6e40ee3a5d1b25d70704eece41c8686ac2544fec`
+  - `VideoGrabber-v2.3.1-douyin-xhs-livefix-debug-armeabi-v7a.apk`
+    - SHA-256：`578204024347d9e124de1fd1763c029e4ef8400fe6b608c9e29d7eb21ac5bc4f`
+- 最终测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-v2.3.1-douyin-xhs-livefix-5步测试清单.md`
 - 包名：`com.videograbber.app.debug`；版本：2.3.1 / 13。
 
 ## 已完成
@@ -197,7 +197,7 @@
 
 ## 排队任务（一次只做一个）
 
-任务状态：第 1、2、3 项已完成；下一个是第 4 项 `douyin-xhs`。
+任务状态：第 1–4 项已完成；下一个是第 5 项 `donate`。
 
 1. **[已完成] v2.3.0 Release 说明**
    - 已按确认稿更新 v2.3.0 Release 正文，中文在前、English 在后。
@@ -208,12 +208,13 @@
 3. **[已完成] theme-center**
    - 已实现并合并到 FAKE，合并提交 `88b6584`。
 
-4. **[下一个] douyin-xhs**
-   - 抖音：下载图集里的动图。
-   - 小红书：下载视频、图片、动图。
-   - 优先获取无水印源文件。
-   - 设置里可提前填 Cookie。
-   - 先用真实链接验证可行性，再实现；不绕过付费或私密限制，先核对开源许可证。
+4. **[已完成] douyin-xhs**
+   - 已实现并合并到 FAKE，合并提交 `c571728`。
+   - 抖音支持 `/slides`、`/note` 图文下载；`images[].video` 有值时按实况处理，但没有真实样本，界面和检查结果标注“未验证”。
+   - 小红书支持图片、视频、实况；静帧优先 fileId 无水印原图（bd 主地址、qc 备用原图），不再回退到带水印页图。
+   - 小红书实况的静帧已强制使用无水印原图；Motion Photo 内 MP4 仍接受带小红书水印。
+   - 实况静帧回归：16 张均未再下载到 1080×608 带水印页图；尺寸为 14 张 1920×1080、1 张 3840×2160、1 张 2560×1440。
+   - 设置里可提前填小红书/抖音 Cookie，使用独立加密存储，不写日志、不进入普通设置 JSON。
 
 5. **[待开始] donate（最后）**
    - 设置页加“支持作者”，点进打赏页。
@@ -233,6 +234,8 @@
 
 ## 已知问题/待清理
 
+- 抖音实况（`images[].video`）目前无真实样本，UI/检查结果标注“未验证”。
+- 小红书实况的静帧已排除带水印页图；Motion Photo 内嵌 MP4 仍接受带小红书水印，未找到稳定无水印 MP4 来源。
 - 主标签页当前仍全部保持组合以保留状态；本次按“不做性能优化”未改动组合/内存策略。
 - 步骤 2 只建立了模型、设置/历史/完成下载仓库和 AppContainer；解析、下载、更新实现仍在旧包，后续迁移。
 - `domain/model` 中的部分标签仍引用 `@StringRes` / `UiText`，最终需把 UI 映射收回 UI 层。
