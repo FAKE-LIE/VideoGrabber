@@ -151,6 +151,7 @@ jobs:
             echo "apksigner was not found under $android_home/build-tools"
             exit 1
           }
+          echo "Using apksigner: $apksigner_bin"
 
           for abi in arm64-v8a armeabi-v7a; do
             apk="dist/VideoGrabber-v${VERSION_NAME}-${abi}-zh-CN.apk"
@@ -159,17 +160,24 @@ jobs:
               exit 1
             }
 
+            cert_output="$("$apksigner_bin" verify --print-certs "$apk")" || {
+              echo "apksigner verification failed for $apk"
+              exit 1
+            }
             mapfile -t certificates < <(
-              "$apksigner_bin" verify --print-certs "$apk" \
-                | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p'
+              printf '%s\n' "$cert_output" \
+                | sed -n -E 's/^.*certificate SHA-256 digest:[[:space:]]*([0-9a-fA-F]{64}).*$/\1/p' \
+                | tr '[:upper:]' '[:lower:]' \
+                | sort -u
             )
 
             test "${#certificates[@]}" -eq 1 || {
-              echo "Expected exactly one signer for $apk, found ${#certificates[@]}"
+              echo "Expected exactly one unique signer for $apk, found ${#certificates[@]}"
+              printf '%s\n' "$cert_output"
               exit 1
             }
 
-            if [[ "${certificates[0],,}" != "${EXPECTED_CERT_SHA256,,}" ]]; then
+            if [[ "${certificates[0]}" != "${EXPECTED_CERT_SHA256,,}" ]]; then
               echo "Signing certificate mismatch for $apk"
               echo "Expected: $EXPECTED_CERT_SHA256"
               echo "Actual:   ${certificates[0]}"
