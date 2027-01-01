@@ -7,20 +7,20 @@
 
 - 仓库：`/root/workspace/VideoGrabber`
 - 当前分支：`FAKE`
-- 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`、`feature/glass-ui`
-- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`、`59a8bdf Merge branch 'feature/glass-ui' into FAKE`
+- 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`、`feature/glass-ui`、`feature/theme-center`
+- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`、`59a8bdf Merge branch 'feature/glass-ui' into FAKE`、`88b6584 Merge branch 'feature/theme-center' into FAKE`
 - 远端分支：`origin/FAKE`
 - 分支基线：`b9d5744`（PR #5 `feature/new-look` 合并后，未打 Tag、未发版）
-- 当前代码提交：`59a8bdf Merge branch 'feature/glass-ui' into FAKE`
-- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui 已完成并合并到 FAKE**
+- 当前代码提交：`88b6584 Merge branch 'feature/theme-center' into FAKE`
+- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui、theme-center 已完成并合并到 FAKE**
 - 已按用户要求合并到 `FAKE`；未创建 PR、未打 Tag、未发版；本次未改 README，README 保留此前用户要求的免责声明更新。
-- 当前全量单元测试：Debug 84 个、Release 84 个，全部通过，0 失败。
+- 当前全量单元测试：Debug 93 个、Release 93 个，全部通过，0 失败。
 - 最终已交付 APK：
-  - `VideoGrabber-v2.3.1-glass-ui-debug-arm64-v8a.apk`
-    - SHA-256：`642063e33adda45cbe24555e75e1b2e4b54698ccd74c83fce3faca9597cd01c8`
-  - `VideoGrabber-v2.3.1-glass-ui-debug-armeabi-v7a.apk`
-    - SHA-256：`24f18d8c652e4d08c285fab0dfb1e544f082514822483d6555432f3e60fdc397`
-- 最终测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-glass-ui-真机测试清单.md`
+  - `VideoGrabber-v2.3.1-theme-center-debug-arm64-v8a.apk`
+    - SHA-256：`d3e5e81e844b6c4228b174365e9a14782f5a3210d821464a9372c52db44b0de1`
+  - `VideoGrabber-v2.3.1-theme-center-debug-armeabi-v7a.apk`
+    - SHA-256：`0e0779cef3c55ad04de6fc3a329555dd79d5dc843c6bddfab3ecbbcece41cde3`
+- 最终测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-theme-center-5步测试清单.md`
 - 包名：`com.videograbber.app.debug`；版本：2.3.1 / 13。
 
 ## 已完成
@@ -158,13 +158,26 @@
 - 未新增第三方库或升级 Haze；底栏拖动手势逻辑未改。
 - Debug/Release 全量测试均为 84 个、0 失败；真实视觉效果按真机清单验证。
 
+### Theme Center
+
+- 实现提交：`e4d6569 feat: add theme center`
+- 设置 → 外观新增“主题”页：预设配色、自定义主色/背景色、应用图标颜色、内置启动画面和壁纸。
+- 自定义颜色浅色/深色分别保存；卡片色由背景色推算；文字、次要文字和按钮文字自动保证对比度；支持恢复默认。
+- 壁纸启用后以壁纸为背景，界面提示背景色暂不生效；叠加深浅色遮罩，玻璃卡片在壁纸下提高不透明度并保持文字清晰。
+- 启动画面使用内置图；系统启动页保持中性底色，应用内启动图淡入，图标跟随当前选择。
+- 图标只保留 5 个 activity-alias（对应 5 个颜色版），不做“图标 × 启动图”组合；切换启动画面不修改桌面图标。
+- 覆盖安装通过 `MY_PACKAGE_REPLACED` 恢复所选图标；启动时重新应用，桌面始终只启用一个图标别名。
+- 所有内置图标、启动图和壁纸均为程序自绘或基于现有图标矢量改色；未新增第三方库。
+- Debug/Release 全量测试均为 93 个、0 失败；真实覆盖安装、重启和视觉效果按真机清单验证。
+
 ### 合并到 FAKE
 
 - 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`
 - 合并提交：`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`
 - 合并提交：`59a8bdf Merge branch 'feature/glass-ui' into FAKE`
+- 合并提交：`88b6584 Merge branch 'feature/theme-center' into FAKE`
 - 合并前先将本地 `FAKE` 快进到 `origin/FAKE`（b9d5744），再以 `--no-ff` 合并 `refactor/ui-v3` 与 `feature/sniffer-cookie`。
-- 合并后在 `FAKE` 分支运行：Debug 84 个通过 84；Release 84 个通过 84。
+- 合并后在 `FAKE` 分支运行：Debug 93 个通过 93；Release 93 个通过 93。
 - 未打 Tag、未发版、未新增 README 修改。
 
 ## 当前已确认的视觉规则
@@ -184,7 +197,7 @@
 
 ## 排队任务（一次只做一个）
 
-任务状态：第 1、2 项已完成；下一个是第 3 项 `theme-center`。
+任务状态：第 1、2、3 项已完成；下一个是第 4 项 `douyin-xhs`。
 
 1. **[已完成] v2.3.0 Release 说明**
    - 已按确认稿更新 v2.3.0 Release 正文，中文在前、English 在后。
@@ -192,19 +205,17 @@
 2. **[已完成] glass-ui**
    - 已实现并合并到 FAKE，合并提交 `59a8bdf`。
 
-3. **[下一个] theme-center**
-   - 主题页：配色、图标切换、自定义启动画面和壁纸。
-   - 不做创意工坊。
-   - 开始前先问细节。
+3. **[已完成] theme-center**
+   - 已实现并合并到 FAKE，合并提交 `88b6584`。
 
-4. **douyin-xhs**
+4. **[下一个] douyin-xhs**
    - 抖音：下载图集里的动图。
    - 小红书：下载视频、图片、动图。
    - 优先获取无水印源文件。
    - 设置里可提前填 Cookie。
    - 先用真实链接验证可行性，再实现；不绕过付费或私密限制，先核对开源许可证。
 
-5. **donate（最后）**
+5. **[待开始] donate（最后）**
    - 设置页加“支持作者”，点进打赏页。
    - 显示用户提供的赞赏码原图，不裁剪、不改色、不压缩；没收到图先问用户。
    - 下方放“保存到相册”按钮（自己手机扫不了自己屏幕上的码）和扫码说明。
