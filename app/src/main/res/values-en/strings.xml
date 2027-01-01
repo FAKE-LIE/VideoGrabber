@@ -256,6 +256,7 @@
     <string name="download_share_failed">Share failed: the file may have been moved or deleted</string>
 
     <string name="history_title">History</string>
+    <string name="history_section_label">Parse history</string>
     <string name="history_subtitle">Tap a record to parse again</string>
     <string name="history_empty">No parse history yet</string>
     <string name="history_resource_line">Resources: %1$d · %2$s</string>

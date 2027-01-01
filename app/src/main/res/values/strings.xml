@@ -253,6 +253,7 @@
     <string name="download_share_failed">分享失败：文件可能已被移动或删除</string>
 
     <string name="history_title">历史记录</string>
+    <string name="history_section_label">解析记录</string>
     <string name="history_subtitle">点击记录可重新解析</string>
     <string name="history_empty">暂无解析历史</string>
     <string name="history_resource_line">资源：%1$d · %2$s</string>
