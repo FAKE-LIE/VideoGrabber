@@ -6,12 +6,14 @@
 ## 当前状态
 
 - 仓库：`/root/workspace/VideoGrabber`
-- 当前分支：`refactor/ui-v3`
-- 远端分支：`origin/refactor/ui-v3`（已推送；之后每完成一步推送一次）
+- 当前分支：`FAKE`
+- 合并来源：`refactor/ui-v3`
+- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`
+- 远端分支：`origin/FAKE`
 - 分支基线：`b9d5744`（PR #5 `feature/new-look` 合并后，未打 Tag、未发版）
-- 当前代码提交：`55c47f4 feat: refine download and history empty states`
-- 当前进度：**步骤 1–9 已完成；下载/历史空状态已按设计图修订**
-- 已推送同名分支、未创建 PR、未合并、未打 Tag；README 已按用户要求更新免责声明，其它内容未改。
+- 当前代码提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`
+- 当前进度：**步骤 1–9 与设计修订已完成，并已合并到 FAKE**
+- 已按用户要求合并到 `FAKE`；未创建 PR、未打 Tag、未发版；本步未改 README，README 保留此前用户要求的免责声明更新。
 - 当前全量单元测试：Debug 60 个、Release 60 个，全部通过，0 失败。
 - 最终已交付 APK：
   - `VideoGrabber-v2.3.1-ui-v3-step9-refine-debug-arm64-v8a.apk`
@@ -134,6 +136,13 @@
 - 空状态按钮通过 AppShell 回调切换到首页；没有改底栏、图标、非空列表和其它页面。
 - 本次修改后 Debug/Release 单元测试仍为 60/60 通过；已重新构建并交付 refine Debug APK。
 
+### 合并到 FAKE
+
+- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`
+- 合并前先将本地 `FAKE` 快进到 `origin/FAKE`（b9d5744），再以 `--no-ff` 合并 `refactor/ui-v3`。
+- 合并后在 `FAKE` 分支运行：Debug 60 个通过 60；Release 60 个通过 60。
+- 未打 Tag、未发版、未新增 README 修改。
+
 ## 当前已确认的视觉规则
 
 - 浅色：背景 `#EEEBEF`、卡片 `#FBF8FC`、内层块 `#EFECF0`、强调色 `#0673DB`。
@@ -147,7 +156,7 @@
 
 ## 剩余步骤
 
-无。第 1–9 步已完成并交付；不合并、不打 Tag、不发版，交付后停止。
+无。第 1–9 步与设计修订已完成并合并到 `FAKE`；不打 Tag、不发版，合并后停止。
 
 ## 排队任务（现在不做）
 
@@ -240,8 +249,8 @@ APK 输出：
 - 中文回复，简洁、结构化。
 - 不修改 README（唯一例外：用户明确要求替换免责声明的这一次）；不改包名和签名；不升级依赖；不打 Tag、不发版、不合并 refactor 分支（未要求时）。
 - 每步可编译、单独提交；原有测试全过，新逻辑补测试。
-- 每完成一步提交并推送到 `origin/refactor/ui-v3`；只推送，不合并到 `FAKE`、不打 Tag、不发版。
-- 第 1–9 步已完成；不合并、不打 Tag、不发版，最终交付 Debug APK 和测试清单后停止。
+- 修改期间每完成一步提交并推送到 `origin/refactor/ui-v3`；本次已按用户明确指令合并到 `FAKE`。
+- 第 1–9 步已完成并合并到 `FAKE`；不打 Tag、不发版，合并后停止。
 - 9 步和最终数据兼容测试必须按用户确认的计划执行。
 - 只做已要求的功能，不加入参考视频里的无关功能。
 - “平台 Cookie”与抖音/小红书功能开始前必须先做真实链接可行性验证并等确认；先查许可证。
