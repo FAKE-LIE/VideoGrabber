@@ -6,22 +6,23 @@
 ## 当前状态
 
 - 仓库：`/root/workspace/VideoGrabber`
-- 当前分支：`FAKE`
+- 当前分支：`feature/cookie-center`（开发分支，未合并；基于 `dc78a12` / v2.3.3）
 - 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`、`feature/glass-ui`、`feature/theme-center`、`feature/douyin-xhs`、`feature/donate`、`fix/platform-cookie-host`
 - 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`、`59a8bdf Merge branch 'feature/glass-ui' into FAKE`、`88b6584 Merge branch 'feature/theme-center' into FAKE`、`c571728 Merge branch 'feature/douyin-xhs' into FAKE`、`5e053a6 Merge branch 'feature/donate' into FAKE`、`847f0f5 Merge branch 'fix/platform-cookie-host' into FAKE`
-- 远端分支：`origin/FAKE`
+- 远端分支：`origin/FAKE`、`origin/feature/cookie-center`
 - 当前正式版：`v2.3.3` / versionCode `15`
 - 正式发布 Tag：`v2.3.3`（annotated）→ `892c866 ci: pre-cache Robolectric SDK for release tests`
 - Tag 对象：`330bd4c689b97abe2618b48b5d5aee456604e5f4`
 - GitHub Release：`https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.3.3`（Latest）
 - 当前代码提交（Tag 指向）：`892c866 ci: pre-cache Robolectric SDK for release tests`（包含 `28449c0 release: prepare v2.3.3`）
+- 当前功能分支提交：`a89b977 feat: add platform cookie center`（`feature/cookie-center`，未合并、未发布）
 - 最新合并提交：`847f0f5 Merge branch 'fix/platform-cookie-host' into FAKE`
-- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui、theme-center、douyin-xhs、donate、平台 Cookie 主机安全修复已完成并合并；正式稳定版 v2.3.3 已发布**
+- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui、theme-center、douyin-xhs、donate、平台 Cookie 主机安全修复已完成并合并；正式稳定版 v2.3.3 已发布；平台 Cookie 管理中心功能分支已开发完成，待用户批准合并**
 - 已按用户授权发布 `v2.3.3`：创建 annotated Tag、公开 GitHub Release、更新 README、release-notes、CHANGELOG 和第三方声明；未创建 PR，未改动旧 Tag/Release。
 - GitHub Actions 发布运行：`53169299072`（标签 `v2.3.3`，build + release 成功）；前置分支构建 `53168875554` 成功。
 - 此前失败运行 `53166811360`：Robolectric 运行时通过 Maven 抓取依赖的瞬时网络异常；第 2 次运行已成功。另在发布工作流增加 Robolectric SDK 34 预缓存步骤（固定 SHA-512 校验），不删除或跳过测试。
 - 真机验收：`donate` 已由用户确认通过。
-- 当前全量单元测试：Debug 117 个、Release 117 个，全部通过，0 失败。
+- 当前全量单元测试：Debug 139 个、Release 139 个，全部通过，0 失败。
 - 正式 Release 资产：
   - `VideoGrabber-v2.3.3-arm64-v8a-zh-CN.apk`
     - 67,425,093 字节，SHA-256：`40daa2b9cbedc9549cd7426cf930c2fd6ac6014d6df23a0526ce6ef94a84b705`
@@ -37,13 +38,41 @@
 
 ## 已完成
 
+### 平台 Cookie 管理中心（feature/cookie-center，开发完成，未合并）
+
+- 分支：`feature/cookie-center`，基于 `dc78a12`（v2.3.3）；功能提交 `a89b977 feat: add platform cookie center`。
+- 9 个平台按 UI 顺序提供独立卡片：YouTube、X / Twitter、TikTok、抖音、哔哩哔哩、Instagram、Reddit、Vimeo、小红书。
+- 每平台独立加密文件和密钥，沿用 `TokenSecureStorage` 的 Android Keystore AES-256-GCM 架构；旧小红书/抖音文件与 key alias 保持不变。
+- 管理中心支持多行粘贴、Cookie 头校验、保存按钮仅在“有效且相对已保存内容发生变化”时启用、保存后不回显明文、修改和单平台删除；新增中英文提示。
+- 真实请求链接入：
+  - YouTube：yt-dlp 信息提取与下载。
+  - TikTok、Instagram、Reddit、Vimeo：yt-dlp 信息提取与下载。
+  - X / Twitter：yt-dlp 兜底解析与下载；原生公开解析 API 不接收 X Cookie，避免发送给第三方 API。
+  - 抖音：原生页面解析与 yt-dlp 兜底。
+  - 哔哩哔哩：原生 API 与 yt-dlp 兜底；B站 API 通过逐跳 HTTPS/host 策略发送 Cookie。
+  - 小红书：原生页面解析。
+- 9 个平台均有真实接入路径；“仅 UI、未接入解析”的平台为 0。X 的原生公开解析路径不使用 Cookie，登录内容需经 yt-dlp 兜底；这是安全设计而非仅 UI。
+- Cookie 头转换为 Netscape 文件时按平台官方域名限制、`secure=TRUE`、`path=/`；yt-dlp 信息与下载共用该文件。沿用原 GitHub/WebView Cookie 文件并追加平台条目，不删除现有全局 Cookie 功能。
+- 新增测试：9 平台独立保存/读取/修改/删除、用新 store 模拟重启、存储隔离、Cookie 头解析与校验、Netscape 域名隔离、yt-dlp `--cookies` 参数与 YouTube 平台映射、9 平台外站服务器/外站重定向/HTTP/域名隔离。
+- 本地 Debug、Release 全量测试：各 139 项通过，0 失败。
+- GitHub Actions 分支构建 `53173820122` 成功：Debug 测试、Release APK 构建、签名证书校验和制品上传均成功；Release 发布 Job 因非 Tag 跳过，未创建 Tag 或 Release。
+- 本地 `assembleDebug` 成功；Debug APK 已确认 `com.videograbber.app.debug`、`debuggable=true`、versionName 2.3.3 / versionCode 15：
+  - `VideoGrabber-v2.3.3-cookie-center-debug-arm64-v8a.apk`
+    - 73,271,200 字节，SHA-256：`70964a6776c841c88284b4adf4720e9d4ed19cfdbfc7097e06d8951dde0e10ee`
+  - `VideoGrabber-v2.3.3-cookie-center-debug-armeabi-v7a.apk`
+    - 66,600,030 字节，SHA-256：`d47bcbb15b035fd9d0bd7604ce8c58b0890044e368f20eb62bfad090f586e0b1`
+- 本地 `assembleRelease` 在 `:app:packageRelease` 因环境缺少 `KEYSTORE_FILE` 而被签名配置阻止；未使用 Debug 密钥冒充正式签名。GitHub Actions 分支构建使用正式签名配置成功生成两个架构 Release APK，签名证书 SHA-256 为 `12be7a1d0dae6e3cc219d47becc4c52420153001a73ecf35af762b76a2d53929`；该构建未发布。
+- 真实公开链路（无 Cookie）快速验证：小红书短链得到 16 个候选，抖音短链得到 6 个候选；B站公开链路因当前环境外网 TLS 握手超时未完成验证，需在可访问 B站网络的环境补测。
+- 真实登录/身份验证场景尚未验证：未使用任何真实 Cookie 或账号；所有平台的登录内容验证需用户自行提供有效 Cookie。
+- 本次未修改 README、未移动旧 Tag、未修改已有 Release、未发布正式版本、未合并到 FAKE。
+
 ### 平台 Cookie 主机与重定向安全修复（已随 v2.3.3 发布）
 
 - `0dfcdce fix: restrict platform cookies to official HTTPS hosts`，合并提交 `847f0f5`。
 - 小红书 Cookie 仅发送到 `xiaohongshu.com` 及其子域名；抖音 Cookie 仅发送到 `douyin.com`、`iesdouyin.com` 及其子域名。
 - 基于解析后的 URL host 严格匹配；Cookie 仅在 HTTPS 下发送；关闭自动重定向并手动逐跳处理，每跳重新校验，最多 8 次跳转。
 - `xhslink.com` 短链不携带 Cookie，跳转到 `xiaohongshu.com` 后才携带；HTTP 链接不携带 Cookie；两平台 Cookie 隔离。
-- 下载链路不读取平台 Cookie（继续使用独立的 GitHub/WebView Cookie 机制）；解析入口仍仅在对应平台提取器中传递。
+- 下载链路不读取平台 Cookie（v2.3.3 状态；当前 `feature/cookie-center` 已将平台 Cookie 接入 yt-dlp 下载；直链下载和 WebView 仍使用独立的 GitHub/WebView Cookie 机制）。
 - 测试覆盖伪造域名、查询参数、跳转外站、HTTP、短链、平台隔离和外站服务器实际请求头不含 Cookie；Debug/Release 各 117 项通过。
 - 已随 `v2.3.3` 正式发布；`v2.3.2` 历史 Tag/Release 保持原样。
 
