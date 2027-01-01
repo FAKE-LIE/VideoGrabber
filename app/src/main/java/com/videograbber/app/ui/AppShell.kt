@@ -9,15 +9,11 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -25,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -48,8 +45,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.videograbber.app.R
 import com.videograbber.app.i18n.resolve
@@ -71,10 +72,14 @@ import com.videograbber.app.ui.components.AuroraBottomBarDefaults
 import com.videograbber.app.ui.components.AuroraNavTab
 import com.videograbber.app.ui.components.AuroraPageHeader
 import com.videograbber.app.ui.components.FloatingCapsuleBottomBar
+import com.videograbber.app.ui.components.LocalPagePreviewMode
 import com.videograbber.app.ui.components.rememberBackdropBlurAvailable
 import com.videograbber.app.ui.designsystem.AuroraMotion
+import com.videograbber.app.ui.designsystem.AuroraTypography
 import com.videograbber.app.ui.designsystem.VideoGrabberTheme
 import com.videograbber.app.ui.navigation.MainTab
+import com.videograbber.app.ui.navigation.pageCrossfadeAlpha
+import com.videograbber.app.ui.navigation.titleCrossfadeAlpha
 import com.videograbber.app.ui.screens.DownloadsScreen
 import com.videograbber.app.ui.screens.HistoryScreen
 import com.videograbber.app.ui.screens.HomeScreen
@@ -82,10 +87,7 @@ import com.videograbber.app.ui.screens.SettingsDetail
 import com.videograbber.app.ui.screens.SettingsFullScreenHost
 import com.videograbber.app.ui.screens.SettingsRouteState
 import com.videograbber.app.ui.screens.SettingsScreen
-import com.videograbber.app.ui.screens.SettingsTransitionDirection
 import com.videograbber.app.ui.screens.SnifferScreen
-import com.videograbber.app.ui.screens.depth
-import com.videograbber.app.ui.screens.settingsTransitionDirection
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 import kotlinx.coroutines.CancellationException
@@ -94,12 +96,6 @@ private sealed interface SettingsScene {
     data object Main : SettingsScene
     data class Full(val route: SettingsRouteState) : SettingsScene
 }
-
-private val SettingsScene.depth: Int
-    get() = when (this) {
-        SettingsScene.Main -> 0
-        is SettingsScene.Full -> route.depth
-    }
 
 private fun SettingsScene.stateKey(): String = when (this) {
     SettingsScene.Main -> "settings-main"
@@ -202,6 +198,7 @@ fun AppShell() {
         AuroraNavTab(stringResource(R.string.nav_history), Icons.Rounded.History),
         AuroraNavTab(stringResource(R.string.nav_settings), Icons.Rounded.Settings),
     )
+    val tabTitles = tabs.map { it.label }
     val settingsRoute = navState.settingsRoute
     val showSniffer = navState.showSniffer
     val settingsScene = if (
@@ -231,7 +228,7 @@ fun AppShell() {
             barVisibility.animateTo(
                 targetValue = if (isSettingsFull) 0f else 1f,
                 animationSpec = tween(
-                    durationMillis = AuroraMotion.StandardMs,
+                    durationMillis = AuroraMotion.PageTransitionMs,
                     easing = AuroraMotion.StandardEasing,
                 ),
             )
@@ -242,6 +239,46 @@ fun AppShell() {
         if (isSettingsFull && backProgress > 0f) {
             barVisibility.snapTo(backProgress.coerceIn(0f, 1f))
         }
+    }
+
+    val tabPosition = remember {
+        Animatable(navState.tab.ordinal.toFloat())
+    }
+    val tabPositionState = tabPosition.asState()
+
+    LaunchedEffect(navState.tab) {
+        tabPosition.animateTo(
+            targetValue = navState.tab.ordinal.toFloat(),
+            animationSpec = AuroraMotion.PageTransition,
+        )
+    }
+
+    val snifferProgress = remember {
+        Animatable(if (showSniffer) 1f else 0f)
+    }
+    var snifferComposed by remember { mutableStateOf(showSniffer) }
+
+    LaunchedEffect(showSniffer) {
+        if (showSniffer) {
+            snifferComposed = true
+            snifferProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = AuroraMotion.PageTransition,
+            )
+        } else {
+            snifferProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = AuroraMotion.PageTransition,
+            )
+            snifferComposed = false
+        }
+    }
+
+    val normalHeaderActive by remember {
+        derivedStateOf { snifferProgress.value < 0.5f }
+    }
+    val snifferHeaderActive by remember {
+        derivedStateOf { snifferProgress.value >= 0.5f }
     }
 
     VideoGrabberTheme(themeMode = state.settings.themeMode) {
@@ -257,68 +294,10 @@ fun AppShell() {
                         alpha = 1f - 0.12f * backProgress
                     },
                 transitionSpec = {
-                    val transform = when (
-                        settingsTransitionDirection(
-                            initialState.depth,
-                            targetState.depth
-                        )
-                    ) {
-                        SettingsTransitionDirection.FORWARD -> (
-                            slideInHorizontally(
-                                animationSpec = tween(
-                                    durationMillis = AuroraMotion.EmphasizedMs,
-                                    easing = AuroraMotion.StandardEasing,
-                                )
-                            ) { it } + fadeIn(
-                                tween(
-                                    durationMillis = AuroraMotion.EmphasizedMs,
-                                    easing = AuroraMotion.StandardEasing,
-                                )
-                            )
-                            ) togetherWith (
-                            slideOutHorizontally(
-                                animationSpec = tween(
-                                    durationMillis = AuroraMotion.EmphasizedMs,
-                                    easing = AuroraMotion.StandardEasing,
-                                )
-                            ) { -it / 4 } + fadeOut(
-                                tween(
-                                    durationMillis = AuroraMotion.EmphasizedMs,
-                                    easing = AuroraMotion.StandardEasing,
-                                )
-                            )
-                            )
-
-                        SettingsTransitionDirection.BACKWARD -> (
-                            slideInHorizontally(
-                                animationSpec = tween(
-                                    durationMillis = AuroraMotion.EmphasizedMs,
-                                    easing = AuroraMotion.StandardEasing,
-                                )
-                            ) { -it } + fadeIn(
-                                tween(
-                                    durationMillis = AuroraMotion.EmphasizedMs,
-                                    easing = AuroraMotion.StandardEasing,
-                                )
-                            )
-                            ) togetherWith (
-                            slideOutHorizontally(
-                                animationSpec = tween(
-                                    durationMillis = AuroraMotion.EmphasizedMs,
-                                    easing = AuroraMotion.StandardEasing,
-                                )
-                            ) { it / 4 } + fadeOut(
-                                tween(
-                                    durationMillis = AuroraMotion.EmphasizedMs,
-                                    easing = AuroraMotion.StandardEasing,
-                                )
-                            )
-                            )
-
-                        SettingsTransitionDirection.NONE ->
-                            EnterTransition.None togetherWith ExitTransition.None
-                    }
-                    transform.using(SizeTransform(clip = false))
+                    (
+                        fadeIn(AuroraMotion.PageTransition) togetherWith
+                            fadeOut(AuroraMotion.PageTransition)
+                        ).using(SizeTransform(clip = false))
                 },
                 label = "settings-scene"
             ) { scene ->
@@ -348,30 +327,26 @@ fun AppShell() {
                                 .imePadding(),
                             containerColor = MaterialTheme.colorScheme.background,
                             topBar = {
-                                val pageTitle = when {
-                                    showSniffer -> stringResource(R.string.web_sniffer_title)
-                                    navState.tab == MainTab.HOME -> stringResource(R.string.nav_home)
-                                    navState.tab == MainTab.DOWNLOADS -> stringResource(R.string.nav_download)
-                                    navState.tab == MainTab.HISTORY -> stringResource(R.string.nav_history)
-                                    else -> stringResource(R.string.nav_settings)
-                                }
-                                AuroraPageHeader(
-                                    title = pageTitle,
-                                    subtitle = if (showSniffer) {
-                                        stringResource(R.string.web_sniffer_subtitle)
-                                    } else {
-                                        null
-                                    },
-                                    onBack = if (showSniffer) {
-                                        appViewModel::closeSniffer
-                                    } else {
-                                        null
-                                    },
-                                    modifier = Modifier.statusBarsPadding(),
-                                    actions = {
-                                        if (!showSniffer) {
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    AuroraPageHeader(
+                                        title = "",
+                                        titleContent = {
+                                            TabTitleStack(
+                                                titles = tabTitles,
+                                                positionState = tabPositionState,
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .statusBarsPadding()
+                                            .graphicsLayer {
+                                                alpha = (
+                                                    1f - 2f * snifferProgress.value
+                                                    ).coerceIn(0f, 1f)
+                                            },
+                                        actions = {
                                             IconButton(
-                                                onClick = appViewModel::openSniffer
+                                                onClick = appViewModel::openSniffer,
+                                                enabled = normalHeaderActive,
                                             ) {
                                                 if (state.sniffedVideos.isNotEmpty()) {
                                                     BadgedBox(
@@ -398,9 +373,26 @@ fun AppShell() {
                                                 }
                                             }
                                         }
+                                    )
+                                    if (snifferComposed) {
+                                        AuroraPageHeader(
+                                            title = stringResource(R.string.web_sniffer_title),
+                                            subtitle = stringResource(
+                                                R.string.web_sniffer_subtitle
+                                            ),
+                                            onBack = appViewModel::closeSniffer,
+                                            backEnabled = snifferHeaderActive,
+                                            modifier = Modifier
+                                                .statusBarsPadding()
+                                                .graphicsLayer {
+                                                    alpha = (
+                                                        2f * snifferProgress.value - 1f
+                                                        ).coerceIn(0f, 1f)
+                                                }
+                                        )
                                     }
-                                )
-                            },
+                                }
+                            }
                         ) { innerPadding ->
                             Box(
                                 modifier = Modifier
@@ -413,60 +405,100 @@ fun AppShell() {
                                     .then(if (useBackdropBlur) Modifier.haze(hazeState) else Modifier)
                                     .background(MaterialTheme.colorScheme.background)
                             ) {
-                                if (showSniffer) {
-                                    SnifferScreen(
-                                        state = state,
-                                        onVideoDetected = vm::addSniffedVideo,
-                                        onClearDetected = vm::clearSniffedVideos,
-                                        onDownload = vm::startDownload,
-                                        bottomContentPadding = bottomContentPadding,
-                                    )
-                                } else {
-                                    when (navState.tab) {
-                                        MainTab.HOME -> HomeScreen(
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            alpha = (
+                                                1f - snifferProgress.value
+                                                ).coerceIn(0f, 1f)
+                                        }
+                                ) {
+                                    MainTab.entries.forEach { tab ->
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    alpha = pageCrossfadeAlpha(
+                                                        position = tabPositionState.value,
+                                                        index = tab.ordinal,
+                                                    )
+                                                }
+                                                .zIndex(if (navState.tab == tab) 1f else 0f)
+                                        ) {
+                                            CompositionLocalProvider(
+                                                LocalPagePreviewMode provides (
+                                                    tab.ordinal != navState.tab.ordinal ||
+                                                        showSniffer
+                                                    )
+                                            ) {
+                                                when (tab) {
+                                                    MainTab.HOME -> HomeScreen(
+                                                        state = state,
+                                                        onInputChange = vm::updateInput,
+                                                        onClear = vm::clearInput,
+                                                        onParse = vm::parseCurrentInput,
+                                                        onDownload = vm::startDownload,
+                                                        onDownloadAll = vm::downloadAll,
+                                                        onOpenSniffer = { url ->
+                                                            vm.openInSniffer(url)
+                                                            appViewModel.openSniffer()
+                                                        },
+                                                        onClearHistory = vm::clearHistory,
+                                                        bottomContentPadding = bottomContentPadding,
+                                                    )
+
+                                                    MainTab.DOWNLOADS -> DownloadsScreen(
+                                                        state = state,
+                                                        onCancel = vm::cancelDownload,
+                                                        onRetry = vm::retryDownload,
+                                                        onDeleteCompleted = vm::deleteCompleted,
+                                                        onShowToast = vm::showToast,
+                                                        bottomContentPadding = bottomContentPadding,
+                                                    )
+
+                                                    MainTab.HISTORY -> HistoryScreen(
+                                                        state = state,
+                                                        onParseHistory = { url ->
+                                                            vm.updateInput(url)
+                                                            vm.parseCurrentInput()
+                                                            appViewModel.selectTab(MainTab.HOME)
+                                                        },
+                                                        onClearHistory = vm::clearHistory,
+                                                        bottomContentPadding = bottomContentPadding,
+                                                    )
+
+                                                    MainTab.SETTINGS -> SettingsScreen(
+                                                        themeMode = state.settings.themeMode,
+                                                        onSelectTheme = { mode ->
+                                                            vm.updateSettings(
+                                                                state.settings.copy(themeMode = mode)
+                                                            )
+                                                        },
+                                                        onOpenDetail = appViewModel::openSettingsDetail,
+                                                        onOpenSniffer = appViewModel::openSniffer,
+                                                        bottomContentPadding = bottomContentPadding,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (snifferComposed) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .zIndex(2f)
+                                            .graphicsLayer {
+                                                alpha = snifferProgress.value.coerceIn(0f, 1f)
+                                            }
+                                    ) {
+                                        SnifferScreen(
                                             state = state,
-                                            onInputChange = vm::updateInput,
-                                            onClear = vm::clearInput,
-                                            onParse = vm::parseCurrentInput,
+                                            onVideoDetected = vm::addSniffedVideo,
+                                            onClearDetected = vm::clearSniffedVideos,
                                             onDownload = vm::startDownload,
-                                            onDownloadAll = vm::downloadAll,
-                                            onOpenSniffer = { url ->
-                                                vm.openInSniffer(url)
-                                                appViewModel.openSniffer()
-                                            },
-                                            onClearHistory = vm::clearHistory,
-                                            bottomContentPadding = bottomContentPadding,
-                                        )
-
-                                        MainTab.DOWNLOADS -> DownloadsScreen(
-                                            state = state,
-                                            onCancel = vm::cancelDownload,
-                                            onRetry = vm::retryDownload,
-                                            onDeleteCompleted = vm::deleteCompleted,
-                                            onShowToast = vm::showToast,
-                                            bottomContentPadding = bottomContentPadding,
-                                        )
-
-                                        MainTab.HISTORY -> HistoryScreen(
-                                            state = state,
-                                            onParseHistory = { url ->
-                                                vm.updateInput(url)
-                                                vm.parseCurrentInput()
-                                                appViewModel.selectTab(MainTab.HOME)
-                                            },
-                                            onClearHistory = vm::clearHistory,
-                                            bottomContentPadding = bottomContentPadding,
-                                        )
-
-                                        MainTab.SETTINGS -> SettingsScreen(
-                                            themeMode = state.settings.themeMode,
-                                            onSelectTheme = { mode ->
-                                                vm.updateSettings(
-                                                    state.settings.copy(themeMode = mode)
-                                                )
-                                            },
-                                            onOpenDetail = appViewModel::openSettingsDetail,
-                                            onOpenSniffer = appViewModel::openSniffer,
                                             bottomContentPadding = bottomContentPadding,
                                         )
                                     }
@@ -481,6 +513,7 @@ fun AppShell() {
                 FloatingCapsuleBottomBar(
                     tabs = tabs,
                     selectedIndex = navState.tab.ordinal,
+                    position = tabPosition,
                     onSelect = { index ->
                         appViewModel.selectTab(MainTab.entries[index])
                     },
@@ -506,6 +539,27 @@ fun AppShell() {
                     .imePadding()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = AuroraBottomBarDefaults.ContentClearance)
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabTitleStack(
+    titles: List<String>,
+    positionState: State<Float>,
+) {
+    Box {
+        titles.forEachIndexed { index, title ->
+            Text(
+                text = title,
+                style = AuroraTypography.headlineLarge,
+                modifier = Modifier.graphicsLayer {
+                    alpha = titleCrossfadeAlpha(
+                        position = positionState.value,
+                        index = index,
+                    )
+                },
             )
         }
     }

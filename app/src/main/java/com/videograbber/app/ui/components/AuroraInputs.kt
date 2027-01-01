@@ -177,6 +177,8 @@ fun AuroraPageHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    backEnabled: Boolean = true,
+    titleContent: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -189,7 +191,10 @@ fun AuroraPageHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                enabled = backEnabled,
+            ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = stringResource(R.string.action_back),
@@ -200,10 +205,14 @@ fun AuroraPageHeader(
         androidx.compose.foundation.layout.Column(
             modifier = Modifier.weight(1f),
         ) {
-            Text(
-                text = title,
-                style = AuroraTypography.headlineLarge,
-            )
+            if (titleContent != null) {
+                titleContent()
+            } else {
+                Text(
+                    text = title,
+                    style = AuroraTypography.headlineLarge,
+                )
+            }
             if (subtitle != null) {
                 Text(
                     text = subtitle,

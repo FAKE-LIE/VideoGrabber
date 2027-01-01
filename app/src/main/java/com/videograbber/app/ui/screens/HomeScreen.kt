@@ -71,6 +71,7 @@ import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.extract.VideoExtractor
 import com.videograbber.app.i18n.asString
+import com.videograbber.app.ui.components.LocalPagePreviewMode
 import com.videograbber.app.ui.MainUiState
 import com.videograbber.app.ui.localizedQualityLabel
 import com.videograbber.app.ui.localizedSourceTag
@@ -656,9 +657,10 @@ fun NetworkThumbnail(
     kind: MediaKind = MediaKind.VIDEO
 ) {
     var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
+    val previewMode = LocalPagePreviewMode.current
 
-    LaunchedEffect(url) {
-        if (url.startsWith("http")) {
+    LaunchedEffect(url, previewMode) {
+        if (!previewMode && url.startsWith("http")) {
             bitmap = withContext(Dispatchers.IO) {
                 runCatching {
                     val req = Request.Builder()

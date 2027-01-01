@@ -2,7 +2,9 @@ package com.videograbber.app.ui.designsystem
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
@@ -67,12 +69,12 @@ val AuroraShapes = Shapes(
 object AuroraMotion {
     const val FastMs = 140
     const val StandardMs = 220
-    const val EmphasizedMs = 320
+    const val PageTransitionMs = 270
 
     val StandardEasing = FastOutSlowInEasing
-    val NavPosition: SpringSpec<Float> = spring(
-        dampingRatio = 0.70f,
-        stiffness = 430f,
+    val PageTransition: TweenSpec<Float> = tween(
+        durationMillis = PageTransitionMs,
+        easing = StandardEasing,
     )
     val NavStretch: SpringSpec<Float> = spring(
         dampingRatio = 0.52f,

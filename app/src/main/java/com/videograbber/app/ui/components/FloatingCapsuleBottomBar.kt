@@ -2,6 +2,7 @@ package com.videograbber.app.ui.components
 
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -94,6 +95,7 @@ object AuroraBottomBarDefaults {
 fun FloatingCapsuleBottomBar(
     tabs: List<AuroraNavTab>,
     selectedIndex: Int,
+    position: Animatable<Float, AnimationVector1D>,
     onSelect: (Int) -> Unit,
     activeDownloadCount: Int,
     hazeState: HazeState,
@@ -136,9 +138,6 @@ fun FloatingCapsuleBottomBar(
                 val catchUpThreshold = with(density) { 16.dp.toPx() }
                 val scope = rememberCoroutineScope()
                 val currentOnSelect by rememberUpdatedState(onSelect)
-                val position = remember(tabWidthPx, tabs.size) {
-                    Animatable(tabWidthPx * (selectedIndex + 0.5f))
-                }
                 val stretch = remember { Animatable(1f) }
                 var initialized by remember { mutableStateOf(false) }
                 var dragTargetCenter by remember {
@@ -154,12 +153,6 @@ fun FloatingCapsuleBottomBar(
                     }
                     dragJob?.cancel()
                     dragJob = null
-                    launch {
-                        position.animateTo(
-                            targetValue = tabWidthPx * (selectedIndex + 0.5f),
-                            animationSpec = AuroraMotion.NavPosition,
-                        )
-                    }
                     stretch.snapTo(1.12f)
                     stretch.animateTo(
                         targetValue = 1f,
@@ -193,7 +186,9 @@ fun FloatingCapsuleBottomBar(
                                         barWidthPx = barWidthPx,
                                     )
                                     dragTargetCenter = target
-                                    val startCenter = position.value
+                                    val startCenter = tabWidthPx * (position.value + 0.5f)
+                                    val startTab = position.value
+                                    val targetTab = target / tabWidthPx - 0.5f
                                     velocityTracker.resetTracking()
                                     velocityTracker.addPosition(
                                         SystemClock.uptimeMillis(),
@@ -212,18 +207,23 @@ fun FloatingCapsuleBottomBar(
                                                 }
                                                 val eased = 1f -
                                                     (1f - progress) * (1f - progress) * (1f - progress)
-                                                val currentTarget = dragTargetCenter
+                                                val currentTargetTab =
+                                                    dragTargetCenter / tabWidthPx - 0.5f
                                                 position.snapTo(
-                                                    startCenter +
-                                                        (currentTarget - startCenter) * eased
+                                                    startTab +
+                                                        (currentTargetTab - startTab) * eased
                                                 )
                                             }
-                                            position.snapTo(dragTargetCenter)
+                                            position.snapTo(
+                                                dragTargetCenter / tabWidthPx - 0.5f
+                                            )
                                         } else {
-                                            position.snapTo(target)
+                                            position.snapTo(targetTab)
                                         }
                                         snapshotFlow { dragTargetCenter }.collect { targetCenter ->
-                                            position.snapTo(targetCenter)
+                                            position.snapTo(
+                                                targetCenter / tabWidthPx - 0.5f
+                                            )
                                         }
                                     }
                                 },
@@ -243,9 +243,8 @@ fun FloatingCapsuleBottomBar(
                                         scope.launch {
                                             launch {
                                                 position.animateTo(
-                                                    targetValue =
-                                                        tabWidthPx * (target + 0.5f),
-                                                    animationSpec = AuroraMotion.NavPosition,
+                                                    targetValue = target.toFloat(),
+                                                    animationSpec = AuroraMotion.PageTransition,
                                                 )
                                             }
                                             launch {
@@ -268,9 +267,8 @@ fun FloatingCapsuleBottomBar(
                                     scope.launch {
                                         launch {
                                             position.animateTo(
-                                                targetValue =
-                                                    tabWidthPx * (selectedIndex + 0.5f),
-                                                animationSpec = AuroraMotion.NavPosition,
+                                                targetValue = selectedIndex.toFloat(),
+                                                animationSpec = AuroraMotion.PageTransition,
                                             )
                                         }
                                         launch {
@@ -300,7 +298,7 @@ fun FloatingCapsuleBottomBar(
                     Box(
                         modifier = Modifier
                             .offset {
-                                val center = positionState.value
+                                val center = tabWidthPx * (positionState.value + 0.5f)
                                 IntOffset(
                                     x = (center - baseIndicatorWidthPx / 2f).roundToInt(),
                                     y = top.roundToPx(),
@@ -327,7 +325,6 @@ fun FloatingCapsuleBottomBar(
                                 index = index,
                                 selected = selectedIndex == index,
                                 positionState = positionState,
-                                tabWidthPx = tabWidthPx,
                                 onClick = { currentOnSelect(index) },
                                 badgeCount = if (index == 1) activeDownloadCount else 0,
                                 enabled = enabled,
@@ -346,7 +343,6 @@ private fun RowScope.AuroraNavBarItem(
     index: Int,
     selected: Boolean,
     positionState: State<Float>,
-    tabWidthPx: Float,
     onClick: () -> Unit,
     badgeCount: Int,
     enabled: Boolean,
@@ -399,7 +395,6 @@ private fun RowScope.AuroraNavBarItem(
                     AuroraNavIcon(
                         painter = iconPainter,
                         positionState = positionState,
-                        tabWidthPx = tabWidthPx,
                         index = index,
                         neutralColor = neutralColor,
                         accentColor = accentColor,
@@ -410,7 +405,6 @@ private fun RowScope.AuroraNavBarItem(
                 AuroraNavIcon(
                     painter = iconPainter,
                     positionState = positionState,
-                    tabWidthPx = tabWidthPx,
                     index = index,
                     neutralColor = neutralColor,
                     accentColor = accentColor,
@@ -436,15 +430,14 @@ private fun RowScope.AuroraNavBarItem(
 private fun AuroraNavIcon(
     painter: Painter,
     positionState: State<Float>,
-    tabWidthPx: Float,
     index: Int,
     neutralColor: Color,
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier) {
-        val tabPosition = positionState.value / tabWidthPx - 0.5f
-        val selectionFraction = (1f - abs(tabPosition - index)).coerceIn(0f, 1f)
+        val selectionFraction =
+            (1f - abs(positionState.value - index)).coerceIn(0f, 1f)
         val tint = lerp(neutralColor, accentColor, selectionFraction)
         val canvasSize = size
         with(painter) {
