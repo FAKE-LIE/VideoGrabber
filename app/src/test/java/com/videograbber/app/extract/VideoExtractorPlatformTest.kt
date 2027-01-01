@@ -19,4 +19,32 @@ class VideoExtractorPlatformTest {
             VideoExtractor.detectPlatform("https://www.xiaohongshu.com/explore/abc"),
         )
     }
+
+    @Test
+    fun officialDomainOnlyInQueryDoesNotDetectPlatform() {
+        assertEquals(
+            "通用网页",
+            VideoExtractor.detectPlatform(
+                "https://example.com/?next=https://www.xiaohongshu.com/explore/abc",
+            ),
+        )
+        assertEquals(
+            "通用网页",
+            VideoExtractor.detectPlatform(
+                "https://example.com/?next=https://www.douyin.com/video/123",
+            ),
+        )
+    }
+
+    @Test
+    fun spoofedHostsAreNotDetectedAsPlatforms() {
+        assertEquals(
+            "通用网页",
+            VideoExtractor.detectPlatform("https://xiaohongshu.com.evil.example/explore/abc"),
+        )
+        assertEquals(
+            "通用网页",
+            VideoExtractor.detectPlatform("https://douyin.com.evil.example/video/123"),
+        )
+    }
 }

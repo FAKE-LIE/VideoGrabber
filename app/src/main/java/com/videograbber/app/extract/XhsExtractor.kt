@@ -1,9 +1,11 @@
 package com.videograbber.app.extract
 
 import com.videograbber.app.domain.model.ExtractResult
+import com.videograbber.app.domain.model.PlatformCookieSite
 import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.domain.model.VideoStreamType
-import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -12,42 +14,47 @@ import org.json.JSONObject
  *
  * The public note page is fetched with the mobile UA and parsed from
  * window.__INITIAL_STATE__. No cookie is required for public notes; when the
- * user saved a Cookie header it is sent only to xiaohongshu.com.
+ * user saved a Cookie header it is sent only to HTTPS xiaohongshu.com URLs.
  */
 object XhsExtractor {
     private const val REQUIRED_HOST_REFERER = "https://www.xiaohongshu.com/"
 
     fun isXhsUrl(url: String): Boolean {
-        val lower = url.lowercase()
-        return lower.contains("xiaohongshu.com") || lower.contains("xhslink.com")
+        val host = url.toHttpUrlOrNull()?.host ?: return false
+        return host.equals("xhslink.com", ignoreCase = true) ||
+            host.endsWith(".xhslink.com", ignoreCase = true) ||
+            PlatformCookiePolicy.isOfficialHost(host, PlatformCookieSite.XHS)
     }
 
     fun extract(
         rawUrl: String,
         cookieHeader: String = "",
+    ): ExtractResult? = extractWithClient(
+        rawUrl = rawUrl,
+        cookieHeader = cookieHeader,
+        client = PlatformWebClient.defaultClient,
+    )
+
+    internal fun extractWithClient(
+        rawUrl: String,
+        cookieHeader: String,
+        client: OkHttpClient,
     ): ExtractResult? {
-        val html: String
-        val finalUrl: String
-        try {
-            val request = Request.Builder()
-                .url(rawUrl)
-                .header("User-Agent", VideoExtractor.MOBILE_UA)
-                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-                .header("Accept-Language", "zh-CN,zh;q=0.9")
-                .apply {
-                    if (cookieHeader.isNotBlank()) {
-                        header("Cookie", cookieHeader)
-                    }
-                }
-                .build()
-            VideoExtractor.httpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                finalUrl = response.request.url.toString()
-                html = response.body?.string().orEmpty()
-            }
-        } catch (_: Exception) {
-            return null
-        }
+        val page = runCatching {
+            PlatformWebClient.fetch(
+                rawUrl = rawUrl,
+                site = PlatformCookieSite.XHS,
+                cookieHeader = cookieHeader,
+                headers = mapOf(
+                    "User-Agent" to VideoExtractor.MOBILE_UA,
+                    "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                    "Accept-Language" to "zh-CN,zh;q=0.9",
+                ),
+                client = client,
+            )
+        }.getOrNull() ?: return null
+        val finalUrl = page.finalUrl
+        val html = page.html
 
         if (html.isBlank() || finalUrl.contains("/login", ignoreCase = true)) {
             return null
