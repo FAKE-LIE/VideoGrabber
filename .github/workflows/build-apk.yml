@@ -32,6 +32,35 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
+      - name: Pre-cache Robolectric SDK 34 for offline test runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="14-robolectric-10818077-i7"
+          expected_sha512="7cdc0b1306e7865f1acd25a363073149654caee5b8e278c5ae37ff4724185724eff39f0b0111800b521e640bb28698d9d2e655134a801569a0f07470e7b5f455"
+          target="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$version"
+          jar="$target/android-all-instrumented-$version.jar"
+          mkdir -p "$target"
+          if [ ! -f "$jar" ]; then
+            for base in \
+            "https://repo1.maven.org/maven2" \
+            "https://repo.maven.apache.org/maven2"; do
+            if curl --fail --location --silent --show-error --retry 5 --retry-delay 3 \
+              --connect-timeout 30 --max-time 300 \
+              "$base/org/robolectric/android-all-instrumented/$version/android-all-instrumented-$version.jar" \
+              -o "$jar.tmp"; then
+                mv "$jar.tmp" "$jar"
+                break
+              fi
+              rm -f "$jar.tmp"
+            done
+          fi
+          test -s "$jar" || {
+            echo "Robolectric Android SDK 34 artifact was not available"
+            exit 1
+          }
+          printf '%s  %s\n' "$expected_sha512" "$jar" | sha512sum -c -
+
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
 
@@ -54,6 +83,35 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+
+      - name: Pre-cache Robolectric SDK 34 for offline test runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="14-robolectric-10818077-i7"
+          expected_sha512="7cdc0b1306e7865f1acd25a363073149654caee5b8e278c5ae37ff4724185724eff39f0b0111800b521e640bb28698d9d2e655134a801569a0f07470e7b5f455"
+          target="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$version"
+          jar="$target/android-all-instrumented-$version.jar"
+          mkdir -p "$target"
+          if [ ! -f "$jar" ]; then
+            for base in \
+            "https://repo1.maven.org/maven2" \
+            "https://repo.maven.apache.org/maven2"; do
+            if curl --fail --location --silent --show-error --retry 5 --retry-delay 3 \
+              --connect-timeout 30 --max-time 300 \
+              "$base/org/robolectric/android-all-instrumented/$version/android-all-instrumented-$version.jar" \
+              -o "$jar.tmp"; then
+                mv "$jar.tmp" "$jar"
+                break
+              fi
+              rm -f "$jar.tmp"
+            done
+          fi
+          test -s "$jar" || {
+            echo "Robolectric Android SDK 34 artifact was not available"
+            exit 1
+          }
+          printf '%s  %s\n' "$expected_sha512" "$jar" | sha512sum -c -
 
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
