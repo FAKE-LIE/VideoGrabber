@@ -33,12 +33,17 @@ VideoGrabber 项目交接文档
 
 FAKE 分支
 
-- 最新分支 Commit："a50b60496fb17047acb4efd4e8c37e00e9384a10"
-- Commit 信息："更新 update-metadata.json"
-- 最新提交内容：修复根目录 "update-metadata.json" 到 versionName 2.3.5 / versionCode 17。
+- 本次 HANDOFF 更新前 FAKE 分支头："6e7be6645cd057902777d37d1e84be33054e9d8e"
+- Commit 信息："修复 README Markdown 代码围栏"
+- README 修复 Commit："6e7be6645cd057902777d37d1e84be33054e9d8e"
+- README 修复仅新增 1 行关闭 Markdown 代码围栏，没有删除内容。
+- README 第 180 行开启 bash 代码块，第 185 行关闭；第 195 行免责声明、第 207 行开源协议均在代码块外。
+- README Blob SHA："5e0d0e78e3285adfc15c50473aa9601694210383"
+- README：https://github.com/FAKE-LIE/VideoGrabber/blob/FAKE/README.md
 - "docs/PROJECT_ROADMAP.md" 已存在，内容完整。
 - README 已包含项目长期规划入口。
 - 当前开放 PR 数量：0。
+- 本次 HANDOFF 更新提交信息："更新 HANDOFF 健康检查结论"。
 
 根目录 update-metadata.json
 
@@ -47,7 +52,18 @@ FAKE 分支
 - Git Blob SHA："ee1034a7ec8dc664dee70858852c010510fbea4f"。
 - 修复提交："a50b60496fb17047acb4efd4e8c37e00e9384a10"（"更新 update-metadata.json"）。
 
-注意：Release 附件中的 "update-metadata.json" 正文尚未逐字独立核验；不能仅凭根目录修复就认定 Release 附件已经同步。该核验仍属于待处理事项。
+Release metadata 独立核验（已完成）
+
+- 正式 Tag 构建："#107"，Run ID "53185181711"，状态 success。
+- Tag 构建 Artifact 中的 "update-metadata.json" 与正式 Release 附件大小均为 1821 bytes。
+- 两者 SHA-256 完全一致："7fec4eb3388296c5a3bfc7962c8fa3036c02e58bd7f9f857630f9f925f5848ad"。
+- metadata 内容为 schemaVersion 1、versionCode 17、versionName 2.3.5，中英文发行说明一致。
+- ARM64 APK SHA-256："fc39e6a9a384daae90279f5e324568c978126771ed288a1ed6e0eb354d0c23c6"。
+- armeabi-v7a APK SHA-256："2bf810224a3d2f5bee3bef3d422cd4ca0b16c31685f8b0a97f56f60aeff7cd54"。
+- 两个 APK 的摘要均与正式 Release 附件 digest 一致。
+- Tag 构建 Job 中 APK 签名证书校验步骤成功。
+- 应用内更新逻辑会校验 Release asset 的 size 和 SHA-256，再解析 metadata 字段。
+- 上述 metadata 核验已完成，不再列为待完成事项。
 
 正式 Release
 
@@ -60,7 +76,7 @@ FAKE 分支
   - "VideoGrabber-v2.3.5-arm64-v8a-zh-CN.apk"
   - "VideoGrabber-v2.3.5-armeabi-v7a-zh-CN.apk"
   - "update-metadata.json"
-- 当前核查结论：最新正式版仍是 v2.3.5；不能创建新版本，也不能移动或覆盖现有 Tag。
+- 当前核查结论：最新正式版仍是 v2.3.5；不能创建新版本，也不能移动、覆盖或删除现有 Tag 和 Release。
 
 正式 APK 信息
 
@@ -68,62 +84,59 @@ FAKE 分支
 ARM64-v8a| 67,435,645 字节| "fc39e6a9a384daae90279f5e324568c978126771ed288a1ed6e0eb354d0c23c6"
 armeabi-v7a| 60,782,511 字节| "2bf810224a3d2f5bee3bef3d422cd4ca0b16c31685f8b0a97f56f60aeff7cd54"
 
-以上信息来自当前 README 中的正式版本记录。
+以上信息与正式 Release 资产及 Tag 构建 Artifact 核验结果一致。
 
 GitHub Actions
 
 最近检查到的运行记录：
 
-Run 编号| Run ID| 对应 Commit| 状态
-#112| "53198560253"| "a50b604"| 成功（success）
-#111| "53198238543"| "4f3ec8e"| 成功（success）
-#110| "53197968732"| "7b295c4"| 已取消（cancelled）
-#109| "53197729539"| "a695599"| 成功（success）
-#108| "53192798312"| "a61e0d1"| 成功（success）
-#106| "53184926873"| "931943d"| 成功（success）
-#105| "53183859737"| "d5c79e2"| 已取消（cancelled）
+Run 编号| Run ID| 对应 Commit 或用途| 状态
+#114| "53200893141"| README 修复后的普通 push| 成功（success）
+#113| "53199905933"| 之前 HANDOFF 更新后的普通 push| 成功（success）
+#112| "53198560253"| metadata 修复后的普通 push| 成功（success）
+#107| "53185181711"| v2.3.5 正式 Tag 构建| 成功（success）
+#111| "53198238543"| "4f3ec8e" 普通 push| 成功（success）
+#110| "53197968732"| "7b295c4" 普通 push| 已取消（cancelled）
+#109| "53197729539"| "a695599" 普通 push| 成功（success）
+#108| "53192798312"| "a61e0d1" 普通 push| 成功（success）
+#106| "53184926873"| "931943d" 普通 push| 成功（success）
+#105| "53183859737"| "d5c79e2" 普通 push| 已取消（cancelled）
 
 最新运行记录：
 
-https://github.com/FAKE-LIE/VideoGrabber/actions/runs/53198560253
+https://github.com/FAKE-LIE/VideoGrabber/actions/runs/53200893141
 
-- #112 是普通 push 构建，不是正式 Release。
-- #112 的测试、双架构 APK 构建、输出校验、签名证书校验和 Artifact 上传均成功。
+- #114 是 README 修复后的普通 push 构建，不是正式 Release；测试、双架构 APK 构建、输出校验、签名证书校验和 Artifact 上传均成功。
+- #107 是 v2.3.5 的正式 Tag 构建；#106 是普通 push 构建，二者必须区分。
 - #110、#105 是已取消的历史运行，不是正在运行的状态。
 - 不应把普通 push 构建描述为正式 Release。
 
-3. 当前状态、已完成修复与待处理问题
+3. 已完成检查与后续审查
 
-P0：更新元数据与正式版本不一致（根目录修复已完成，Release 附件仍待核验）
+P0：更新元数据与正式版本一致性（已完成）
 
-已完成：
+- 根目录 "update-metadata.json" 已修复为 versionName 2.3.5 / versionCode 17；Blob SHA "ee1034a7ec8dc664dee70858852c010510fbea4f"。
+- 修复提交："a50b60496fb17047acb4efd4e8c37e00e9384a10"。
+- Release 附件与 Tag 构建 Artifact 中的 "update-metadata.json" 已独立核验：大小 1821 bytes，SHA-256 "7fec4eb3388296c5a3bfc7962c8fa3036c02e58bd7f9f857630f9f925f5848ad"，内容为 schemaVersion 1 / versionCode 17 / versionName 2.3.5，中英文发行说明一致。
+- 双架构 APK 摘要与 Release digest 一致，Tag 构建的签名证书校验步骤成功。
+- 最新正式版仍为 v2.3.5；本次不创建新版本、不移动或覆盖现有 Tag 和 Release。
 
-- 根目录 "update-metadata.json" 已修复为 versionName 2.3.5 / versionCode 17。
-- 根目录文件的中英文发行说明与 "release-notes/2.3.5.json" 一致。
-- Git Blob SHA："ee1034a7ec8dc664dee70858852c010510fbea4f"。
-- 修复提交："a50b60496fb17047acb4efd4e8c37e00e9384a10"（"更新 update-metadata.json"）。
+P1：项目健康检查（已完成）
 
-仍待处理：
+- [x] 核对 README 与实际功能：README 主要功能描述与抽查代码基本一致；这不代表完成了完整代码审计。
+- [x] 核对版本号、版本代码和正式 Release：v2.3.5 / versionCode 17，Tag 指向 "931943d47a2133a0dedd05711f77451b42e47204"。
+- [x] 完整验证 "update-metadata.json"：Tag 构建 Artifact 与正式 Release 附件大小和 SHA-256 一致，字段与发行说明一致。
+- [x] 核对 Tag 与 Release 对应关系：Tag 对应正式 Release，构建成功。
+- [x] 检查最新 Actions 构建结果：见第 2 节，成功与取消状态已区分。
+- [x] 检查双架构 APK 和正式签名：ARM64-v8a、armeabi-v7a 摘要与 Release digest 一致，签名证书校验步骤成功。
+- [x] 检查未合并 PR 与遗留分支：开放 PR 数量为 0；15 个历史分支均没有 "FAKE" 尚未包含的独有提交。不得因此擅自删除历史分支。
+- [x] 检查正式发布资产与更新流程的一致性：应用内更新逻辑先校验 Release asset 的 size 和 SHA-256，再解析 metadata 字段。
+- 九个平台 Cookie 配置项已通过源代码抽查确认存在，不代表完成了完整代码审计。
+- "FAKE" 分支当前没有启用 Branch Protection（"protected:false"），列为 P3 安全审查事项；未经用户同意不得修改。
 
-- Release 附件中的 "update-metadata.json" 正文尚未逐字独立核验。
-- 需确认应用内更新实际读取的元数据地址和字段，以及 Release 附件是否同步。
-- 在未完成独立核验前，不得声称 Release 附件已经与 v2.3.5 同步。
-- 最新正式版仍为 v2.3.5；不得创建新版本，也不得移动或覆盖现有 Tag。
+健康检查结论：本轮项目健康检查已完成；上述结论基于源码抽查、Release 资产与 Tag 构建核验，不构成完整代码审计。
 
-P1：项目健康检查（整体待执行）
-
-根据 "docs/PROJECT_ROADMAP.md" 执行。以下健康检查尚未整体完成；其中“最新 Actions 检查”已单独完成，根目录元数据也已完成修复，但不能据此把整个健康检查标记为完成。
-
-- [ ] 核对 README 与实际功能。
-- [ ] 核对版本号、版本代码和正式 Release。
-- [ ] 完整验证 "update-metadata.json"（根目录已修复，Release 附件正文仍待逐字独立核验）。
-- [ ] 核对 Tag 与 Release 对应关系。
-- [x] 检查最新 Actions 构建结果（已单独完成；#112 为普通 push 构建，不是正式 Release）。
-- [ ] 检查双架构 APK 和正式签名。
-- [ ] 检查未合并 PR 与遗留分支（当前开放 PR 数量为 0，但健康检查流程尚未整体完成）。
-- [ ] 检查正式发布资产与更新流程的一致性。
-
-P2：自动化发布流程审查
+P2：自动化发布流程审查（尚未开始）
 
 - [ ] 双架构 APK 构建流程。
 - [ ] 正式签名与签名一致性检查。
@@ -132,13 +145,15 @@ P2：自动化发布流程审查
 - [ ] 防止错误提交触发正式发布。
 - [ ] 检查失败日志和异常处理。
 
-P3：安全机制审查
+P3：安全机制审查（尚未开始）
 
 - [ ] Cookie 加密存储与使用边界。
 - [ ] GitHub Actions 最小权限。
 - [ ] 仓库敏感信息扫描。
-- [ ] 分支保护与合并规则。
+- [ ] 分支保护与合并规则（"FAKE" 当前 "protected:false"；不得在未经用户同意时修改）。
 - [ ] Release 发布权限与误发布风险。
+
+P2、P3 均保留为后续计划，尚未开始；不得自动执行。
 
 4. 已完成的主要功能
 
@@ -230,12 +245,6 @@ P3：安全机制审查
 - 后续可继续推进领域层和 UI 层职责分离。
 - 性能优化和 ViewModel 拆分尚未完成。
 
-元数据
-
-- 根目录 "update-metadata.json" 已修复为 v2.3.5 / versionCode 17。
-- 修复提交为 "a50b60496fb17047acb4efd4e8c37e00e9384a10"。
-- Release 附件中的 "update-metadata.json" 正文尚未逐字独立核验，仍不能视为已经完成一致性确认。
-
 6. 重要历史与版本记录
 
 版本| 主要内容
@@ -280,15 +289,22 @@ v2.3.5| 平台 Cookie 页面名称简化等更新
 
 8. 后续执行顺序
 
-按以下顺序推进，一次只处理一个主要任务：
+当前已完成：
 
 1. 元数据根目录修复：已完成（提交 "a50b60496fb17047acb4efd4e8c37e00e9384a10"；Blob SHA "ee1034a7ec8dc664dee70858852c010510fbea4f"）。
-2. 最近 GitHub Actions 检查：已完成（#112 "53198560253" 成功；它是普通 push 构建，不是正式 Release；#110、#105 是已取消历史运行）。
-3. 项目健康检查：待执行。
-4. 整理检查报告：待执行。
-5. 后续发现的问题：先报告，等待用户批准再处理。
+2. 最近 GitHub Actions 检查：已完成（#114 "53200893141"、#113 "53199905933"、#112 "53198560253"、#107 "53185181711" 等为成功；#110、#105 为已取消）。
+3. 项目健康检查：已完成（结论记录在第 3 节）。
+4. 整理检查报告：已完成（健康检查结论与后续事项已记录在本文件中）。
 
-以上检查完成后，再按文档原有计划继续自动化发布流程审查、安全机制审查和协作流程完善；不得跳过用户批准。
+下一步：
+
+5. 等待用户提出新任务。
+
+后续计划（尚未开始，不得自动执行）：
+
+- 自动化发布流程审查（P2）。
+- 安全机制审查（P3）。
+- AI 协作流程完善。
 
 具体目标和长期方向以 "docs/PROJECT_ROADMAP.md" (./docs/PROJECT_ROADMAP.md) 为准。
 
