@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -47,7 +45,7 @@ fun AuroraCard(
     contentPadding: PaddingValues = PaddingValues(AuroraSpacing.Large),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
+    GlassCardSurface(
         modifier = modifier.then(
             if (onClick != null) {
                 Modifier.clickable(onClick = onClick)
@@ -56,13 +54,10 @@ fun AuroraCard(
             }
         ),
         shape = AuroraCardShape,
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-    ) {
-        Column(
-            modifier = Modifier.padding(contentPadding),
-            content = content,
-        )
-    }
+        containerColor = containerColor,
+        contentPadding = contentPadding,
+        content = content,
+    )
 }
 
 @Composable

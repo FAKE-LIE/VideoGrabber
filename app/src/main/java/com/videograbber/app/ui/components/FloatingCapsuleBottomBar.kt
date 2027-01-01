@@ -66,6 +66,7 @@ import com.videograbber.app.ui.designsystem.AuroraMotion
 import com.videograbber.app.ui.designsystem.AuroraPillShape
 import com.videograbber.app.ui.designsystem.AuroraSpacing
 import com.videograbber.app.ui.designsystem.AuroraTypography
+import com.videograbber.app.domain.model.GlassEffectMode
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
@@ -100,6 +101,7 @@ fun FloatingCapsuleBottomBar(
     activeDownloadCount: Int,
     hazeState: HazeState,
     blurEnabled: Boolean,
+    glassMode: GlassEffectMode,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -116,6 +118,7 @@ fun FloatingCapsuleBottomBar(
         GlassSurface(
             hazeState = hazeState,
             blurEnabled = blurEnabled,
+            mode = glassMode,
             shape = AuroraBottomBarDefaults.Shape,
             modifier = Modifier
                 .fillMaxWidth()

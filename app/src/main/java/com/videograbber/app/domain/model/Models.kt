@@ -78,6 +78,14 @@ enum class ThemeMode(
     )
 }
 
+enum class GlassEffectMode(
+    @StringRes val labelRes: Int
+) {
+    OFF(com.videograbber.app.R.string.glass_effect_off),
+    FROSTED(com.videograbber.app.R.string.glass_effect_frosted),
+    LIQUID(com.videograbber.app.R.string.glass_effect_liquid)
+}
+
 data class VideoCandidate(
     val id: String = UUID.randomUUID().toString(),
     val url: String,
@@ -161,6 +169,7 @@ data class AppSettings(
     val preferredQuality: PreferredQuality = PreferredQuality.BEST,
     val xGifMode: XGifMode = XGifMode.BOTH,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val glassEffect: GlassEffectMode = GlassEffectMode.LIQUID,
     val language: AppLanguage = AppLanguage.ZH_CN
 )
 

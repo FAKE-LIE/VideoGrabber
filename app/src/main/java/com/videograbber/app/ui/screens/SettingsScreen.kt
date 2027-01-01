@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import com.videograbber.app.BuildConfig
 import com.videograbber.app.R
 import com.videograbber.app.domain.model.ThemeMode
+import com.videograbber.app.domain.model.GlassEffectMode
+import com.videograbber.app.ui.components.AuroraSegmentedControl
 import com.videograbber.app.ui.components.AuroraListGroup
 import com.videograbber.app.ui.components.AuroraListRow
 import com.videograbber.app.ui.components.AuroraAppIcon
@@ -56,6 +58,9 @@ import com.videograbber.app.ui.designsystem.AuroraTypography
 fun SettingsScreen(
     themeMode: ThemeMode,
     onSelectTheme: (ThemeMode) -> Unit,
+    glassEffect: GlassEffectMode,
+    effectiveGlassEffect: GlassEffectMode,
+    onSelectGlassEffect: (GlassEffectMode) -> Unit,
     onOpenDetail: (SettingsDetail) -> Unit,
     onOpenSniffer: () -> Unit,
     bottomContentPadding: Dp,
@@ -93,6 +98,50 @@ fun SettingsScreen(
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                    )
+                    Column(
+                        modifier = Modifier.padding(
+                            horizontal = 12.dp,
+                            vertical = 12.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.glass_effect_title),
+                            style = AuroraTypography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        AuroraSegmentedControl(
+                            labels = GlassEffectMode.entries.map {
+                                stringResource(it.labelRes)
+                            },
+                            selectedIndex = glassEffect.ordinal,
+                            onSelect = {
+                                onSelectGlassEffect(
+                                    GlassEffectMode.entries[it]
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = stringResource(R.string.glass_effect_desc),
+                            style = AuroraTypography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (effectiveGlassEffect != glassEffect) {
+                            Text(
+                                text = stringResource(
+                                    R.string.glass_effect_effective,
+                                    stringResource(effectiveGlassEffect.labelRes),
+                                ),
+                                style = AuroraTypography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
                     HorizontalDivider(

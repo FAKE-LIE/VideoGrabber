@@ -6,6 +6,7 @@ import com.videograbber.app.domain.model.AppSettings
 import com.videograbber.app.domain.model.DownloadStatus
 import com.videograbber.app.domain.model.DownloadTask
 import com.videograbber.app.domain.model.EngineMode
+import com.videograbber.app.domain.model.GlassEffectMode
 import com.videograbber.app.domain.model.ParseHistoryItem
 import com.videograbber.app.domain.model.PreferredQuality
 import com.videograbber.app.domain.model.ThemeMode
@@ -157,6 +158,11 @@ class AppStorage(context: Context) {
                 themeMode = runCatching {
                     ThemeMode.valueOf(o.optString("themeMode", ThemeMode.SYSTEM.name))
                 }.getOrDefault(ThemeMode.SYSTEM),
+                glassEffect = runCatching {
+                    GlassEffectMode.valueOf(
+                        o.optString("glassEffect", GlassEffectMode.LIQUID.name)
+                    )
+                }.getOrDefault(GlassEffectMode.LIQUID),
                 language = runCatching {
                     AppLanguage.valueOf(o.optString("language", AppLanguage.ZH_CN.name))
                 }.getOrDefault(AppLanguage.ZH_CN)
@@ -176,6 +182,7 @@ class AppStorage(context: Context) {
                 put("preferredQuality", settings.preferredQuality.name)
                 put("xGifMode", settings.xGifMode.name)
                 put("themeMode", settings.themeMode.name)
+                put("glassEffect", settings.glassEffect.name)
                 put("language", settings.language.name)
             }.toString()
         ).apply()

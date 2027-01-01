@@ -72,8 +72,10 @@ import com.videograbber.app.ui.components.AuroraBottomBarDefaults
 import com.videograbber.app.ui.components.AuroraNavTab
 import com.videograbber.app.ui.components.AuroraPageHeader
 import com.videograbber.app.ui.components.FloatingCapsuleBottomBar
+import com.videograbber.app.ui.components.GlassHost
+import com.videograbber.app.ui.components.LocalGlassHost
 import com.videograbber.app.ui.components.LocalPagePreviewMode
-import com.videograbber.app.ui.components.rememberBackdropBlurAvailable
+import com.videograbber.app.ui.components.rememberEffectiveGlassMode
 import com.videograbber.app.ui.designsystem.AuroraMotion
 import com.videograbber.app.ui.designsystem.AuroraTypography
 import com.videograbber.app.ui.designsystem.VideoGrabberTheme
@@ -88,6 +90,7 @@ import com.videograbber.app.ui.screens.SettingsFullScreenHost
 import com.videograbber.app.ui.screens.SettingsRouteState
 import com.videograbber.app.ui.screens.SettingsScreen
 import com.videograbber.app.ui.screens.SnifferScreen
+import com.videograbber.app.domain.model.GlassEffectMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 import kotlinx.coroutines.CancellationException
@@ -116,7 +119,14 @@ fun AppShell() {
 
     val snackbarHostState = remember { SnackbarHostState() }
     val hazeState = remember { HazeState() }
-    val useBackdropBlur = rememberBackdropBlurAvailable()
+    val effectiveGlassMode = rememberEffectiveGlassMode(state.settings.glassEffect)
+    val useBackdropBlur = effectiveGlassMode != GlassEffectMode.OFF
+    val glassHost = remember(effectiveGlassMode, hazeState) {
+        GlassHost(
+            effectiveMode = effectiveGlassMode,
+            hazeState = hazeState,
+        )
+    }
     val settingsStateHolder = rememberSaveableStateHolder()
     val sourceContext = LocalContext.current
     val activity = sourceContext.findActivity()
@@ -282,7 +292,8 @@ fun AppShell() {
     }
 
     VideoGrabberTheme(themeMode = state.settings.themeMode) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalGlassHost provides glassHost) {
+            Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = settingsScene,
                 modifier = Modifier
@@ -481,6 +492,13 @@ fun AppShell() {
                                                                 state.settings.copy(themeMode = mode)
                                                             )
                                                         },
+                                                        glassEffect = state.settings.glassEffect,
+                                                        effectiveGlassEffect = effectiveGlassMode,
+                                                        onSelectGlassEffect = { mode ->
+                                                            vm.updateSettings(
+                                                                state.settings.copy(glassEffect = mode)
+                                                            )
+                                                        },
                                                         onOpenDetail = appViewModel::openSettingsDetail,
                                                         onOpenSniffer = appViewModel::openSniffer,
                                                         bottomContentPadding = bottomContentPadding,
@@ -526,6 +544,7 @@ fun AppShell() {
                     activeDownloadCount = state.activeTasks.size,
                     hazeState = hazeState,
                     blurEnabled = useBackdropBlur,
+                    glassMode = effectiveGlassMode,
                     enabled = !isSettingsFull,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -546,6 +565,7 @@ fun AppShell() {
                     .padding(horizontal = 16.dp)
                     .padding(bottom = AuroraBottomBarDefaults.ContentClearance)
             )
+            }
         }
     }
 }
