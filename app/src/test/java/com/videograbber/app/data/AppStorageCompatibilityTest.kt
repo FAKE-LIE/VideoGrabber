@@ -6,6 +6,7 @@ import com.videograbber.app.domain.model.AppLanguage
 import com.videograbber.app.domain.model.DownloadStatus
 import com.videograbber.app.domain.model.DownloadTask
 import com.videograbber.app.domain.model.EngineMode
+import com.videograbber.app.domain.model.GlassEffectMode
 import com.videograbber.app.domain.model.ParseHistoryItem
 import com.videograbber.app.domain.model.PreferredQuality
 import com.videograbber.app.domain.model.ThemeMode
@@ -75,6 +76,7 @@ class AppStorageCompatibilityTest {
         assertEquals(PreferredQuality.P1080, settings.preferredQuality)
         assertEquals(XGifMode.MP4_ONLY, settings.xGifMode)
         assertEquals(ThemeMode.DARK, settings.themeMode)
+        assertEquals(GlassEffectMode.LIQUID, settings.glassEffect)
         assertEquals(AppLanguage.ENGLISH, settings.language)
     }
 

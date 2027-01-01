@@ -69,6 +69,12 @@
     <string name="theme_mode_dark_desc">Dark background with light text</string>
     <string name="theme_mode_system">System</string>
     <string name="theme_mode_system_desc">Automatically follow the Android system theme</string>
+    <string name="glass_effect_title">Glass effect</string>
+    <string name="glass_effect_off">Off</string>
+    <string name="glass_effect_frosted">Frosted glass</string>
+    <string name="glass_effect_liquid">Liquid glass</string>
+    <string name="glass_effect_desc">Liquid glass requires Android 13 and frosted glass requires Android 12. Older versions use a plain surface, and low-memory devices also use the plain surface.</string>
+    <string name="glass_effect_effective">Currently in use: %1$s</string>
     <string name="theme_selected">Selected</string>
 
     <string name="download_status_queued">Queued</string>

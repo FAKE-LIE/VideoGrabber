@@ -69,6 +69,12 @@
     <string name="theme_mode_dark_desc">深色背景、浅色文字</string>
     <string name="theme_mode_system">跟随系统</string>
     <string name="theme_mode_system_desc">自动跟随 Android 系统主题</string>
+    <string name="glass_effect_title">玻璃效果</string>
+    <string name="glass_effect_off">关</string>
+    <string name="glass_effect_frosted">毛玻璃</string>
+    <string name="glass_effect_liquid">液态玻璃</string>
+    <string name="glass_effect_desc">液态玻璃需要 Android 13，毛玻璃需要 Android 12；更低版本会自动使用普通效果，低内存设备也会使用普通效果。</string>
+    <string name="glass_effect_effective">当前系统使用：%1$s</string>
     <string name="theme_selected">已选择</string>
 
     <string name="download_status_queued">等待中</string>

@@ -98,6 +98,7 @@ data class GlassColors(
     val borderColor: Color,
     val fallbackColor: Color,
     val shadowColor: Color,
+    val highlightColor: Color,
 )
 
 private val AppLightGlassColors = GlassColors(
@@ -107,6 +108,7 @@ private val AppLightGlassColors = GlassColors(
     borderColor = Color.Transparent,
     fallbackColor = AuroraPalette.LightSurface.copy(alpha = 0.96f),
     shadowColor = AuroraPalette.DarkBackground.copy(alpha = 0.12f),
+    highlightColor = Color.White.copy(alpha = 0.55f),
 )
 
 private val AppDarkGlassColors = GlassColors(
@@ -115,6 +117,7 @@ private val AppDarkGlassColors = GlassColors(
     borderColor = Color.Transparent,
     fallbackColor = AuroraPalette.DarkSurface.copy(alpha = 0.96f),
     shadowColor = Color.Black.copy(alpha = 0.45f),
+    highlightColor = Color.White.copy(alpha = 0.22f),
 )
 
 val LocalGlassColors = staticCompositionLocalOf { AppLightGlassColors }

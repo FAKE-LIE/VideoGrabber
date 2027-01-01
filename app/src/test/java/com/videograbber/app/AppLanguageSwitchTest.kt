@@ -6,6 +6,7 @@ import com.videograbber.app.domain.model.AppLanguage
 import com.videograbber.app.domain.model.AppSettings
 import com.videograbber.app.data.AppStorage
 import com.videograbber.app.domain.model.ThemeMode
+import com.videograbber.app.domain.model.GlassEffectMode
 import com.videograbber.app.domain.model.YtDlpStatus
 import com.videograbber.app.i18n.AppLanguageManager
 import com.videograbber.app.i18n.UiText
@@ -70,6 +71,19 @@ class AppLanguageSwitchTest {
         assertEquals(AppLanguage.ENGLISH, reloaded.language)
         assertEquals(2, reloaded.hlsConcurrency)
         assertEquals(ThemeMode.DARK, reloaded.themeMode)
+    }
+
+    @Test
+    fun glassEffectSelectionPersistsForANewStorageInstance() {
+        AppStorage(context).saveSettings(
+            AppSettings(
+                glassEffect = GlassEffectMode.FROSTED,
+            )
+        )
+
+        val reloaded = AppStorage(context).loadSettings()
+
+        assertEquals(GlassEffectMode.FROSTED, reloaded.glassEffect)
     }
 
     @Test
