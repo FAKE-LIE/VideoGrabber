@@ -26,8 +26,10 @@ class XhsLiveStillRegressionTest {
         val server = LocalPageServer(pageHtml())
         try {
             val result = XhsExtractor.extract(
-                "http://127.0.0.1:${server.port}/note"
+                "http://127.0.0.1:${server.port}/note",
+                cookieHeader = "xhs_session=does-not-belong-to-localhost",
             )
+            assertTrue(server.receivedCookies.all { it == null })
             assertNotNull(result)
             val candidate = result!!.candidates.single()
             assertEquals("https://sns-img-bd.xhscdn.com/file123", candidate.url)
@@ -84,14 +86,20 @@ class XhsLiveStillRegressionTest {
     private class LocalPageServer(html: String) : Closeable {
         private val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
         val port: Int get() = server.localPort
+        val receivedCookies = java.util.concurrent.CopyOnWriteArrayList<String?>()
         private val worker = thread(isDaemon = true, name = "xhs-live-regression-server") {
             runCatching {
                 server.accept().use { socket ->
                     val reader = socket.getInputStream().bufferedReader()
+                    var receivedCookie: String? = null
                     while (true) {
                         val line = reader.readLine() ?: break
                         if (line.isEmpty()) break
+                        if (line.startsWith("Cookie:", ignoreCase = true)) {
+                            receivedCookie = line.substringAfter(':').trim()
+                        }
                     }
+                    receivedCookies += receivedCookie
                     val body = html.toByteArray(Charsets.UTF_8)
                     val headers = buildString {
                         append("HTTP/1.1 200 OK\r\n")

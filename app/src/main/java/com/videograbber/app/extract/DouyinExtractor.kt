@@ -1,9 +1,11 @@
 package com.videograbber.app.extract
 
 import com.videograbber.app.domain.model.ExtractResult
+import com.videograbber.app.domain.model.PlatformCookieSite
 import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.domain.model.VideoStreamType
-import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLDecoder
@@ -24,45 +26,51 @@ object DouyinExtractor {
     )
 
     fun isDouyinUrl(url: String): Boolean {
-        val lower = url.lowercase()
-        return lower.contains("douyin.com") || lower.contains("iesdouyin.com")
+        val host = url.toHttpUrlOrNull()?.host ?: return false
+        return PlatformCookiePolicy.isOfficialHost(host, PlatformCookieSite.DOUYIN)
     }
 
     fun extract(
         rawUrl: String,
         cookieHeader: String = "",
+    ): ExtractResult? = extractWithClient(
+        rawUrl = rawUrl,
+        cookieHeader = cookieHeader,
+        client = PlatformWebClient.defaultClient,
+    )
+
+    internal fun extractWithClient(
+        rawUrl: String,
+        cookieHeader: String,
+        client: OkHttpClient,
     ): ExtractResult? {
         val mobileUa = VideoExtractor.MOBILE_UA
         // 1. 解析短链跳转获取真实 item ID
         val resolvedUrl = runCatching {
-            val req = Request.Builder()
-                .url(rawUrl)
-                .header("User-Agent", mobileUa)
-                .apply {
-                    if (cookieHeader.isNotBlank()) header("Cookie", cookieHeader)
-                }
-                .build()
-            VideoExtractor.httpClient.newCall(req).execute().use { resp ->
-                resp.request.url.toString()
-            }
-        }.getOrDefault(rawUrl)
+            PlatformWebClient.fetch(
+                rawUrl = rawUrl,
+                site = PlatformCookieSite.DOUYIN,
+                cookieHeader = cookieHeader,
+                headers = mapOf("User-Agent" to mobileUa),
+                client = client,
+            )?.finalUrl
+        }.getOrNull() ?: rawUrl
 
         val itemId = idRegex.find(resolvedUrl)?.groupValues?.get(1) ?: return null
         val sharePath = if (resolvedUrl.contains("/note/")) "note" else "video"
         val shareUrl = "https://www.iesdouyin.com/share/$sharePath/$itemId/"
 
         val html = runCatching {
-            val req = Request.Builder()
-                .url(shareUrl)
-                .header("User-Agent", mobileUa)
-                .header("Accept-Language", "zh-CN,zh;q=0.9")
-                .apply {
-                    if (cookieHeader.isNotBlank()) header("Cookie", cookieHeader)
-                }
-                .build()
-            VideoExtractor.httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) "" else resp.body?.string().orEmpty()
-            }
+            PlatformWebClient.fetch(
+                rawUrl = shareUrl,
+                site = PlatformCookieSite.DOUYIN,
+                cookieHeader = cookieHeader,
+                headers = mapOf(
+                    "User-Agent" to mobileUa,
+                    "Accept-Language" to "zh-CN,zh;q=0.9",
+                ),
+                client = client,
+            )?.html.orEmpty()
         }.getOrDefault("")
 
         if (html.isBlank()) return null
