@@ -20,7 +20,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -29,8 +28,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
@@ -47,8 +46,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,15 +62,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.videograbber.app.BuildConfig
 import com.videograbber.app.R
 import com.videograbber.app.i18n.resolve
 import com.videograbber.app.ui.components.AuroraBottomBarDefaults
 import com.videograbber.app.ui.components.AuroraNavTab
+import com.videograbber.app.ui.components.AuroraPageHeader
 import com.videograbber.app.ui.components.FloatingCapsuleBottomBar
 import com.videograbber.app.ui.components.rememberBackdropBlurAvailable
 import com.videograbber.app.ui.designsystem.AuroraMotion
@@ -324,50 +319,26 @@ fun AppShell() {
                                 .imePadding(),
                             containerColor = MaterialTheme.colorScheme.background,
                             topBar = {
-                                TopAppBar(
-                                    navigationIcon = {
-                                        if (showSniffer) {
-                                            IconButton(onClick = appViewModel::closeSniffer) {
-                                                Icon(
-                                                    Icons.AutoMirrored.Rounded.ArrowBack,
-                                                    contentDescription = stringResource(R.string.action_back)
-                                                )
-                                            }
-                                        }
+                                val pageTitle = when {
+                                    showSniffer -> stringResource(R.string.web_sniffer_title)
+                                    navState.tab == MainTab.HOME -> stringResource(R.string.nav_home)
+                                    navState.tab == MainTab.DOWNLOADS -> stringResource(R.string.nav_download)
+                                    navState.tab == MainTab.HISTORY -> stringResource(R.string.nav_history)
+                                    else -> stringResource(R.string.nav_settings)
+                                }
+                                AuroraPageHeader(
+                                    title = pageTitle,
+                                    subtitle = if (showSniffer) {
+                                        stringResource(R.string.web_sniffer_subtitle)
+                                    } else {
+                                        null
                                     },
-                                    title = {
-                                        if (showSniffer) {
-                                            Column {
-                                                Text(
-                                                    stringResource(R.string.web_sniffer_title),
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                Text(
-                                                    stringResource(R.string.web_sniffer_subtitle),
-                                                    fontSize = 11.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        } else {
-                                            Column {
-                                                Text(
-                                                    stringResource(R.string.app_name),
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                Text(
-                                                    stringResource(
-                                                        R.string.app_subtitle,
-                                                        BuildConfig.VERSION_NAME
-                                                    ),
-                                                    fontSize = 11.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
+                                    onBack = if (showSniffer) {
+                                        appViewModel::closeSniffer
+                                    } else {
+                                        null
                                     },
-                                    colors = TopAppBarDefaults.topAppBarColors(
-                                        containerColor = MaterialTheme.colorScheme.surface
-                                    ),
+                                    modifier = Modifier.statusBarsPadding(),
                                     actions = {
                                         if (!showSniffer) {
                                             IconButton(

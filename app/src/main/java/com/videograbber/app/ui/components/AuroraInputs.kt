@@ -33,7 +33,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.videograbber.app.R
 import com.videograbber.app.ui.designsystem.AuroraPillShape
 import com.videograbber.app.ui.designsystem.AuroraSpacing
 import com.videograbber.app.ui.designsystem.AuroraTypography
@@ -190,7 +192,7 @@ fun AuroraPageHeader(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.action_back),
                     modifier = Modifier.size(24.dp),
                 )
             }
