@@ -252,10 +252,60 @@ data class DownloadTask(
 }
 
 enum class PlatformCookieSite(
-    @StringRes val labelRes: Int
+    @StringRes val labelRes: Int,
+    val cookieDomains: List<String>,
+    val platformName: String,
 ) {
-    XHS(com.videograbber.app.R.string.platform_cookie_xhs),
-    DOUYIN(com.videograbber.app.R.string.platform_cookie_douyin)
+    YOUTUBE(
+        com.videograbber.app.R.string.platform_cookie_youtube,
+        listOf("youtube.com"),
+        "YouTube",
+    ),
+    X(
+        com.videograbber.app.R.string.platform_cookie_x,
+        listOf("x.com", "twitter.com"),
+        "X / Twitter",
+    ),
+    TIKTOK(
+        com.videograbber.app.R.string.platform_cookie_tiktok,
+        listOf("tiktok.com"),
+        "TikTok",
+    ),
+    DOUYIN(
+        com.videograbber.app.R.string.platform_cookie_douyin,
+        listOf("douyin.com", "iesdouyin.com"),
+        "抖音",
+    ),
+    BILIBILI(
+        com.videograbber.app.R.string.platform_cookie_bilibili,
+        listOf("bilibili.com"),
+        "B站",
+    ),
+    INSTAGRAM(
+        com.videograbber.app.R.string.platform_cookie_instagram,
+        listOf("instagram.com"),
+        "Instagram",
+    ),
+    REDDIT(
+        com.videograbber.app.R.string.platform_cookie_reddit,
+        listOf("reddit.com"),
+        "Reddit",
+    ),
+    VIMEO(
+        com.videograbber.app.R.string.platform_cookie_vimeo,
+        listOf("vimeo.com"),
+        "Vimeo",
+    ),
+    XHS(
+        com.videograbber.app.R.string.platform_cookie_xhs,
+        listOf("xiaohongshu.com"),
+        "小红书",
+    );
+
+    companion object {
+        fun fromPlatformName(name: String): PlatformCookieSite? =
+            entries.firstOrNull { it.platformName == name }
+    }
 }
 
 data class AppSettings(

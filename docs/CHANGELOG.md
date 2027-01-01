@@ -1,5 +1,18 @@
 # 更新日志（Changelog）
 
+## v2.3.4（2027-01-02）— 平台 Cookie 管理中心
+
+### 新增
+- 新增平台 Cookie 管理中心：YouTube、X / Twitter、TikTok、抖音、哔哩哔哩、Instagram、Reddit、Vimeo、小红书各自独立配置、保存、修改和删除。
+- 使用本机加密存储与 Android Keystore；保存按钮仅在 Cookie 头有效且发生变化时可用，保存后不回显明文。
+- YouTube Cookie 接入 yt-dlp 信息提取和下载；TikTok、Instagram、Reddit、Vimeo 使用对应 yt-dlp Cookie。
+- 抖音、小红书保留原生 Cookie 接入；哔哩哔哩原生 API 与 yt-dlp 兜底接入；X / Twitter 原生公开接口不使用 Cookie，yt-dlp 兜底使用 X Cookie。
+- Cookie 域名白名单、HTTPS、逐跳重定向校验和平台隔离；yt-dlp 使用官方域名受限的 Netscape Cookie 文件，并保留全局 GitHub Cookie 同步和浏览器 Cookie 回退。
+- 平台识别改为按解析后的 host 判断。
+
+### 版本
+- versionCode 16 / versionName 2.3.4；Debug 构建使用 `.debug` 包名后缀，可与正式版并存。
+
 ## v2.3.3（2027-01-02）— 平台 Cookie 安全加固
 
 ### 安全

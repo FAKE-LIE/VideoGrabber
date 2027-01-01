@@ -109,18 +109,15 @@ class PlatformCookieGuardTest {
     }
 
     @Test
-    fun realExternalServerNeverReceivesEitherCookie() {
-        for ((site, cookie) in listOf(
-            PlatformCookieSite.XHS to "xhs_session=secret",
-            PlatformCookieSite.DOUYIN to "douyin_session=secret",
-        )) {
+    fun realExternalServerNeverReceivesAnyPlatformCookie() {
+        for (site in PlatformCookieSite.entries) {
             val server = CookieCapturingServer()
             try {
                 val page = PlatformWebClient.fetch(
                     rawUrl = "http://127.0.0.1:${server.port}/landing" +
-                        "?next=https://www.xiaohongshu.com/&next2=https://www.douyin.com/",
+                        "?next=https://www.${site.cookieDomains.first()}/",
                     site = site,
-                    cookieHeader = cookie,
+                    cookieHeader = "${site.name.lowercase()}_session=secret",
                 )
 
                 assertNotNull(page)
@@ -133,6 +130,117 @@ class PlatformCookieGuardTest {
                 server.close()
             }
         }
+    }
+
+    @Test
+    fun everyPlatformCookieIsHostAndHttpsScoped() {
+        for (site in PlatformCookieSite.entries) {
+            for (domain in site.cookieDomains) {
+                assertTrue(
+                    "HTTPS official host rejected for $site/$domain",
+                    PlatformCookiePolicy.canSendCookie("https://$domain/path", site),
+                )
+                assertTrue(
+                    "HTTPS subdomain rejected for $site/$domain",
+                    PlatformCookiePolicy.canSendCookie("https://sub.$domain/path", site),
+                )
+                assertTrue(
+                    "HTTP official host accepted for $site/$domain",
+                    !PlatformCookiePolicy.canSendCookie("http://$domain/path", site),
+                )
+                assertTrue(
+                    "Lookalike host accepted for $site/$domain",
+                    !PlatformCookiePolicy.canSendCookie("https://$domain.evil.example/path", site),
+                )
+                assertTrue(
+                    "Official use only in query accepted for $site/$domain",
+                    !PlatformCookiePolicy.canSendCookie(
+                        "https://example.com/?next=https://www.$domain/",
+                        site,
+                    ),
+                )
+                assertTrue(
+                    "Userinfo spoof accepted for $site/$domain",
+                    !PlatformCookiePolicy.canSendCookie(
+                        "https://www.$domain@evil.example/path",
+                        site,
+                    ),
+                )
+            }
+            for (other in PlatformCookieSite.entries.filter { it != site }) {
+                for (domain in other.cookieDomains) {
+                    if (domain !in site.cookieDomains) {
+                        assertTrue(
+                            "$site accepted $other domain $domain",
+                            !PlatformCookiePolicy.canSendCookie("https://$domain/path", site),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun shortLinkHostsNeverReceivePlatformCookies() {
+        val shortLinkSites = listOf(
+            PlatformCookieSite.YOUTUBE to "youtu.be",
+            PlatformCookieSite.X to "t.co",
+            PlatformCookieSite.BILIBILI to "b23.tv",
+            PlatformCookieSite.REDDIT to "v.redd.it",
+            PlatformCookieSite.XHS to "xhslink.com",
+        )
+        for ((site, host) in shortLinkSites) {
+            assertTrue(
+                "$site sent Cookie to short-link host $host",
+                !PlatformCookiePolicy.canSendCookie("https://$host/path", site),
+            )
+        }
+    }
+
+    @Test
+    fun xCookieIsNotSentToThirdPartyXApisOrShortLink() {
+        for (host in listOf(
+            "cdn.syndication.twimg.com",
+            "api.fxtwitter.com",
+            "api.vxtwitter.com",
+            "t.co",
+        )) {
+            assertTrue(
+                "X Cookie would be sent to $host",
+                !PlatformCookiePolicy.canSendCookie("https://$host/path", PlatformCookieSite.X),
+            )
+        }
+        assertTrue(
+            PlatformCookiePolicy.canSendCookie("https://api.x.com/path", PlatformCookieSite.X),
+        )
+        assertTrue(
+            PlatformCookiePolicy.canSendCookie(
+                "https://api.twitter.com/path",
+                PlatformCookieSite.X,
+            ),
+        )
+    }
+
+    @Test
+    fun bilibiliCookieIsLimitedToOfficialHttpsApiHost() {
+        assertTrue(
+            PlatformCookiePolicy.canSendCookie(
+                "https://api.bilibili.com/x/web-interface/view?bvid=BV1",
+                PlatformCookieSite.BILIBILI,
+            ),
+        )
+        assertTrue(
+            !PlatformCookiePolicy.canSendCookie(
+                "https://b23.tv/abc",
+                PlatformCookieSite.BILIBILI,
+            ),
+        )
+        assertTrue(
+            !PlatformCookiePolicy.canSendCookie(
+                "http://api.bilibili.com/x/web-interface/view?bvid=BV1",
+                PlatformCookieSite.BILIBILI,
+            ),
+        )
     }
 
     @Test
@@ -387,6 +495,46 @@ class PlatformCookieGuardTest {
 
         assertNull(page)
         assertEquals(3, interceptor.requests.size)
+    }
+
+    @Test
+    fun everyPlatformDropsCookieOnRedirectToExternalServer() {
+        for (site in PlatformCookieSite.entries) {
+            val server = CookieCapturingServer()
+            val officialHost = site.cookieDomains.first()
+            val interceptor = RecordingInterceptor { request ->
+                if (request.url.host == officialHost) {
+                    syntheticResponse(
+                        request = request,
+                        code = 302,
+                        location = "http://127.0.0.1:${server.port}/external",
+                    )
+                } else {
+                    null
+                }
+            }
+            try {
+                val page = PlatformWebClient.fetch(
+                    rawUrl = "https://$officialHost/redirect",
+                    site = site,
+                    cookieHeader = "${site.name.lowercase()}_session=secret",
+                    client = clientWith(interceptor),
+                )
+
+                assertNotNull("Redirect failed for $site", page)
+                assertEquals(
+                    "${site.name.lowercase()}_session=secret",
+                    interceptor.requests.first().header("Cookie"),
+                )
+                assertTrue(server.receivedCookies.isNotEmpty())
+                assertTrue(
+                    "External server received Cookie after redirect for $site: ${server.receivedCookies}",
+                    server.receivedCookies.all { it == null },
+                )
+            } finally {
+                server.close()
+            }
+        }
     }
 
     private fun clientWith(interceptor: Interceptor): OkHttpClient =

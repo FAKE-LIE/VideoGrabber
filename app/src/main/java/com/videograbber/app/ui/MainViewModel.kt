@@ -19,6 +19,7 @@ import com.videograbber.app.domain.model.DownloadTask
 import com.videograbber.app.domain.model.ExtractResult
 import com.videograbber.app.data.GitHubCookieRepository
 import com.videograbber.app.data.LogStore
+import com.videograbber.app.data.PlatformCookieHeader
 import com.videograbber.app.data.PlatformCookieStore
 import com.videograbber.app.domain.model.ParseHistoryItem
 import com.videograbber.app.domain.model.PlatformCookieSite
@@ -70,8 +71,7 @@ data class MainUiState(
     val cookieConnectionMessage: UiText =
         text(R.string.cookie_status_untested),
     val cookieLastUpdatedAt: Long? = null,
-    val xhsCookieSaved: Boolean = false,
-    val douyinCookieSaved: Boolean = false,
+    val platformCookieHashes: Map<PlatformCookieSite, String> = emptyMap(),
     val platformCookieBusy: Boolean = false
 )
 
@@ -99,12 +99,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             settings = settingsRepository.loadSettings(),
             cookieTokenSaved = tokenStorage.hasToken(),
             cookieSaved = cookieStorage.hasCookies(),
-            xhsCookieSaved = runCatching {
-                platformCookieStore.hasCookie(PlatformCookieSite.XHS)
-            }.getOrDefault(false),
-            douyinCookieSaved = runCatching {
-                platformCookieStore.hasCookie(PlatformCookieSite.DOUYIN)
-            }.getOrDefault(false),
+            platformCookieHashes = runCatching {
+                PlatformCookieSite.entries.mapNotNull { site ->
+                    runCatching {
+                        platformCookieStore.savedFingerprint(site)
+                    }.getOrNull()?.let { site to it }
+                }.toMap()
+            }.getOrDefault(emptyMap()),
         )
     )
 
@@ -526,13 +527,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
             try {
                 val platformCookies = withContext(Dispatchers.IO) {
-                    val xhs = runCatching {
-                        platformCookieStore.readCookie(PlatformCookieSite.XHS)
-                    }.getOrNull().orEmpty()
-                    val douyin = runCatching {
-                        platformCookieStore.readCookie(PlatformCookieSite.DOUYIN)
-                    }.getOrNull().orEmpty()
-                    xhs to douyin
+                    PlatformCookieSite.entries.mapNotNull { site ->
+                        val cookie = runCatching {
+                            platformCookieStore.readCookie(site)
+                        }.getOrNull()
+                        cookie?.takeIf { it.isNotBlank() }?.let { site to it }
+                    }.toMap()
                 }
                 val result = VideoExtractor.extract(
                     context = getApplication(),
@@ -541,8 +541,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     engineMode = settings.engineMode,
                     preferredQuality = settings.preferredQuality,
                     xGifMode = settings.xGifMode,
-                    xhsCookie = platformCookies.first,
-                    douyinCookie = platformCookies.second,
+                    platformCookies = platformCookies,
                 )
 
                 if (YtDlpEngine.isInitialized()) {
@@ -974,20 +973,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun savePlatformCookie(site: PlatformCookieSite, rawCookie: String) {
         if (_uiState.value.platformCookieBusy) return
-        val trimmed = rawCookie.trim()
-        if (trimmed.isEmpty()) return
+        val fingerprint = PlatformCookieHeader.fingerprint(rawCookie) ?: return
 
         viewModelScope.launch {
             _uiState.update { it.copy(platformCookieBusy = true) }
             try {
                 withContext(Dispatchers.IO) {
-                    platformCookieStore.saveCookie(site, trimmed)
+                    platformCookieStore.saveCookie(site, rawCookie)
                 }
                 _uiState.update { state ->
                     state.copy(
                         platformCookieBusy = false,
-                        xhsCookieSaved = if (site == PlatformCookieSite.XHS) true else state.xhsCookieSaved,
-                        douyinCookieSaved = if (site == PlatformCookieSite.DOUYIN) true else state.douyinCookieSaved,
+                        platformCookieHashes = state.platformCookieHashes + (site to fingerprint),
                     )
                 }
                 _toast.tryEmit(text(R.string.platform_cookie_saved))
@@ -1012,8 +1009,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _uiState.update { state ->
                     state.copy(
                         platformCookieBusy = false,
-                        xhsCookieSaved = if (site == PlatformCookieSite.XHS) false else state.xhsCookieSaved,
-                        douyinCookieSaved = if (site == PlatformCookieSite.DOUYIN) false else state.douyinCookieSaved,
+                        platformCookieHashes = state.platformCookieHashes - site,
                     )
                 }
                 _toast.tryEmit(text(R.string.platform_cookie_deleted))

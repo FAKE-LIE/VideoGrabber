@@ -4,6 +4,7 @@ import android.content.Context
 import com.videograbber.app.R
 import com.videograbber.app.domain.model.EngineMode
 import com.videograbber.app.domain.model.ExtractResult
+import com.videograbber.app.domain.model.PlatformCookieSite
 import com.videograbber.app.domain.model.PreferredQuality
 import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.domain.model.VideoStreamType
@@ -15,6 +16,7 @@ import com.videograbber.app.i18n.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -71,22 +73,28 @@ object VideoExtractor {
     }
 
     fun detectPlatform(url: String): String {
-        val lower = url.lowercase()
         return when {
             XMediaExtractor.isXUrl(url) -> "X / Twitter"
-            lower.contains("youtube.com") || lower.contains("youtu.be") -> "YouTube"
-            lower.contains("tiktok.com") -> "TikTok"
+            hostMatches(url, "youtube.com", "youtu.be") -> "YouTube"
+            hostMatches(url, "tiktok.com") -> "TikTok"
             DouyinExtractor.isDouyinUrl(url) -> "抖音"
             XhsExtractor.isXhsUrl(url) -> "小红书"
-            lower.contains("bilibili.com") || lower.contains("b23.tv") -> "B站"
-            lower.contains("instagram.com") -> "Instagram"
-            lower.contains("reddit.com") || lower.contains("v.redd.it") -> "Reddit"
-            lower.contains("vimeo.com") -> "Vimeo"
-            lower.contains("weixin.qq.com") || lower.contains("channels.weixin.qq.com") -> "微信视频号（不支持）"
+            hostMatches(url, "bilibili.com", "b23.tv") -> "B站"
+            hostMatches(url, "instagram.com") -> "Instagram"
+            hostMatches(url, "reddit.com", "redd.it") -> "Reddit"
+            hostMatches(url, "vimeo.com") -> "Vimeo"
+            hostMatches(url, "weixin.qq.com") -> "微信视频号（不支持）"
             m3u8ExtRegex.containsMatchIn(url) -> "M3U8 流"
             directVideoExtRegex.containsMatchIn(url) -> "视频直链"
             directImageExtRegex.containsMatchIn(url) -> "图片/动图"
             else -> "通用网页"
+        }
+    }
+
+    private fun hostMatches(url: String, vararg domains: String): Boolean {
+        val host = url.toHttpUrlOrNull()?.host ?: return false
+        return domains.any { domain ->
+            host == domain || host.endsWith(".$domain")
         }
     }
 
@@ -121,8 +129,7 @@ object VideoExtractor {
         engineMode: EngineMode = EngineMode.AUTO,
         preferredQuality: PreferredQuality = PreferredQuality.BEST,
         xGifMode: XGifMode = XGifMode.BOTH,
-        xhsCookie: String = "",
-        douyinCookie: String = "",
+        platformCookies: Map<PlatformCookieSite, String> = emptyMap(),
     ): ExtractResult = withContext(Dispatchers.IO) {
         val url = extractFirstUrl(rawInput)
             ?: return@withContext ExtractResult(
@@ -135,7 +142,7 @@ object VideoExtractor {
 
         try {
             // 0. 微信视频号：明确提示暂不支持（含 channels.weixin.qq.com 与 weixin.qq.com/sph/ 分享短链）
-            if (url.contains("channels.weixin.qq.com", true) || url.contains("weixin.qq.com/sph/", true)) {
+            if (platform == "微信视频号（不支持）") {
                 return@withContext ExtractResult(
                     sourceUrl = url,
                     pageTitle = "微信视频号",
@@ -192,13 +199,11 @@ object VideoExtractor {
             }
 
             // 4. YouTube / TikTok / Instagram / Reddit / Vimeo：使用内置 yt-dlp + FFmpeg 本地引擎
-            val isMainstreamYtDlp = url.contains("youtube.com", true) ||
-                url.contains("youtu.be", true) ||
-                url.contains("tiktok.com", true) ||
-                url.contains("instagram.com", true) ||
-                url.contains("reddit.com", true) ||
-                url.contains("v.redd.it", true) ||
-                url.contains("vimeo.com", true)
+            val isMainstreamYtDlp = platform == "YouTube" ||
+                platform == "TikTok" ||
+                platform == "Instagram" ||
+                platform == "Reddit" ||
+                platform == "Vimeo"
 
             if (isMainstreamYtDlp || engineMode == EngineMode.YTDLP) {
                 if (engineMode == EngineMode.NATIVE && isMainstreamYtDlp) {
@@ -220,7 +225,10 @@ object VideoExtractor {
 
             // 5. 小红书公开分享链接（专用移动页解析）
             if (XhsExtractor.isXhsUrl(url)) {
-                val xhsRes = XhsExtractor.extract(url, xhsCookie)
+                val xhsRes = XhsExtractor.extract(
+                    url,
+                    platformCookies[PlatformCookieSite.XHS].orEmpty(),
+                )
                 if (xhsRes != null && xhsRes.candidates.isNotEmpty()) return@withContext xhsRes
                 return@withContext ExtractResult(
                     sourceUrl = url,
@@ -232,7 +240,10 @@ object VideoExtractor {
 
             // 6. 抖音公开分享链接（先轻量解析，失败自动交由 yt-dlp）
             if (DouyinExtractor.isDouyinUrl(url)) {
-                val dyRes = DouyinExtractor.extract(url, douyinCookie)
+                val dyRes = DouyinExtractor.extract(
+                    url,
+                    platformCookies[PlatformCookieSite.DOUYIN].orEmpty(),
+                )
                 if (dyRes != null && dyRes.candidates.isNotEmpty()) return@withContext dyRes
                 if (engineMode != EngineMode.NATIVE) {
                     val ytRes = YtDlpEngine.extractInfo(context, url, "抖音", preferredQuality)
@@ -247,8 +258,12 @@ object VideoExtractor {
             }
 
             // 7. B站公开视频（含 b23.tv 短链）
-            if (url.contains("bilibili.com", true) || url.contains("b23.tv", true)) {
-                val biliRes = extractBilibiliPublic(url, ua)
+            if (platform == "B站") {
+                val biliRes = extractBilibiliPublic(
+                    url,
+                    ua,
+                    platformCookies[PlatformCookieSite.BILIBILI].orEmpty(),
+                )
                 if (biliRes != null && biliRes.candidates.isNotEmpty()) return@withContext biliRes
                 if (engineMode != EngineMode.NATIVE) {
                     val ytRes = YtDlpEngine.extractInfo(context, url, "B站", preferredQuality)
@@ -409,26 +424,30 @@ object VideoExtractor {
         )
     }
 
-    private fun extractBilibiliPublic(rawUrl: String, ua: String): ExtractResult? {
+    private fun extractBilibiliPublic(
+        rawUrl: String,
+        ua: String,
+        cookieHeader: String,
+    ): ExtractResult? {
         var finalUrl = rawUrl
-        if (rawUrl.contains("b23.tv", true)) {
+        if (hostMatches(rawUrl, "b23.tv")) {
             runCatching {
-                val req = Request.Builder().url(rawUrl).header("User-Agent", ua).build()
-                httpClient.newCall(req).execute().use { resp ->
-                    finalUrl = resp.request.url.toString()
-                }
+                PlatformWebClient.fetch(
+                    rawUrl = rawUrl,
+                    site = PlatformCookieSite.BILIBILI,
+                    cookieHeader = cookieHeader,
+                    headers = mapOf("User-Agent" to ua),
+                )?.let { finalUrl = it.finalUrl }
             }
         }
         val bvid = bvRegex.find(finalUrl)?.value ?: return null
         val viewUrl = "https://api.bilibili.com/x/web-interface/view?bvid=$bvid"
-        val viewReq = Request.Builder()
-            .url(viewUrl)
-            .header("User-Agent", ua)
-            .header("Referer", "https://www.bilibili.com/")
-            .build()
-        val viewJson = httpClient.newCall(viewReq).execute().use { resp ->
-            JSONObject(resp.body?.string().orEmpty())
-        }
+        val viewJson = fetchPlatformJson(
+            url = viewUrl,
+            ua = ua,
+            referer = "https://www.bilibili.com/",
+            cookieHeader = cookieHeader,
+        ) ?: return null
         if (viewJson.optInt("code", -1) != 0) {
             val apiMessage = viewJson.optString("message")
                 .takeIf { it.isNotBlank() }
@@ -456,13 +475,12 @@ object VideoExtractor {
         for ((qn, qLabel) in listOf(80 to "1080P 超清", 64 to "720P 高清", 32 to "480P 清晰", 16 to "360P 流畅")) {
             runCatching {
                 val playUrl = "https://api.bilibili.com/x/player/playurl?bvid=$bvid&cid=$cid&qn=$qn&fnval=1&platform=html5&high_quality=1"
-                val req = Request.Builder()
-                    .url(playUrl)
-                    .header("User-Agent", ua)
-                    .header("Referer", "https://www.bilibili.com/video/$bvid/")
-                    .build()
-                httpClient.newCall(req).execute().use { resp ->
-                    val j = JSONObject(resp.body?.string().orEmpty())
+                fetchPlatformJson(
+                    url = playUrl,
+                    ua = ua,
+                    referer = "https://www.bilibili.com/video/$bvid/",
+                    cookieHeader = cookieHeader,
+                )?.let { j ->
                     if (j.optInt("code", -1) == 0) {
                         val d = j.optJSONObject("data")
                         val realQn = d?.optInt("quality", qn) ?: qn
@@ -514,6 +532,24 @@ object VideoExtractor {
                 text(R.string.video_tip_bilibili_unavailable)
             } else null
         )
+    }
+
+    private fun fetchPlatformJson(
+        url: String,
+        ua: String,
+        referer: String,
+        cookieHeader: String,
+    ): JSONObject? {
+        val page = PlatformWebClient.fetch(
+            rawUrl = url,
+            site = PlatformCookieSite.BILIBILI,
+            cookieHeader = cookieHeader,
+            headers = mapOf(
+                "User-Agent" to ua,
+                "Referer" to referer,
+            ),
+        ) ?: return null
+        return runCatching { JSONObject(page.html) }.getOrNull()
     }
 
     private fun extractFromHtml(pageUrl: String, ua: String, platform: String): ExtractResult {

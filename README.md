@@ -23,12 +23,12 @@ A native Android media saver for public, DRM-free content.
 
 前往 **[最新版本下载页](https://github.com/FAKE-LIE/VideoGrabber/releases/latest)**，按设备选择安装包。
 
-### v2.3.3 正式版
+### v2.3.4 正式版
 
 | 设备 | 下载文件 | 文件大小 | SHA-256 |
 | --- | --- | --- | --- |
-| 64 位手机（绝大多数现代手机，推荐） | [VideoGrabber-v2.3.3-arm64-v8a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.3/VideoGrabber-v2.3.3-arm64-v8a-zh-CN.apk) | 67,425,093 字节 | `40daa2b9cbedc9549cd7426cf930c2fd6ac6014d6df23a0526ce6ef94a84b705` |
-| 较老的 32 位手机 | [VideoGrabber-v2.3.3-armeabi-v7a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.3/VideoGrabber-v2.3.3-armeabi-v7a-zh-CN.apk) | 60,771,963 字节 | `0c7d0e4554f70f924bd925264b1c2efac234ff95b4c870ec77afdf2c4b5d94eb` |
+| 64 位手机（绝大多数现代手机，推荐） | [VideoGrabber-v2.3.4-arm64-v8a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.4/VideoGrabber-v2.3.4-arm64-v8a-zh-CN.apk) | 发布后回填 | 发布后回填 |
+| 较老的 32 位手机 | [VideoGrabber-v2.3.4-armeabi-v7a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.4/VideoGrabber-v2.3.4-armeabi-v7a-zh-CN.apk) | 发布后回填 | 发布后回填 |
 
 > 以上为 GitHub Actions 构建的官方签名 Release APK，不是 Debug 包。
 
@@ -36,12 +36,19 @@ A native Android media saver for public, DRM-free content.
 > - **v2.2.0 及更早版本没有应用内更新**，需要手动下载安装一次新版。
 > - v2.0.1 及更早版本升级时，需要先卸载旧版。卸载会清除应用数据。
 
+### v2.3.4 更新重点
+
+- 新增平台 Cookie 管理中心：YouTube、X / Twitter、TikTok、抖音、哔哩哔哩、Instagram、Reddit、Vimeo、小红书九个平台独立配置。
+- YouTube Cookie 已接入 yt-dlp 信息提取与下载；TikTok、Instagram、Reddit、Vimeo 以及 B站、抖音、小红书按各自实际解析链路使用对应 Cookie。
+- Cookie 本机加密存储、独立修改和删除、不写入日志；平台域名、HTTPS、重定向和平台隔离校验继续生效。
+
 <a name="features"></a>
 
 ## ✨ 功能
 
 | 平台 / 类型 | 支持内容 |
 | --- | --- |
+| 平台 Cookie 管理中心 | 九个平台独立加密 Cookie；YouTube Cookie 接入 yt-dlp 信息提取与下载 |
 | X / Twitter | 原画视频、GIF（原 MP4 或转为 `.gif`）、高清原图批量下载 |
 | YouTube | 视频与音频，内置 yt-dlp + FFmpeg 本地合并 |
 | TikTok / 抖音 | 公开视频；抖音支持 `/slides`、`/note` 图文笔记（实况标签暂标注未验证） |
@@ -86,7 +93,7 @@ A native Android media saver for public, DRM-free content.
 | --- | --- |
 | 外观与主题 | 主题模式（浅色 / 深色 / 跟随系统）、界面语言 |
 | 下载与解析 | 仅 Wi-Fi 下载、M3U8 并发数、解析引擎、默认画质、yt-dlp 更新、网页嗅探 |
-| Cookie 与同步 | GitHub Token、Cookie 管理与平台 Cookie（小红书/抖音） |
+| Cookie 与同步 | GitHub Token、Cookie 管理与平台 Cookie 管理中心（九平台） |
 | 日志与诊断 | 查看、复制、分享、清空运行日志 |
 | 关于与更新 | 版本与更新、应用信息与许可 |
 | 支持 | 支持作者赞赏码 |
@@ -120,15 +127,19 @@ A native Android media saver for public, DRM-free content.
 
 Cookie 或 Token 过期后，重新生成并更新即可。
 
-### 平台 Cookie（小红书 / 抖音）
+### 平台 Cookie 管理中心（九平台）
 
-平台 Cookie 为可选项，只用于对应平台的页面解析，保存在本机加密存储中。发送前会严格校验：
+设置中的「Cookie 与同步 → 平台 Cookie 管理中心」提供九个平台的独立 Cookie 配置：
+**YouTube、X / Twitter、TikTok、抖音、哔哩哔哩、Instagram、Reddit、Vimeo、小红书**。
 
-- 仅通过 HTTPS 发送。
-- host 必须等于官方域名或其子域名：小红书仅 `xiaohongshu.com`；抖音仅 `douyin.com`、`iesdouyin.com`。
-- 每次重定向都重新校验，平台之间 Cookie 不混用。
-- `xhslink.com` 短链和 HTTP 地址不发送 Cookie。
-- 下载媒体文件时不使用平台 Cookie。
+- 每个平台使用独立输入框、保存状态、修改和删除按钮；修改或删除一个平台不会影响其他平台。
+- Cookie 使用本机加密存储，不写入日志；已保存内容不会以明文回显。
+- 支持多行粘贴 Cookie 请求头；内容无效或与已保存值相同时，保存按钮不可用。
+- YouTube Cookie 已接入 yt-dlp 信息提取与下载；TikTok、Instagram、Reddit、Vimeo 使用对应平台的 yt-dlp Cookie。抖音、小红书保留原生解析接入；哔哩哔哩原生 API 与 yt-dlp 兜底均接入；X / Twitter 原生公开解析接口不发送 Cookie，登录内容通过 yt-dlp 兜底使用 X Cookie。
+- 平台 Cookie 仅发送到对应官方域名的 HTTPS 请求，并逐跳校验重定向；平台之间不混用。yt-dlp 使用按官方域名限制的 Netscape Cookie 文件；原有 GitHub Cookie 同步和浏览器 Cookie 回退保持可用。
+- `xhslink.com` 短链和 HTTP 地址不发送 Cookie；平台 Cookie 不用于普通直链下载或网页嗅探，下载相关 Cookie 回退仍由原有机制处理。
+
+**English:** The Platform Cookie Center provides independent Cookie settings for YouTube, X / Twitter, TikTok, Douyin, Bilibili, Instagram, Reddit, Vimeo, and Xiaohongshu. YouTube Cookies are used by yt-dlp for metadata extraction and downloads. Cookies are encrypted and stored locally, never logged, and isolated per platform. Platform Cookies are sent only to the matching official HTTPS hosts, with redirect checks; the existing GitHub Cookie sync and browser Cookie fallback remain available.
 
 <a name="faq"></a>
 

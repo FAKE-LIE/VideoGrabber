@@ -19,6 +19,13 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+internal interface TokenStore {
+    fun hasToken(): Boolean
+    fun readToken(): String?
+    fun saveToken(token: String)
+    fun deleteToken()
+}
+
 /**
  * Secure GitHub Token storage.
  *
@@ -34,7 +41,7 @@ class TokenSecureStorage(
     tokenFileName: String = TOKEN_FILE_NAME,
     tempFileName: String = TEMP_FILE_NAME,
     backupFileName: String = BACKUP_FILE_NAME,
-) {
+) : TokenStore {
 
     private val appContext = context.applicationContext
 
@@ -55,7 +62,7 @@ class TokenSecureStorage(
 
     @Synchronized
     @Throws(GeneralSecurityException::class, IOException::class)
-    fun saveToken(token: String) {
+    override fun saveToken(token: String) {
 
         recoverFiles()
 
@@ -119,7 +126,7 @@ class TokenSecureStorage(
 
     @Synchronized
     @Throws(GeneralSecurityException::class, IOException::class)
-    fun readToken(): String? {
+    override fun readToken(): String? {
 
         recoverFiles()
 
@@ -141,7 +148,7 @@ class TokenSecureStorage(
 
     @Synchronized
     @Throws(GeneralSecurityException::class, IOException::class)
-    fun deleteToken() {
+    override fun deleteToken() {
 
         val files = listOf(
             tokenFile,
@@ -165,7 +172,7 @@ class TokenSecureStorage(
     }
 
     @Synchronized
-    fun hasToken(): Boolean {
+    override fun hasToken(): Boolean {
 
         return try {
             recoverFiles()

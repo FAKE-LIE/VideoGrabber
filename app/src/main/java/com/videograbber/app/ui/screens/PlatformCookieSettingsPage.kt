@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.videograbber.app.R
+import com.videograbber.app.data.PlatformCookieHeader
 import com.videograbber.app.domain.model.PlatformCookieSite
 import com.videograbber.app.ui.components.AuroraButtonStyle
 import com.videograbber.app.ui.components.AuroraCard
@@ -32,8 +34,7 @@ import com.videograbber.app.ui.designsystem.AuroraTypography
 
 @Composable
 internal fun PlatformCookieSettingsPage(
-    xhsSaved: Boolean,
-    douyinSaved: Boolean,
+    savedFingerprints: Map<PlatformCookieSite, String>,
     busy: Boolean,
     onSave: (PlatformCookieSite, String) -> Unit,
     onDelete: (PlatformCookieSite) -> Unit,
@@ -50,38 +51,54 @@ internal fun PlatformCookieSettingsPage(
     ) {
         AuroraSectionLabel(stringResource(R.string.platform_cookie_title))
         AuroraCard {
-            Text(
-                text = stringResource(R.string.platform_cookie_desc),
-                style = AuroraTypography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Column(verticalArrangement = Arrangement.spacedBy(AuroraSpacing.Small)) {
+                Text(
+                    text = stringResource(R.string.platform_cookie_desc),
+                    style = AuroraTypography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(R.string.platform_cookie_per_platform_note),
+                    style = AuroraTypography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        for (site in PlatformCookieSite.entries) {
+            PlatformCookieCard(
+                site = site,
+                savedFingerprint = savedFingerprints[site],
+                busy = busy,
+                onSave = onSave,
+                onDelete = onDelete,
             )
         }
-        PlatformCookieCard(
-            site = PlatformCookieSite.XHS,
-            saved = xhsSaved,
-            busy = busy,
-            onSave = onSave,
-            onDelete = onDelete,
-        )
-        PlatformCookieCard(
-            site = PlatformCookieSite.DOUYIN,
-            saved = douyinSaved,
-            busy = busy,
-            onSave = onSave,
-            onDelete = onDelete,
-        )
     }
 }
 
 @Composable
 private fun PlatformCookieCard(
     site: PlatformCookieSite,
-    saved: Boolean,
+    savedFingerprint: String?,
     busy: Boolean,
     onSave: (PlatformCookieSite, String) -> Unit,
     onDelete: (PlatformCookieSite) -> Unit,
 ) {
     var value by remember(site) { mutableStateOf("") }
+    val currentFingerprint = remember(value) {
+        PlatformCookieHeader.fingerprint(value)
+    }
+    val saved = savedFingerprint != null
+    val invalid = value.isNotBlank() && currentFingerprint == null
+    val changed = currentFingerprint != null && currentFingerprint != savedFingerprint
+
+    // Clear the masked input after a successful save. A failed save leaves the
+    // value in the field so the user can retry without re-pasting it.
+    LaunchedEffect(savedFingerprint, currentFingerprint) {
+        if (savedFingerprint != null && savedFingerprint == currentFingerprint) {
+            value = ""
+        }
+    }
 
     AuroraSectionLabel(stringResource(site.labelRes))
     AuroraCard {
@@ -104,21 +121,28 @@ private fun PlatformCookieCard(
                 shape = AuroraInnerShape,
                 label = { Text(stringResource(R.string.platform_cookie_field_label)) },
                 placeholder = { Text(stringResource(R.string.platform_cookie_placeholder)) },
-                singleLine = true,
+                singleLine = false,
+                minLines = 2,
+                maxLines = 6,
+                isError = invalid,
                 visualTransformation = PasswordVisualTransformation(),
                 enabled = !busy,
             )
+            if (invalid) {
+                Text(
+                    text = stringResource(R.string.platform_cookie_invalid),
+                    style = AuroraTypography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AuroraPillButton(
                     text = stringResource(R.string.platform_cookie_save),
-                    onClick = {
-                        onSave(site, value)
-                        value = ""
-                    },
-                    enabled = !busy && value.isNotBlank(),
+                    onClick = { onSave(site, value) },
+                    enabled = !busy && changed,
                     style = AuroraButtonStyle.Primary,
                     modifier = Modifier.weight(1f),
                 )

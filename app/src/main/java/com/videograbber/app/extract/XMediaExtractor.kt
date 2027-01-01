@@ -4,6 +4,7 @@ import com.videograbber.app.domain.model.ExtractResult
 import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.domain.model.VideoStreamType
 import com.videograbber.app.domain.model.XGifMode
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,18 +23,17 @@ object XMediaExtractor {
     private val statusIdRegex = Regex("""(?:status|statuses)/(\d{10,22})""")
 
     fun isXUrl(url: String): Boolean {
-        val lower = url.lowercase()
-        return lower.contains("://x.com/") ||
-            lower.contains("://www.x.com/") ||
-            lower.contains("://mobile.x.com/") ||
-            lower.contains("://twitter.com/") ||
-            lower.contains("://www.twitter.com/") ||
-            lower.contains("://mobile.twitter.com/") ||
-            lower.contains("://fxtwitter.com/") ||
-            lower.contains("://vxtwitter.com/") ||
-            lower.contains("://fixupx.com/") ||
-            lower.contains("://t.co/")
+        val host = url.toHttpUrlOrNull()?.host ?: return false
+        return hostMatches(host, "x.com") ||
+            hostMatches(host, "twitter.com") ||
+            hostMatches(host, "fxtwitter.com") ||
+            hostMatches(host, "vxtwitter.com") ||
+            hostMatches(host, "fixupx.com") ||
+            host == "t.co"
     }
+
+    private fun hostMatches(host: String, domain: String): Boolean =
+        host == domain || host.endsWith(".$domain")
 
     fun extract(rawUrl: String, ua: String, xGifMode: XGifMode): ExtractResult? {
         var resolvedUrl = rawUrl
