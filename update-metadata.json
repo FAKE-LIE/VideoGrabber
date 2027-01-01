@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "versionCode": 15,
+  "versionName": "2.3.3",
+  "releaseNotes": {
+    "zh-CN": "本次正式版聚焦小红书与抖音平台 Cookie 的安全加固：\n\n- 平台 Cookie 域名白名单：小红书仅允许 xiaohongshu.com 及其子域名，抖音仅允许 douyin.com、iesdouyin.com 及其子域名；严格按解析后的 URL host 匹配，不再使用字符串包含判断。\n- Cookie 仅在 HTTPS 请求中发送。\n- 页面请求关闭自动重定向，改为手动逐跳处理；每一跳重新校验协议、host 和所属平台，并限制最大跳转次数。\n- xhslink.com 短链不携带 Cookie，跳转到 xiaohongshu.com 后才携带；HTTP 链接不发送 Cookie。\n- 小红书与抖音 Cookie 相互隔离；下载媒体文件时不使用平台 Cookie。\n- 其他功能和设置保持兼容；Debug、Release 全量测试各 117 项通过。",
+    "en": "This stable release focuses on hardening Xiaohongshu and Douyin platform Cookie handling:\n\n- Platform Cookie allowlists: Xiaohongshu Cookies are sent only to xiaohongshu.com and its subdomains; Douyin Cookies are sent only to douyin.com, iesdouyin.com, and their subdomains. Matching uses the parsed URL host, not string contains checks.\n- Cookies are sent only over HTTPS.\n- Automatic redirects are disabled for platform pages and followed manually hop by hop; every hop revalidates the scheme, host, and platform, with a maximum redirect limit.\n- xhslink.com short links carry no Cookie; Cookies are attached only after redirecting to xiaohongshu.com. HTTP URLs never carry Cookies.\n- Xiaohongshu and Douyin Cookies are isolated from each other; media downloads do not use platform Cookies.\n- Other features and settings remain compatible. All 117 Debug and 117 Release unit tests pass."
+  }
+}

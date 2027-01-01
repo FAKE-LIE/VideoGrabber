@@ -1,6 +1,6 @@
 # 第三方开源组件声明（Third-Party Notices）
 
-**原视频助手（VideoGrabber）v2.3.2** 集成了以下开源组件，整体以 **GNU General Public License v3.0（GPL-3.0）** 协议开源发布（见根目录 [LICENSE](./LICENSE)）。
+**原视频助手（VideoGrabber）v2.3.3** 集成了以下开源组件，整体以 **GNU General Public License v3.0（GPL-3.0）** 协议开源发布（见根目录 [LICENSE](./LICENSE)）。
 
 | 组件 | 版本 | 开源协议 | 用途说明 |
 | --- | --- | --- | --- |

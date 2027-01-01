@@ -23,12 +23,12 @@ A native Android media saver for public, DRM-free content.
 
 前往 **[最新版本下载页](https://github.com/FAKE-LIE/VideoGrabber/releases/latest)**，按设备选择安装包。
 
-### v2.3.2 正式版
+### v2.3.3 正式版
 
 | 设备 | 下载文件 | 文件大小 | SHA-256 |
 | --- | --- | --- | --- |
-| 64 位手机（绝大多数现代手机，推荐） | [VideoGrabber-v2.3.2-arm64-v8a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.2/VideoGrabber-v2.3.2-arm64-v8a-zh-CN.apk) | 67,422,589 字节 | `2983ba646d0e16221cc5a4ec342147f3846d3167a9ce8f80f76e93e6a7e52fce` |
-| 较老的 32 位手机 | [VideoGrabber-v2.3.2-armeabi-v7a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.2/VideoGrabber-v2.3.2-armeabi-v7a-zh-CN.apk) | 60,769,455 字节 | `c76797f3011058e8ce272467e5bfe6817372fc021a3d7d591d458f787f4809e4` |
+| 64 位手机（绝大多数现代手机，推荐） | [VideoGrabber-v2.3.3-arm64-v8a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.3/VideoGrabber-v2.3.3-arm64-v8a-zh-CN.apk) | 发布后回填 | 发布后回填 |
+| 较老的 32 位手机 | [VideoGrabber-v2.3.3-armeabi-v7a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.3/VideoGrabber-v2.3.3-armeabi-v7a-zh-CN.apk) | 发布后回填 | 发布后回填 |
 
 > 以上为 GitHub Actions 构建的官方签名 Release APK，不是 Debug 包。
 
@@ -86,7 +86,7 @@ A native Android media saver for public, DRM-free content.
 | --- | --- |
 | 外观与主题 | 主题模式（浅色 / 深色 / 跟随系统）、界面语言 |
 | 下载与解析 | 仅 Wi-Fi 下载、M3U8 并发数、解析引擎、默认画质、yt-dlp 更新、网页嗅探 |
-| Cookie 与同步 | GitHub Token 与 Cookie 管理 |
+| Cookie 与同步 | GitHub Token、Cookie 管理与平台 Cookie（小红书/抖音） |
 | 日志与诊断 | 查看、复制、分享、清空运行日志 |
 | 关于与更新 | 版本与更新、应用信息与许可 |
 | 支持 | 支持作者赞赏码 |
@@ -119,6 +119,16 @@ A native Android media saver for public, DRM-free content.
 5. 粘贴 Token，依次点击「安全保存 Token」「测试 GitHub 连接」「从 GitHub 更新 Cookie」。
 
 Cookie 或 Token 过期后，重新生成并更新即可。
+
+### 平台 Cookie（小红书 / 抖音）
+
+平台 Cookie 为可选项，只用于对应平台的页面解析，保存在本机加密存储中。发送前会严格校验：
+
+- 仅通过 HTTPS 发送。
+- host 必须等于官方域名或其子域名：小红书仅 `xiaohongshu.com`；抖音仅 `douyin.com`、`iesdouyin.com`。
+- 每次重定向都重新校验，平台之间 Cookie 不混用。
+- `xhslink.com` 短链和 HTTP 地址不发送 Cookie。
+- 下载媒体文件时不使用平台 Cookie。
 
 <a name="faq"></a>
 

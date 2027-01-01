@@ -1,5 +1,17 @@
 # 更新日志（Changelog）
 
+## v2.3.3（2027-01-02）— 平台 Cookie 安全加固
+
+### 安全
+- 小红书/抖音平台 Cookie 改用官方域名白名单，严格基于解析后的 URL host 判断；小红书仅 `xiaohongshu.com` 及子域名，抖音仅 `douyin.com`、`iesdouyin.com` 及子域名。
+- Cookie 仅在 HTTPS 请求中发送。
+- 平台页面请求关闭自动重定向，改为手动逐跳校验协议、host 和所属平台，并限制跳转次数。
+- `xhslink.com` 短链不携带 Cookie，跳转到 `xiaohongshu.com` 后才携带；HTTP 链接不发送 Cookie。
+- 小红书与抖音 Cookie 隔离；下载链路不使用平台 Cookie。
+
+### 版本
+- versionCode 15 / versionName 2.3.3；Debug 构建使用 `.debug` 包名后缀，可与正式版并存。
+
 ## v2.3.2（2027-01-01）— 正式稳定版：主题、小红书、抖音图文与赞赏
 
 ### 新增
