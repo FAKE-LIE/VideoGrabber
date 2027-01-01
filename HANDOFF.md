@@ -7,20 +7,20 @@
 
 - 仓库：`/root/workspace/VideoGrabber`
 - 当前分支：`FAKE`
-- 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`
-- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`
+- 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`、`feature/glass-ui`
+- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`、`59a8bdf Merge branch 'feature/glass-ui' into FAKE`
 - 远端分支：`origin/FAKE`
 - 分支基线：`b9d5744`（PR #5 `feature/new-look` 合并后，未打 Tag、未发版）
-- 当前代码提交：`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`
-- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback 已完成并合并到 FAKE**
+- 当前代码提交：`59a8bdf Merge branch 'feature/glass-ui' into FAKE`
+- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui 已完成并合并到 FAKE**
 - 已按用户要求合并到 `FAKE`；未创建 PR、未打 Tag、未发版；本次未改 README，README 保留此前用户要求的免责声明更新。
-- 当前全量单元测试：Debug 80 个、Release 80 个，全部通过，0 失败。
+- 当前全量单元测试：Debug 84 个、Release 84 个，全部通过，0 失败。
 - 最终已交付 APK：
-  - `VideoGrabber-v2.3.1-sniffer-cookie-debug-arm64-v8a.apk`
-    - SHA-256：`348e655344c8f82971f2444d3fe962e275a85e9679bc9df9aa67271b4950bf3f`
-  - `VideoGrabber-v2.3.1-sniffer-cookie-debug-armeabi-v7a.apk`
-    - SHA-256：`2b71b2ead98046a0e2b365f751232a1f2fa43803b8bd9d1fe833f555b69eaa39`
-- 最终测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-sniffer-cookie-真机测试清单.md`
+  - `VideoGrabber-v2.3.1-glass-ui-debug-arm64-v8a.apk`
+    - SHA-256：`642063e33adda45cbe24555e75e1b2e4b54698ccd74c83fce3faca9597cd01c8`
+  - `VideoGrabber-v2.3.1-glass-ui-debug-armeabi-v7a.apk`
+    - SHA-256：`24f18d8c652e4d08c285fab0dfb1e544f082514822483d6555432f3e60fdc397`
+- 最终测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-glass-ui-真机测试清单.md`
 - 包名：`com.videograbber.app.debug`；版本：2.3.1 / 13。
 
 ## 已完成
@@ -149,12 +149,22 @@
 - 新增 13 个本次实现相关测试；Debug/Release 全量均 80 个、0 失败。
 - 单元测试通过注入的 Netscape Cookie 内容验证解析、合并和重试；真实 WebView 与加密 Cookie 文件的组合仍需按真机清单验证。
 
+### Glass UI
+
+- 实现提交：`256d67e feat: add selectable glass effects`
+- 设置 → 外观设置新增“玻璃效果”三选一：关 / 毛玻璃 / 液态玻璃，默认液态玻璃；切换立即生效并持久化。
+- 底栏使用 Haze 实时模糊，弹窗使用 Android 12+ 系统窗口模糊；卡片使用半透明玻璃质感与高光，避免在滚动内容中嵌套 Haze 源。
+- 液态玻璃使用 Android 13 的 RuntimeShader 高光；毛玻璃需要 Android 12；更低版本降级为普通效果；低内存设备使用普通效果。
+- 未新增第三方库或升级 Haze；底栏拖动手势逻辑未改。
+- Debug/Release 全量测试均为 84 个、0 失败；真实视觉效果按真机清单验证。
+
 ### 合并到 FAKE
 
 - 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`
 - 合并提交：`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`
+- 合并提交：`59a8bdf Merge branch 'feature/glass-ui' into FAKE`
 - 合并前先将本地 `FAKE` 快进到 `origin/FAKE`（b9d5744），再以 `--no-ff` 合并 `refactor/ui-v3` 与 `feature/sniffer-cookie`。
-- 合并后在 `FAKE` 分支运行：Debug 80 个通过 80；Release 80 个通过 80。
+- 合并后在 `FAKE` 分支运行：Debug 84 个通过 84；Release 84 个通过 84。
 - 未打 Tag、未发版、未新增 README 修改。
 
 ## 当前已确认的视觉规则
@@ -174,18 +184,15 @@
 
 ## 排队任务（一次只做一个）
 
-任务顺序：
+任务状态：第 1、2 项已完成；下一个是第 3 项 `theme-center`。
 
-1. **v2.3.0 Release 说明补充草稿**
-   - 只写 v2.3.0 APK 实际包含的功能，不写 2.3.1 或界面重构改动。
-   - 先把完整草稿发给用户确认，不直接改发布页。
-   - 未验证内容不写。
+1. **[已完成] v2.3.0 Release 说明**
+   - 已按确认稿更新 v2.3.0 Release 正文，中文在前、English 在后。
 
-2. **glass-ui**
-   - 液态玻璃与毛玻璃效果，用户可选。
-   - 开始前先问用户具体要求。
+2. **[已完成] glass-ui**
+   - 已实现并合并到 FAKE，合并提交 `59a8bdf`。
 
-3. **theme-center**
+3. **[下一个] theme-center**
    - 主题页：配色、图标切换、自定义启动画面和壁纸。
    - 不做创意工坊。
    - 开始前先问细节。
