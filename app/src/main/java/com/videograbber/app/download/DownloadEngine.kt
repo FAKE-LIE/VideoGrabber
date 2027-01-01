@@ -329,7 +329,9 @@ object DownloadEngine {
         concurrency: Int,
         tempDir: File,
         outputFile: File,
-        onProgress: (doneSeg: Int, totalSeg: Int, bytes: Long, speed: Long, status: DownloadStatus) -> Unit
+        onProgress: (doneSeg: Int, totalSeg: Int, bytes: Long, speed: Long, status: DownloadStatus) -> Unit,
+        visited: Set<String> = emptySet(),
+        depth: Int = 0
     ): Long = coroutineScope {
         val req = RequestContext.request(candidate.url, candidate, ua)
         val playlistBody = RequestContext.client(candidate).newCall(req).execute().use { resp ->
@@ -361,9 +363,26 @@ object DownloadEngine {
                     text(R.string.download_error_hls_empty)
                 )
             val resolved = URI(candidate.url).resolve(subUrl).toString()
+
+            when (HlsPlaylistGuard.validate(candidate.url, resolved, visited, depth)) {
+                HlsGuardError.CYCLE -> throw LocalizedException(
+                    text(R.string.download_error_hls_cycle)
+                )
+                HlsGuardError.TOO_DEEP -> throw LocalizedException(
+                    text(R.string.download_error_hls_too_deep)
+                )
+                null -> Unit
+            }
+
             return@coroutineScope downloadHlsAndMerge(
-                candidate.copy(url = resolved),
-                ua, concurrency, tempDir, outputFile, onProgress
+                candidate = candidate.copy(url = resolved),
+                ua = ua,
+                concurrency = concurrency,
+                tempDir = tempDir,
+                outputFile = outputFile,
+                onProgress = onProgress,
+                visited = visited + candidate.url,
+                depth = depth + 1
             )
         }
 
