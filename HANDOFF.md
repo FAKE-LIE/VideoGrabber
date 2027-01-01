@@ -10,21 +10,25 @@
 - 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`、`feature/glass-ui`、`feature/theme-center`、`feature/douyin-xhs`、`feature/donate`
 - 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`、`59a8bdf Merge branch 'feature/glass-ui' into FAKE`、`88b6584 Merge branch 'feature/theme-center' into FAKE`、`c571728 Merge branch 'feature/douyin-xhs' into FAKE`、`5e053a6 Merge branch 'feature/donate' into FAKE`
 - 远端分支：`origin/FAKE`
-- 分支基线：`92d89da`（`feature/donate` 的基线；历史合并基线 `b9d5744`，未打 Tag、未发版）
-- 当前代码提交：`5e053a6 Merge branch 'feature/donate' into FAKE`
-- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui、theme-center、douyin-xhs、donate 已完成并合并到 FAKE**
-- 已按用户要求合并到 `FAKE`；未创建 PR、未打 Tag、未发版；本次未改 README，README 保留此前用户要求的免责声明更新。
+- 当前正式版：`v2.3.2` / versionCode `14`
+- 正式发布 Tag：`v2.3.2`（annotated）→ `8220c75 release: prepare v2.3.2`
+- GitHub Release：`https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.3.2`（Latest）
+- 当前代码提交（Tag 指向）：`8220c75 release: prepare v2.3.2`
+- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui、theme-center、douyin-xhs、donate 已完成并合并；正式稳定版 v2.3.2 已发布**
+- 已按用户授权发布 `v2.3.2`：创建 annotated Tag、公开 GitHub Release、更新 README、release-notes、CHANGELOG 和第三方声明；未创建 PR，未改动旧 Tag/Release。
+- GitHub Actions 发布运行：`53161092041`（标签 `v2.3.2`，build + release 成功）。
 - 真机验收：`donate` 已由用户确认通过。
 - 当前全量单元测试：Debug 103 个、Release 103 个，全部通过，0 失败。
-- 当前已交付 APK：
-  - `VideoGrabber-v2.3.1-donate-debug-arm64-v8a.apk`
-    - SHA-256：`7a2e8e2d783c7062fe7cbf28eed1ff17b0f340e9cdedd49440bfec7dbf037f59`
-  - `VideoGrabber-v2.3.1-donate-debug-armeabi-v7a.apk`
-    - SHA-256：`4f2cd7ec03ea4dfbb6f72d3aa564d418cb361e2f7bdd50374ff862fac8bd2e31`
-- 当前测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-donate-5步测试清单.md`
-- 赞赏码原始 PNG：`app/src/main/assets/donate_qr.png`
-  - 1110×1110，171,574 字节，SHA-256：`27a1c19b608a7ab5ae2c7518d2c656fef9117c78b68070b18876c7328e02742b`
-- 包名：`com.videograbber.app.debug`；版本：2.3.1 / 13。
+- 正式 Release 资产：
+  - `VideoGrabber-v2.3.2-arm64-v8a-zh-CN.apk`
+    - 67,422,589 字节，SHA-256：`2983ba646d0e16221cc5a4ec342147f3846d3167a9ce8f80f76e93e6a7e52fce`
+  - `VideoGrabber-v2.3.2-armeabi-v7a-zh-CN.apk`
+    - 60,769,455 字节，SHA-256：`c76797f3011058e8ce272467e5bfe6817372fc021a3d7d591d458f787f4809e4`
+  - `update-metadata.json`
+    - schemaVersion 1 / versionCode 14 / versionName 2.3.2；包含 `zh-CN` 与 `en`
+- README 已按 Release 实际资产的大小和 SHA-256 更新；两个包均为官方签名、Release 构建、非 Debug。
+- 赞赏码原始 PNG 仍为 `app/src/main/assets/donate_qr.png`（1110×1110，SHA-256 `27a1c19b608a7ab5ae2c7518d2c656fef9117c78b68070b18876c7328e02742b`）。
+- 包名：`com.videograbber.app`；版本：2.3.2 / 14（Debug 使用 `.debug` 包名后缀）。
 
 ## 已完成
 
