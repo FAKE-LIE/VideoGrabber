@@ -6,18 +6,18 @@ import org.junit.Test
 class FloatingCapsuleBottomBarTest {
 
     @Test
-    fun fingerPositionMapsToTheBarPositionUnderTheFinger() {
-        assertEquals(0f, navDragPositionForX(50f, 100f, 3), 0.001f)
-        assertEquals(1f, navDragPositionForX(150f, 100f, 3), 0.001f)
-        assertEquals(2f, navDragPositionForX(250f, 100f, 3), 0.001f)
-        assertEquals(3f, navDragPositionForX(350f, 100f, 3), 0.001f)
+    fun blockCenterFollowsFingerOneToOne() {
+        assertEquals(50f, navDragCenterForX(50f, 100f, 400f), 0.001f)
+        assertEquals(150f, navDragCenterForX(150f, 100f, 400f), 0.001f)
+        assertEquals(250f, navDragCenterForX(250f, 100f, 400f), 0.001f)
+        assertEquals(350f, navDragCenterForX(350f, 100f, 400f), 0.001f)
     }
 
     @Test
-    fun fingerPositionIsClampedToBarEnds() {
-        assertEquals(0f, navDragPositionForX(-40f, 100f, 3), 0.001f)
-        assertEquals(3f, navDragPositionForX(900f, 100f, 3), 0.001f)
-        assertEquals(0f, navDragPositionForX(50f, 100f, 0), 0.001f)
+    fun blockCenterIsClampedOnlyAtBarEnds() {
+        assertEquals(50f, navDragCenterForX(-40f, 100f, 400f), 0.001f)
+        assertEquals(350f, navDragCenterForX(900f, 100f, 400f), 0.001f)
+        assertEquals(50f, navDragCenterForX(50f, 100f, 100f), 0.001f)
     }
 
     @Test

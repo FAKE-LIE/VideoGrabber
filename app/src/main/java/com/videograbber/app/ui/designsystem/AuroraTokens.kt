@@ -78,10 +78,6 @@ object AuroraMotion {
         dampingRatio = 0.52f,
         stiffness = 260f,
     )
-    val NavDrag: SpringSpec<Float> = spring(
-        dampingRatio = 0.90f,
-        stiffness = 1000f,
-    )
     val NavPress: SpringSpec<Float> = spring(
         dampingRatio = 0.62f,
         stiffness = 720f,
