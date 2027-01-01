@@ -1,6 +1,5 @@
 package com.videograbber.app.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,8 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -43,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import com.videograbber.app.BuildConfig
 import com.videograbber.app.R
 import com.videograbber.app.data.AppSettings
-import com.videograbber.app.data.update.AppUpdateDownloadState
 import com.videograbber.app.ui.AppUpdateUiState
 import com.videograbber.app.ui.MainUiState
 
@@ -52,7 +48,6 @@ import com.videograbber.app.ui.MainUiState
 fun SettingsFullScreenHost(
     route: SettingsRouteState,
     state: MainUiState,
-    snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onOpenDetail: (SettingsDetail) -> Unit,
     onUpdateSettings: (AppSettings) -> Unit,
@@ -69,10 +64,6 @@ fun SettingsFullScreenHost(
     onCancelDownload: () -> Unit,
     onInstallUpdate: () -> Unit,
 ) {
-    BackHandler(enabled = true) {
-        onBack()
-    }
-
     val settings = state.settings
     val detail = route.detail
     val category = route.category
@@ -87,9 +78,6 @@ fun SettingsFullScreenHost(
             .fillMaxSize()
             .imePadding(),
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = {
-            SnackbarHost(snackbarHostState)
-        },
         topBar = {
             TopAppBar(
                 navigationIcon = {
@@ -132,7 +120,6 @@ fun SettingsFullScreenHost(
                         currentLanguage = settings.language,
                         onSelect = { language ->
                             onUpdateSettings(settings.copy(language = language))
-                            onBack()
                         }
                     )
 
