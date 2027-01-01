@@ -29,6 +29,12 @@ android {
         }
     }
 
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     signingConfigs {
         create("release") {
             val ks = System.getenv("KEYSTORE_FILE")
@@ -75,6 +81,11 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 dependencies {
@@ -105,4 +116,8 @@ dependencies {
     val youtubeDlVersion = "0.18.1"
     implementation("io.github.junkfood02.youtubedl-android:library:$youtubeDlVersion")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:$youtubeDlVersion")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

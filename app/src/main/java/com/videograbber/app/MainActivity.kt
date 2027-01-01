@@ -1,6 +1,7 @@
 package com.videograbber.app
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -50,12 +51,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.videograbber.app.R
 import com.videograbber.app.data.AppStorage
 import com.videograbber.app.data.ThemeMode
+import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.ui.MainViewModel
 import com.videograbber.app.ui.components.FloatingGlassBottomBar
 import com.videograbber.app.ui.components.FloatingGlassBottomBarDefaults
@@ -67,16 +72,26 @@ import com.videograbber.app.ui.screens.HomeScreen
 import com.videograbber.app.ui.screens.SettingsScreen
 import com.videograbber.app.ui.screens.SnifferScreen
 import com.videograbber.app.ui.theme.VideoGrabberTheme
+import com.videograbber.app.i18n.AppLanguageManager
+import com.videograbber.app.i18n.resolve
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 
 class MainActivity : ComponentActivity() {
     private var incomingSharedText by mutableStateOf<String?>(null)
 
+    override fun attachBaseContext(newBase: Context) {
+        val language = AppStorage(newBase).loadSettings().language
+        super.attachBaseContext(
+            AppLanguageManager.applyLanguage(newBase, language)
+        )
+    }
+
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         applyStartupTheme()
         super.onCreate(savedInstanceState)
+        DownloadEngine.ensureNotificationChannel(applicationContext)
         enableEdgeToEdge()
         readShareIntent(intent)
 
@@ -89,6 +104,7 @@ class MainActivity : ComponentActivity() {
             var currentTab by rememberSaveable { mutableIntStateOf(0) }
             var showSniffer by rememberSaveable { mutableStateOf(false) }
             var settingsDialogVisible by remember { mutableStateOf(false) }
+            var appliedLanguage by remember { mutableStateOf(state.settings.language) }
             val density = LocalDensity.current
             val layoutDirection = LocalLayoutDirection.current
             val navigationBarBottom = with(density) {
@@ -97,9 +113,17 @@ class MainActivity : ComponentActivity() {
             val bottomContentPadding =
                 navigationBarBottom + FloatingGlassBottomBarDefaults.ContentClearance
 
+            LaunchedEffect(state.settings.language) {
+                if (state.settings.language != appliedLanguage) {
+                    appliedLanguage = state.settings.language
+                    recreate()
+                }
+            }
+
             val notifLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission()
             ) { }
+            val toastContext = LocalContext.current
 
             LaunchedEffect(Unit) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -108,7 +132,7 @@ class MainActivity : ComponentActivity() {
                     notifLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 }
                 vm.toast.collect { msg ->
-                    snackbarHostState.showSnackbar(msg)
+                    snackbarHostState.showSnackbar(msg.resolve(toastContext))
                 }
             }
 
@@ -127,14 +151,12 @@ class MainActivity : ComponentActivity() {
                 showSniffer = false
             }
 
-            val tabs = remember {
-                listOf(
-                    FloatingGlassTab("首页 / Home", Icons.Rounded.Home),
-                    FloatingGlassTab("下载 / Download", Icons.Rounded.Download),
-                    FloatingGlassTab("历史 / History", Icons.Rounded.History),
-                    FloatingGlassTab("设置 / Settings", Icons.Rounded.Settings)
-                )
-            }
+            val tabs = listOf(
+                FloatingGlassTab(stringResource(R.string.nav_home), Icons.Rounded.Home),
+                FloatingGlassTab(stringResource(R.string.nav_download), Icons.Rounded.Download),
+                FloatingGlassTab(stringResource(R.string.nav_history), Icons.Rounded.History),
+                FloatingGlassTab(stringResource(R.string.nav_settings), Icons.Rounded.Settings)
+            )
 
             VideoGrabberTheme(themeMode = state.settings.themeMode) {
                 Scaffold(
@@ -156,7 +178,7 @@ class MainActivity : ComponentActivity() {
                                     IconButton(onClick = { showSniffer = false }) {
                                         Icon(
                                             Icons.AutoMirrored.Rounded.ArrowBack,
-                                            contentDescription = "返回 / Back"
+                                            contentDescription = stringResource(R.string.action_back)
                                         )
                                     }
                                 }
@@ -165,11 +187,11 @@ class MainActivity : ComponentActivity() {
                                 if (showSniffer) {
                                     Column {
                                         Text(
-                                            "网页嗅探 / Web Sniff",
+                                            stringResource(R.string.web_sniffer_title),
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            "内置网页嗅探器 / Built-in Web Sniffer",
+                                            stringResource(R.string.web_sniffer_subtitle),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -177,11 +199,14 @@ class MainActivity : ComponentActivity() {
                                 } else {
                                     Column {
                                         Text(
-                                            "原视频助手",
+                                            stringResource(R.string.app_name),
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            "v${BuildConfig.VERSION_NAME} · 全中文多平台版",
+                                            stringResource(
+                                                R.string.app_subtitle,
+                                                BuildConfig.VERSION_NAME
+                                            ),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -209,13 +234,17 @@ class MainActivity : ComponentActivity() {
                                             ) {
                                                 Icon(
                                                     Icons.Rounded.TravelExplore,
-                                                    contentDescription = "网页嗅探 / Web Sniff"
+                                                    contentDescription = stringResource(
+                                                        R.string.web_sniffer_title
+                                                    )
                                                 )
                                             }
                                         } else {
                                             Icon(
                                                 Icons.Rounded.TravelExplore,
-                                                contentDescription = "网页嗅探 / Web Sniff"
+                                                contentDescription = stringResource(
+                                                    R.string.web_sniffer_title
+                                                )
                                             )
                                         }
                                     }

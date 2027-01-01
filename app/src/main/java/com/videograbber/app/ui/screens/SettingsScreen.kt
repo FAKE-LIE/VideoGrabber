@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -55,19 +56,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.videograbber.app.BuildConfig
+import com.videograbber.app.R
 import com.videograbber.app.RuntimeLogDialog
+import com.videograbber.app.data.AppLanguage
 import com.videograbber.app.data.AppSettings
 import com.videograbber.app.data.EngineMode
 import com.videograbber.app.data.PreferredQuality
 import com.videograbber.app.data.ThemeMode
 import com.videograbber.app.data.XGifMode
 import com.videograbber.app.data.YtDlpStatus
+import com.videograbber.app.i18n.UiText
+import com.videograbber.app.i18n.asString
 import com.videograbber.app.ui.MainUiState
 import com.videograbber.app.ui.components.VideoGrabberAlertDialog
 
@@ -77,6 +84,7 @@ private enum class SettingsDialogType {
     DOWNLOAD,
     EXTRACTION,
     COOKIE,
+    LANGUAGE,
     LOGS,
     ABOUT
 }
@@ -132,12 +140,12 @@ fun SettingsScreen(
                 )
                 Column {
                     Text(
-                        text = "设置 / Settings",
+                        text = stringResource(R.string.settings_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "按功能分类管理应用设置 / Manage app settings by category",
+                        text = stringResource(R.string.settings_subtitle),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -146,33 +154,39 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsSection(title = "外观设置 / Appearance") {
+            SettingsSection(title = stringResource(R.string.settings_appearance)) {
                 SettingsEntryRow(
                     icon = Icons.Rounded.Palette,
-                    title = "主题模式 / Theme Mode",
-                    summary = settings.themeMode.label,
+                    title = stringResource(R.string.settings_theme_entry),
+                    summary = stringResource(settings.themeMode.labelRes),
                     onClick = { openDialog = SettingsDialogType.THEME }
+                )
+                SettingsEntryRow(
+                    icon = Icons.Rounded.Language,
+                    title = stringResource(R.string.settings_language_entry),
+                    summary = stringResource(settings.language.labelRes),
+                    onClick = { openDialog = SettingsDialogType.LANGUAGE }
                 )
             }
         }
 
         item {
-            SettingsSection(title = "下载设置 / Download") {
+            SettingsSection(title = stringResource(R.string.settings_download_section)) {
                 SettingsEntryRow(
                     icon = Icons.Rounded.Download,
-                    title = "下载相关配置 / Download Preferences",
-                    summary = "Wi-Fi 下载限制与 M3U8 并发数 / Wi-Fi limit & M3U8 concurrency",
+                    title = stringResource(R.string.settings_download_entry),
+                    summary = stringResource(R.string.settings_download_summary),
                     onClick = { openDialog = SettingsDialogType.DOWNLOAD }
                 )
             }
         }
 
         item {
-            SettingsSection(title = "解析设置 / Extraction") {
+            SettingsSection(title = stringResource(R.string.settings_extraction_section)) {
                 SettingsEntryRow(
                     icon = Icons.Rounded.Tune,
-                    title = "解析引擎与画质 / Engine & Quality",
-                    summary = "解析策略、画质、GIF 与 yt-dlp 更新 / Engine, quality, GIF & yt-dlp",
+                    title = stringResource(R.string.settings_extraction_entry),
+                    summary = stringResource(R.string.settings_extraction_summary),
                     onClick = { openDialog = SettingsDialogType.EXTRACTION }
                 )
                 HorizontalDivider(
@@ -181,41 +195,45 @@ fun SettingsScreen(
                 )
                 SettingsEntryRow(
                     icon = Icons.Rounded.TravelExplore,
-                    title = "网页嗅探 / Web Sniffer",
-                    summary = "打开内置网页嗅探器 / Open the built-in web sniffer",
+                    title = stringResource(R.string.settings_web_sniffer_entry),
+                    summary = stringResource(R.string.settings_web_sniffer_summary),
                     onClick = onOpenSniffer
                 )
             }
         }
 
         item {
-            SettingsSection(title = "Cookie 设置 / Cookie") {
+            SettingsSection(title = stringResource(R.string.settings_cookie_section)) {
                 SettingsEntryRow(
                     icon = Icons.Rounded.Cookie,
-                    title = "Cookie 管理与同步 / Cookie Management & Sync",
-                    summary = "GitHub Token、Cookie 加密保存与同步 / GitHub token, encrypted cookies & sync",
+                    title = stringResource(R.string.settings_cookie_entry),
+                    summary = stringResource(R.string.settings_cookie_summary),
                     onClick = { openDialog = SettingsDialogType.COOKIE }
                 )
             }
         }
 
         item {
-            SettingsSection(title = "日志管理 / Logs") {
+            SettingsSection(title = stringResource(R.string.settings_logs_section)) {
                 SettingsEntryRow(
                     icon = Icons.AutoMirrored.Rounded.Article,
-                    title = "运行日志 / Runtime Logs",
-                    summary = "查看解析、下载与引擎更新记录 / View extraction, download & engine update logs",
+                    title = stringResource(R.string.settings_logs_entry),
+                    summary = stringResource(R.string.settings_logs_summary),
                     onClick = { openDialog = SettingsDialogType.LOGS }
                 )
             }
         }
 
         item {
-            SettingsSection(title = "关于应用 / About") {
+            SettingsSection(title = stringResource(R.string.settings_about_section)) {
                 SettingsEntryRow(
                     icon = Icons.Rounded.Info,
-                    title = "版本信息与声明 / Version & License",
-                    summary = "版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · 仓库、协议与免责声明 / Repository, license & disclaimer",
+                    title = stringResource(R.string.settings_about_entry),
+                    summary = stringResource(
+                        R.string.settings_about_summary,
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.VERSION_CODE
+                    ),
                     onClick = { openDialog = SettingsDialogType.ABOUT }
                 )
             }
@@ -230,6 +248,15 @@ fun SettingsScreen(
             snackbarHostState = snackbarHostState,
             onSelect = { mode ->
                 onUpdateSettings(settings.copy(themeMode = mode))
+            },
+            onDismiss = { openDialog = SettingsDialogType.NONE }
+        )
+
+        SettingsDialogType.LANGUAGE -> LanguageDialog(
+            currentLanguage = settings.language,
+            snackbarHostState = snackbarHostState,
+            onSelect = { language ->
+                onUpdateSettings(settings.copy(language = language))
             },
             onDismiss = { openDialog = SettingsDialogType.NONE }
         )
@@ -361,7 +388,7 @@ private fun ThemeModeDialog(
         snackbarHostState = snackbarHostState,
         title = {
             Text(
-                text = "主题模式 / Theme Mode",
+                text = stringResource(R.string.settings_theme_entry),
                 fontWeight = FontWeight.Bold
             )
         },
@@ -385,11 +412,11 @@ private fun ThemeModeDialog(
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = mode.label,
+                                text = stringResource(mode.labelRes),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Text(
-                                text = mode.desc,
+                                text = stringResource(mode.descRes),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -400,7 +427,62 @@ private fun ThemeModeDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("关闭 / Close")
+                Text(stringResource(R.string.action_close))
+            }
+        }
+    )
+}
+
+@Composable
+private fun LanguageDialog(
+    currentLanguage: AppLanguage,
+    snackbarHostState: SnackbarHostState,
+    onSelect: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    VideoGrabberAlertDialog(
+        onDismissRequest = onDismiss,
+        snackbarHostState = snackbarHostState,
+        title = {
+            Text(
+                text = stringResource(R.string.settings_language_entry),
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_language_dialog_desc),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                AppLanguage.entries.forEach { language ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onSelect(language)
+                                onDismiss()
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = currentLanguage == language,
+                            onClick = null
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(language.labelRes),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
             }
         }
     )
@@ -421,7 +503,7 @@ private fun DownloadSettingsDialog(
         snackbarHostState = snackbarHostState,
         title = {
             Text(
-                text = "下载设置 / Download Settings",
+                text = stringResource(R.string.settings_download_settings_title),
                 fontWeight = FontWeight.Bold
             )
         },
@@ -431,14 +513,14 @@ private fun DownloadSettingsDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 SettingsSwitchRow(
-                    title = "仅在 Wi-Fi 下下载 / Wi-Fi Only",
-                    description = "防止消耗移动流量 / Avoid mobile data usage",
+                    title = stringResource(R.string.settings_wifi_only),
+                    description = stringResource(R.string.settings_wifi_only_desc),
                     checked = wifiOnly,
                     onCheckedChange = { wifiOnly = it }
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "M3U8 分片并发数 / HLS Concurrency",
+                        text = stringResource(R.string.settings_hls_concurrency),
                         style = MaterialTheme.typography.labelLarge
                     )
                     Row(
@@ -449,7 +531,15 @@ private fun DownloadSettingsDialog(
                             FilterChip(
                                 selected = concurrency == n,
                                 onClick = { concurrency = n },
-                                label = { Text("$n 线程 / threads") }
+                                label = {
+                                    Text(
+                                        pluralStringResource(
+                                            R.plurals.settings_threads,
+                                            n,
+                                            n
+                                        )
+                                    )
+                                }
                             )
                         }
                     }
@@ -467,12 +557,12 @@ private fun DownloadSettingsDialog(
                     )
                 }
             ) {
-                Text("保存 / Save")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消 / Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -497,7 +587,7 @@ private fun ExtractionSettingsDialog(
         snackbarHostState = snackbarHostState,
         title = {
             Text(
-                text = "解析设置 / Extraction Settings",
+                text = stringResource(R.string.settings_extraction_settings_title),
                 fontWeight = FontWeight.Bold
             )
         },
@@ -508,7 +598,7 @@ private fun ExtractionSettingsDialog(
             ) {
                 Column {
                     Text(
-                        text = "解析引擎策略 / Extraction Engine",
+                        text = stringResource(R.string.settings_extraction_engine),
                         style = MaterialTheme.typography.labelLarge
                     )
                     Row(
@@ -519,12 +609,17 @@ private fun ExtractionSettingsDialog(
                             FilterChip(
                                 selected = engineMode == mode,
                                 onClick = { engineMode = mode },
-                                label = { Text(mode.label, fontSize = 12.sp) }
+                                label = {
+                                    Text(
+                                        text = stringResource(mode.labelRes),
+                                        fontSize = 12.sp
+                                    )
+                                }
                             )
                         }
                     }
                     Text(
-                        text = engineMode.desc,
+                        text = stringResource(engineMode.descRes),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -532,7 +627,7 @@ private fun ExtractionSettingsDialog(
 
                 Column {
                     Text(
-                        text = "默认优先画质（yt-dlp）/ Preferred Quality",
+                        text = stringResource(R.string.settings_preferred_quality),
                         style = MaterialTheme.typography.labelLarge
                     )
                     Row(
@@ -543,7 +638,12 @@ private fun ExtractionSettingsDialog(
                             FilterChip(
                                 selected = preferredQuality == quality,
                                 onClick = { preferredQuality = quality },
-                                label = { Text(quality.label, fontSize = 12.sp) }
+                                label = {
+                                    Text(
+                                        text = stringResource(quality.labelRes),
+                                        fontSize = 12.sp
+                                    )
+                                }
                             )
                         }
                     }
@@ -551,7 +651,7 @@ private fun ExtractionSettingsDialog(
 
                 Column {
                     Text(
-                        text = "X 平台 GIF 动图保存方式 / X GIF Mode",
+                        text = stringResource(R.string.settings_xgif_mode),
                         style = MaterialTheme.typography.labelLarge
                     )
                     Row(
@@ -562,15 +662,20 @@ private fun ExtractionSettingsDialog(
                             FilterChip(
                                 selected = xGifMode == mode,
                                 onClick = { xGifMode = mode },
-                                label = { Text(mode.label, fontSize = 11.sp) }
+                                label = {
+                                    Text(
+                                        text = stringResource(mode.labelRes),
+                                        fontSize = 11.sp
+                                    )
+                                }
                             )
                         }
                     }
                 }
 
                 SettingsSwitchRow(
-                    title = "使用桌面浏览器标识 / Desktop User-Agent",
-                    description = "部分站点桌面端会返回更高画质 / Some sites offer better quality on desktop",
+                    title = stringResource(R.string.settings_desktop_ua),
+                    description = stringResource(R.string.settings_desktop_ua_desc),
                     checked = desktopUa,
                     onCheckedChange = { desktopUa = it }
                 )
@@ -581,11 +686,11 @@ private fun ExtractionSettingsDialog(
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "yt-dlp 核心引擎 / yt-dlp Engine",
+                        text = stringResource(R.string.settings_ytdlp_engine),
                         style = MaterialTheme.typography.labelLarge
                     )
                     Text(
-                        text = ytDlpStatus.message,
+                        text = ytDlpStatus.message.asString(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -600,7 +705,7 @@ private fun ExtractionSettingsDialog(
                                 strokeWidth = 2.dp
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("正在更新 yt-dlp... / Updating yt-dlp...")
+                            Text(stringResource(R.string.settings_ytdlp_updating))
                         } else {
                             Icon(
                                 Icons.Rounded.SystemUpdate,
@@ -608,7 +713,7 @@ private fun ExtractionSettingsDialog(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("在线检查并更新 yt-dlp / Check & Update")
+                            Text(stringResource(R.string.settings_ytdlp_update))
                         }
                     }
                 }
@@ -627,12 +732,12 @@ private fun ExtractionSettingsDialog(
                     )
                 }
             ) {
-                Text("保存 / Save")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消 / Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -643,7 +748,7 @@ private fun CookieSettingsDialog(
     tokenSaved: Boolean,
     cookiesSaved: Boolean,
     busy: Boolean,
-    connectionMessage: String,
+    connectionMessage: UiText,
     lastUpdatedAt: Long?,
     snackbarHostState: SnackbarHostState,
     onSaveToken: (String) -> Unit,
@@ -668,7 +773,7 @@ private fun CookieSettingsDialog(
         snackbarHostState = snackbarHostState,
         title = {
             Text(
-                text = "GitHub Cookie 管理 / GitHub Cookie Management",
+                text = stringResource(R.string.settings_cookie_title),
                 fontWeight = FontWeight.Bold
             )
         },
@@ -682,14 +787,14 @@ private fun CookieSettingsDialog(
                         uriHandler.openUri("https://github.com/FAKE-LIE/cookie-converter")
                     }
                 ) {
-                    Text("不知道怎么提取？点这里！ / Need help extracting? Click here!")
+                    Text(stringResource(R.string.settings_cookie_help))
                 }
 
                 Text(
                     text = if (tokenSaved) {
-                        "Token 状态：已加密保存 / Token: Saved securely"
+                        stringResource(R.string.settings_token_saved)
                     } else {
-                        "Token 状态：尚未保存 / Token: Not saved"
+                        stringResource(R.string.settings_token_not_saved)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -699,8 +804,8 @@ private fun CookieSettingsDialog(
                     value = githubToken,
                     onValueChange = { githubToken = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("GitHub Fine-grained Token") },
-                    placeholder = { Text("粘贴只读 Token / Paste read-only Token") },
+                    label = { Text(stringResource(R.string.settings_token_field_label)) },
+                    placeholder = { Text(stringResource(R.string.settings_token_placeholder)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     enabled = !busy
@@ -714,7 +819,7 @@ private fun CookieSettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy && githubToken.isNotBlank()
                 ) {
-                    Text("安全保存 Token / Save Token Securely")
+                    Text(stringResource(R.string.settings_token_save))
                 }
 
                 OutlinedButton(
@@ -722,7 +827,7 @@ private fun CookieSettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy && tokenSaved
                 ) {
-                    Text("删除已保存 Token / Delete Saved Token")
+                    Text(stringResource(R.string.settings_token_delete))
                 }
 
                 HorizontalDivider(
@@ -730,7 +835,10 @@ private fun CookieSettingsDialog(
                 )
 
                 Text(
-                    text = "连接状态：$connectionMessage",
+                    text = stringResource(
+                        R.string.settings_connection_status,
+                        connectionMessage.asString()
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -740,7 +848,7 @@ private fun CookieSettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy && tokenSaved
                 ) {
-                    Text("测试 GitHub 连接 / Test GitHub Connection")
+                    Text(stringResource(R.string.settings_test_connection))
                 }
 
                 HorizontalDivider(
@@ -749,9 +857,9 @@ private fun CookieSettingsDialog(
 
                 Text(
                     text = if (cookiesSaved) {
-                        "本地 Cookie：已加密保存 / Local Cookies: Saved securely"
+                        stringResource(R.string.settings_local_cookie_saved)
                     } else {
-                        "本地 Cookie：尚未保存 / Local Cookies: Not saved"
+                        stringResource(R.string.settings_local_cookie_not_saved)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -759,7 +867,10 @@ private fun CookieSettingsDialog(
 
                 if (formattedCookieTime != null) {
                     Text(
-                        text = "本次更新成功时间：$formattedCookieTime / Last successful update: $formattedCookieTime",
+                        text = stringResource(
+                            R.string.settings_cookie_updated_at,
+                            formattedCookieTime
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -777,7 +888,7 @@ private fun CookieSettingsDialog(
                         )
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text("从 GitHub 更新 Cookie / Update Cookies")
+                    Text(stringResource(R.string.settings_update_cookie))
                 }
 
                 OutlinedButton(
@@ -785,11 +896,11 @@ private fun CookieSettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy && cookiesSaved
                 ) {
-                    Text("删除本地 Cookie / Delete Local Cookies")
+                    Text(stringResource(R.string.settings_delete_cookie))
                 }
 
                 Text(
-                    text = "Token 和 Cookie 会在本机加密保存。请勿将 Token 或 cookies.txt 分享给他人。/ Token and cookies are encrypted locally. Never share your Token or cookies.txt.",
+                    text = stringResource(R.string.settings_cookie_security),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -797,7 +908,7 @@ private fun CookieSettingsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("关闭 / Close")
+                Text(stringResource(R.string.action_close))
             }
         }
     )
@@ -845,7 +956,7 @@ private fun AboutDialog(
         snackbarHostState = snackbarHostState,
         title = {
             Text(
-                text = "关于应用 / About",
+                text = stringResource(R.string.settings_about_title),
                 fontWeight = FontWeight.Bold
             )
         },
@@ -855,24 +966,28 @@ private fun AboutDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "原视频助手 / VideoGrabber",
+                    text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "版本 / Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    text = stringResource(
+                        R.string.settings_about_version,
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.VERSION_CODE
+                    ),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = "开源仓库 / Repository: github.com/FAKE-LIE/VideoGrabber",
+                    text = stringResource(R.string.settings_about_repo),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = "开源协议 / License: GPL-3.0（集成 yt-dlp + FFmpeg）",
+                    text = stringResource(R.string.settings_about_license),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = "免责声明：仅用于保存公开可访问、已获授权的非加密媒体；严禁用于侵权、绕过 DRM 或破解加密内容。\n\nDisclaimer: Only use for authorized, publicly accessible, non-encrypted media. Never use for infringement, DRM circumvention or encrypted content.",
+                    text = stringResource(R.string.settings_about_disclaimer),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -882,13 +997,13 @@ private fun AboutDialog(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("打开 GitHub 仓库 / Open GitHub Repository")
+                    Text(stringResource(R.string.settings_about_open_repo))
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("关闭 / Close")
+                Text(stringResource(R.string.action_close))
             }
         }
     )

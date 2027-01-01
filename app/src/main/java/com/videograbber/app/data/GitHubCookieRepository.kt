@@ -3,6 +3,10 @@ package com.videograbber.app.data
 
 import android.content.Context
 import android.util.Base64
+import com.videograbber.app.R
+import com.videograbber.app.i18n.LocalizedException
+import com.videograbber.app.i18n.UiText
+import com.videograbber.app.i18n.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,7 +19,7 @@ import java.util.concurrent.TimeUnit
 
 data class GitHubConnectionResult(
     val success: Boolean,
-    val message: String
+    val message: UiText
 )
 
 class GitHubCookieRepository(context: Context) {
@@ -44,7 +48,7 @@ class GitHubCookieRepository(context: Context) {
             val token = readStoredToken()
                 ?: return@withContext GitHubConnectionResult(
                     false,
-                    "Token 不存在或无法读取"
+                    text(R.string.cookie_err_token_missing)
                 )
 
             try {
@@ -65,27 +69,32 @@ class GitHubCookieRepository(context: Context) {
                     val json = readResponseJson(response)
                         ?: return@withContext GitHubConnectionResult(
                             false,
-                            "GitHub 返回的数据格式异常"
+                            text(R.string.cookie_err_github_format)
                         )
 
                     if (!isCookieFile(json)) {
                         return@withContext GitHubConnectionResult(
                             false,
-                            "仓库中未找到有效的 cookies.txt 文件"
+                            text(R.string.cookie_err_cookie_file_not_found)
                         )
                     }
 
                     GitHubConnectionResult(
                         true,
-                        "GitHub 私有仓库连接成功"
+                        text(R.string.cookie_err_private_connected)
                     )
                 }
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: LocalizedException) {
+                GitHubConnectionResult(
+                    false,
+                    error.uiText
+                )
             } catch (error: Exception) {
                 GitHubConnectionResult(
                     false,
-                    "GitHub 连接失败，请检查网络和 Token"
+                    text(R.string.cookie_err_connection_failed)
                 )
             }
         }
@@ -103,17 +112,17 @@ class GitHubCookieRepository(context: Context) {
                 throw error
             } catch (error: GeneralSecurityException) {
                 return@withContext Result.failure(
-                    IOException("Token 解密失败，请重新保存 Token")
+                    LocalizedException(text(R.string.cookie_err_token_decrypt_failed))
                 )
             } catch (error: IOException) {
                 return@withContext Result.failure(
-                    IOException("Token 文件读取失败")
+                    LocalizedException(text(R.string.cookie_err_token_read_failed))
                 )
             }
 
             if (token.isNullOrBlank()) {
                 return@withContext Result.failure(
-                    IOException("尚未保存 GitHub Token")
+                    LocalizedException(text(R.string.cookie_err_token_not_saved))
                 )
             }
 
@@ -124,7 +133,7 @@ class GitHubCookieRepository(context: Context) {
 
                     if (!response.isSuccessful) {
                         return@withContext Result.failure(
-                            IOException(
+                            LocalizedException(
                                 httpErrorMessage(
                                     response.code,
                                     response.header("X-RateLimit-Remaining")
@@ -135,12 +144,12 @@ class GitHubCookieRepository(context: Context) {
 
                     val json = readResponseJson(response)
                         ?: return@withContext Result.failure(
-                            IOException("GitHub 返回的数据格式异常")
+                            LocalizedException(text(R.string.cookie_err_github_format))
                         )
 
                     if (!isCookieFile(json)) {
                         return@withContext Result.failure(
-                            IOException("未找到有效的 cookies.txt 文件")
+                            LocalizedException(text(R.string.cookie_err_local_file_not_found))
                         )
                     }
 
@@ -151,15 +160,13 @@ class GitHubCookieRepository(context: Context) {
                         expectedSize > MAX_COOKIE_SIZE
                     ) {
                         return@withContext Result.failure(
-                            IOException(
-                                "Cookie 文件为空、大小无效或超过 1 MiB 限制"
-                            )
+                            LocalizedException(text(R.string.cookie_err_file_invalid_size))
                         )
                     }
 
                     if (json.optString("encoding") != "base64") {
                         return@withContext Result.failure(
-                            IOException("GitHub 返回了不支持的文件编码")
+                            LocalizedException(text(R.string.cookie_err_unsupported_encoding))
                         )
                     }
 
@@ -167,7 +174,7 @@ class GitHubCookieRepository(context: Context) {
 
                     if (content.isBlank()) {
                         return@withContext Result.failure(
-                            IOException("Cookie 文件内容为空")
+                            LocalizedException(text(R.string.cookie_err_file_empty))
                         )
                     }
 
@@ -178,19 +185,19 @@ class GitHubCookieRepository(context: Context) {
                         )
                     } catch (error: IllegalArgumentException) {
                         return@withContext Result.failure(
-                            IOException("Cookie 文件 Base64 解码失败")
+                            LocalizedException(text(R.string.cookie_err_base64))
                         )
                     }
 
                     if (decoded.size.toLong() != expectedSize) {
                         return@withContext Result.failure(
-                            IOException("Cookie 文件大小校验失败")
+                            LocalizedException(text(R.string.cookie_err_size_mismatch))
                         )
                     }
 
                     if (!cookieStorage.isValidNetscapeCookieFile(decoded)) {
                         return@withContext Result.failure(
-                            IOException("Cookie 文件不是有效的 Netscape 格式")
+                            LocalizedException(text(R.string.cookie_err_not_netscape))
                         )
                     }
 
@@ -198,9 +205,11 @@ class GitHubCookieRepository(context: Context) {
                 }
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: LocalizedException) {
+                Result.failure(error)
             } catch (error: Exception) {
                 Result.failure(
-                    IOException("Cookie 下载失败，请检查网络和仓库权限")
+                    LocalizedException(text(R.string.cookie_err_download_failed))
                 )
             }
         }
@@ -228,17 +237,18 @@ class GitHubCookieRepository(context: Context) {
                 throw error
             } catch (error: IOException) {
                 Result.failure(
-                    IOException(
-                        error.message ?: "Cookie 文件保存失败"
+                    LocalizedException(
+                        error.message?.let { UiText.Raw(it) }
+                            ?: text(R.string.cookie_err_file_save_failed)
                     )
                 )
             } catch (error: GeneralSecurityException) {
                 Result.failure(
-                    IOException("Cookie 加密保存失败")
+                    LocalizedException(text(R.string.cookie_err_encrypt_save_failed))
                 )
             } catch (error: Exception) {
                 Result.failure(
-                    IOException("Cookie 保存过程中发生异常")
+                    LocalizedException(text(R.string.cookie_err_save_exception))
                 )
             }
         }
@@ -254,7 +264,7 @@ class GitHubCookieRepository(context: Context) {
                 throw error
             } catch (error: Exception) {
                 Result.failure(
-                    IOException("本地 Cookie 读取或解密失败")
+                    LocalizedException(text(R.string.cookie_err_local_read_decrypt))
                 )
             }
         }
@@ -271,7 +281,7 @@ class GitHubCookieRepository(context: Context) {
                 throw error
             } catch (error: Exception) {
                 Result.failure(
-                    IOException("Cookie 删除失败")
+                    LocalizedException(text(R.string.cookie_err_delete_failed))
                 )
             }
         }
@@ -311,7 +321,7 @@ class GitHubCookieRepository(context: Context) {
         val body = response.body ?: return null
 
         if (body.contentLength() > MAX_RESPONSE_SIZE) {
-            throw IOException("GitHub 响应内容超过安全限制")
+            throw LocalizedException(text(R.string.cookie_err_response_too_large))
         }
 
         val source = body.source()
@@ -319,7 +329,7 @@ class GitHubCookieRepository(context: Context) {
         source.request(MAX_RESPONSE_SIZE + 1L)
 
         if (source.buffer.size > MAX_RESPONSE_SIZE) {
-            throw IOException("GitHub 响应内容超过安全限制")
+            throw LocalizedException(text(R.string.cookie_err_response_too_large))
         }
 
         val text = source.readUtf8()
@@ -343,27 +353,27 @@ class GitHubCookieRepository(context: Context) {
     private fun httpErrorMessage(
         code: Int,
         remaining: String?
-    ): String {
+    ): UiText {
         return when (code) {
 
-            401 -> "Token 无效或已过期，请检查 Token"
+            401 -> text(R.string.cookie_err_token_invalid)
 
             403 -> {
                 if (remaining == "0") {
-                    "GitHub API 请求次数已达到限制，请稍后重试"
+                    text(R.string.cookie_err_api_rate_limit)
                 } else {
-                    "GitHub 拒绝访问，请检查 Token 的仓库选择和 Contents 读取权限"
+                    text(R.string.cookie_err_forbidden)
                 }
             }
 
-            404 -> "仓库或 cookies.txt 不存在，或 Token 无权访问"
+            404 -> text(R.string.cookie_err_not_found)
 
-            429 -> "GitHub 请求过于频繁，请稍后重试"
+            429 -> text(R.string.cookie_err_too_many_requests)
 
             in 500..599 ->
-                "GitHub 服务器暂时不可用，请稍后重试"
+                text(R.string.cookie_err_server_unavailable)
 
-            else -> "GitHub 请求失败，HTTP $code"
+            else -> text(R.string.cookie_err_http_code, code)
         }
     }
 

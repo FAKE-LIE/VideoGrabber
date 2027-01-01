@@ -24,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.videograbber.app.data.LogStore
@@ -40,23 +42,30 @@ fun RuntimeLogDialog(
     var entries by remember {
         mutableStateOf(LogStore.getAll(context))
     }
+    val emptyExport = stringResource(R.string.log_empty_export)
+    val shareSubject = stringResource(R.string.log_share_subject)
+    val shareChooser = stringResource(R.string.log_share_chooser)
 
     val exportText = entries
         .joinToString("\n") { it.formatted() }
-        .ifBlank { "暂无运行日志" }
+        .ifBlank { emptyExport }
 
     VideoGrabberAlertDialog(
         onDismissRequest = onDismiss,
         snackbarHostState = snackbarHostState,
         title = {
-            Text("运行日志")
+            Text(stringResource(R.string.settings_logs_entry))
         },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    "最近 ${entries.size} 条记录（最多保存 1000 条，仅存储在本机）",
+                    pluralStringResource(
+                        R.plurals.log_summary,
+                        entries.size,
+                        entries.size
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -70,7 +79,7 @@ fun RuntimeLogDialog(
                     if (entries.isEmpty()) {
                         item {
                             Text(
-                                "暂无运行日志。\n尝试进行一次解析、下载或 yt-dlp 更新后，这里就会出现记录。",
+                                stringResource(R.string.log_empty_detail),
                                 modifier = Modifier.padding(vertical = 16.dp),
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -102,7 +111,7 @@ fun RuntimeLogDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("关闭")
+                Text(stringResource(R.string.action_close))
             }
         },
         dismissButton = {
@@ -114,22 +123,22 @@ fun RuntimeLogDialog(
                         clipboard.setText(AnnotatedString(exportText))
                     }
                 ) {
-                    Text("复制")
+                    Text(stringResource(R.string.action_copy))
                 }
 
                 TextButton(
                     onClick = {
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "VideoGrabber 运行日志")
+                            putExtra(Intent.EXTRA_SUBJECT, shareSubject)
                             putExtra(Intent.EXTRA_TEXT, exportText)
                         }
                         context.startActivity(
-                            Intent.createChooser(intent, "分享运行日志")
+                            Intent.createChooser(intent, shareChooser)
                         )
                     }
                 ) {
-                    Text("分享")
+                    Text(stringResource(R.string.action_share))
                 }
 
                 TextButton(
@@ -138,7 +147,7 @@ fun RuntimeLogDialog(
                         entries = emptyList()
                     }
                 ) {
-                    Text("清空")
+                    Text(stringResource(R.string.action_clear))
                 }
             }
         }

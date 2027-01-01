@@ -14,6 +14,7 @@ import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.videograbber.app.R
 import com.videograbber.app.data.DownloadStatus
 import com.videograbber.app.data.DownloadTask
 import com.videograbber.app.data.MediaKind
@@ -21,6 +22,10 @@ import com.videograbber.app.data.VideoCandidate
 import com.videograbber.app.data.VideoStreamType
 import com.videograbber.app.extract.VideoExtractor
 import com.videograbber.app.extract.YtDlpEngine
+import com.videograbber.app.i18n.AppLanguageManager
+import com.videograbber.app.i18n.LocalizedException
+import com.videograbber.app.i18n.UiText
+import com.videograbber.app.i18n.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -34,6 +39,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.URI
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
@@ -43,14 +49,17 @@ object DownloadEngine {
 
     fun ensureNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val localized = AppLanguageManager.localizedContext(context)
             val ch = NotificationChannel(
                 CHANNEL_ID,
-                "媒体下载通知",
+                localized.getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "视频、GIF 动图、图片或音频保存完成时提醒"
+                description = localized.getString(
+                    R.string.notification_channel_description
+                )
             }
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val nm = localized.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(ch)
         }
     }
@@ -88,11 +97,15 @@ object DownloadEngine {
         var finalStreamType = task.candidate.streamType
 
         try {
-            val working = task.copy(status = DownloadStatus.DOWNLOADING, errorMessage = "", statusDetail = "")
+            val working = task.copy(
+                status = DownloadStatus.DOWNLOADING,
+                errorMessage = UiText.Raw(""),
+                statusDetail = UiText.Raw("")
+            )
             onUpdate(working)
 
             if (task.candidate.isEncrypted) {
-                throw IllegalStateException("该媒体受 DRM 或加密保护，本工具不提供解密功能")
+                throw LocalizedException(text(R.string.download_error_drm))
             }
 
             val finalBytes: Long = when {
@@ -104,8 +117,8 @@ object DownloadEngine {
                         candidate = task.candidate,
                         outputDir = outDir,
                         processId = task.id,
-                        onProgress = { pct, detail ->
-                            val st = if (detail.contains("合并")) DownloadStatus.MERGING else DownloadStatus.DOWNLOADING
+                        onProgress = { pct, detail, merging ->
+                            val st = if (merging) DownloadStatus.MERGING else DownloadStatus.DOWNLOADING
                             onUpdate(
                                 working.copy(
                                     status = st,
@@ -140,7 +153,7 @@ object DownloadEngine {
                                     downloadedBytes = bytes,
                                     totalBytes = total,
                                     speedBytesPerSec = speed,
-                                    statusDetail = "拉取动图原 MP4"
+                                    statusDetail = text(R.string.download_detail_fetch_mp4)
                                 )
                             )
                         }
@@ -150,7 +163,7 @@ object DownloadEngine {
                             status = DownloadStatus.CONVERTING,
                             speedBytesPerSec = 0L,
                             progressPercent = -1f,
-                            statusDetail = "FFmpeg 本地转换为真 GIF 中..."
+                            statusDetail = text(R.string.download_detail_converting_gif)
                         )
                     )
                     val gifFile = File(tempDir, task.fileName.substringBeforeLast(".") + ".gif")
@@ -204,7 +217,7 @@ object DownloadEngine {
 
             ensureActive()
             if (!tempFile.isFile || tempFile.length() <= 0L || finalBytes <= 0L) {
-                throw IllegalStateException("下载文件为空或未生成完整，请重试")
+                throw LocalizedException(text(R.string.download_error_not_complete))
             }
 
             val mimeType = finalStreamType.mimeType
@@ -215,9 +228,13 @@ object DownloadEngine {
                 mimeType = mimeType,
                 kind = finalStreamType.kind
             )
+            val localizedContext = AppLanguageManager.localizedContext(context)
             notifyFinished(
                 context,
-                "${finalStreamType.kind.label}保存完成",
+                localizedContext.getString(
+                    R.string.notification_download_complete,
+                    localizedContext.getString(finalStreamType.kind.labelRes)
+                ),
                 finalFileName,
                 task.id.hashCode()
             )
@@ -230,7 +247,7 @@ object DownloadEngine {
                 totalBytes = finalBytes,
                 speedBytesPerSec = 0L,
                 progressPercent = 100f,
-                statusDetail = "已保存到 $savedPath",
+                statusDetail = text(R.string.download_saved_to_path, savedPath),
                 savedUri = savedUri.toString(),
                 savedPath = savedPath,
                 finishedAt = System.currentTimeMillis()
@@ -243,7 +260,13 @@ object DownloadEngine {
             val failed = task.copy(
                 status = DownloadStatus.FAILED,
                 speedBytesPerSec = 0L,
-                errorMessage = e.message ?: "下载失败"
+                errorMessage = when (e) {
+                    is LocalizedException -> e.uiText
+                    else -> e.message
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { UiText.Raw(it) }
+                        ?: text(R.string.download_error_generic)
+                }
             )
             onUpdate(failed)
             failed
@@ -262,9 +285,13 @@ object DownloadEngine {
 
         RequestContext.client(candidate).newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) {
-                throw IllegalStateException("服务器返回 HTTP ${resp.code}")
+                throw LocalizedException(
+                    text(R.string.download_error_http, resp.code)
+                )
             }
-            val body = resp.body ?: throw IllegalStateException("响应内容为空")
+            val body = resp.body ?: throw LocalizedException(
+                text(R.string.download_error_empty_response)
+            )
             val total = body.contentLength().takeIf { it > 0 } ?: candidate.contentLength
             val input = body.byteStream()
             val downloaded = FileOutputStream(outputFile).use { out ->
@@ -290,7 +317,7 @@ object DownloadEngine {
                 downloadedBytes
             }
             if (downloaded <= 0L) {
-                throw IllegalStateException("服务器返回了空文件")
+                throw LocalizedException(text(R.string.download_error_empty_file))
             }
             downloaded
         }
@@ -306,23 +333,33 @@ object DownloadEngine {
     ): Long = coroutineScope {
         val req = RequestContext.request(candidate.url, candidate, ua)
         val playlistBody = RequestContext.client(candidate).newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IllegalStateException("M3U8 获取失败 HTTP ${resp.code}")
+            if (!resp.isSuccessful) {
+                throw LocalizedException(
+                    text(R.string.download_error_hls_http, resp.code)
+                )
+            }
             resp.body?.string().orEmpty()
         }
 
         if (!playlistBody.trimStart().startsWith("#EXTM3U")) {
-            throw IllegalStateException("服务器返回的内容不是有效的 M3U8 播放列表")
+            throw LocalizedException(
+                text(R.string.download_error_hls_invalid)
+            )
         }
 
         val lines = playlistBody.lines().map { it.trim() }.filter { it.isNotBlank() }
         if (lines.any { it.startsWith("#EXT-X-KEY:") && !it.contains("METHOD=NONE", true) }) {
-            throw IllegalStateException("检测到加密 M3U8 流，不支持解密或绕过保护")
+            throw LocalizedException(
+                text(R.string.download_error_hls_encrypted)
+            )
         }
 
         if (lines.any { it.startsWith("#EXT-X-STREAM-INF:") }) {
             val next = lines.indexOfFirst { it.startsWith("#EXT-X-STREAM-INF:") }
             val subUrl = lines.drop(next + 1).firstOrNull { !it.startsWith("#") }
-                ?: throw IllegalStateException("M3U8 列表为空")
+                ?: throw LocalizedException(
+                    text(R.string.download_error_hls_empty)
+                )
             val resolved = URI(candidate.url).resolve(subUrl).toString()
             return@coroutineScope downloadHlsAndMerge(
                 candidate.copy(url = resolved),
@@ -339,7 +376,11 @@ object DownloadEngine {
         lines.filter { !it.startsWith("#") }.forEach { seg ->
             segments.add(URI(candidate.url).resolve(seg).toString())
         }
-        if (segments.isEmpty()) throw IllegalStateException("未在 M3U8 中找到可下载的视频分片")
+        if (segments.isEmpty()) {
+            throw LocalizedException(
+                text(R.string.download_error_hls_no_segments)
+            )
+        }
 
         val segDir = File(tempDir, "segs").apply { mkdirs() }
         val totalSeg = segments.size
@@ -351,16 +392,32 @@ object DownloadEngine {
         val jobs = segments.mapIndexed { idx, segUrl ->
             async(Dispatchers.IO) {
                 semaphore.withPermit {
-                    val segFile = File(segDir, String.format("%06d.seg", idx))
+                    val segFile = File(
+                        segDir,
+                        String.format(Locale.US, "%06d.seg", idx)
+                    )
                     var lastErr: Exception? = null
                     for (attempt in 0 until 2) {
                         try {
                             val sReq = RequestContext.request(segUrl, candidate, ua)
                             RequestContext.client(candidate).newCall(sReq).execute().use { resp ->
-                                if (!resp.isSuccessful) throw IllegalStateException("分片 #$idx HTTP ${resp.code}")
+                                if (!resp.isSuccessful) {
+                                    throw LocalizedException(
+                                        text(
+                                            R.string.download_error_segment_http,
+                                            idx,
+                                            resp.code
+                                        )
+                                    )
+                                }
                                 val bytes = resp.body?.bytes() ?: ByteArray(0)
                                 if (bytes.isEmpty()) {
-                                    throw IllegalStateException("分片 #$idx 内容为空")
+                                    throw LocalizedException(
+                                        text(
+                                            R.string.download_error_segment_empty,
+                                            idx
+                                        )
+                                    )
                                 }
                                 segFile.writeBytes(bytes)
                                 val b = totalBytes.addAndGet(bytes.size.toLong())
@@ -401,7 +458,9 @@ object DownloadEngine {
             out.flush()
         }
         if (mergedSize <= 0L) {
-            throw IllegalStateException("HLS 分片合并结果为空")
+            throw LocalizedException(
+                text(R.string.download_error_hls_merge_empty)
+            )
         }
         mergedSize
     }
@@ -437,17 +496,23 @@ object DownloadEngine {
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(collection, values)
-                ?: throw IllegalStateException("无法写入系统媒体库（MediaStore）")
+                ?: throw LocalizedException(
+                    text(R.string.download_error_media_store_write)
+                )
             try {
                 resolver.openOutputStream(uri)?.use { out ->
                     FileInputStream(sourceFile).use { input -> input.copyTo(out) }
-                } ?: throw IllegalStateException("无法打开媒体库输出流")
+                } ?: throw LocalizedException(
+                    text(R.string.download_error_media_store_stream)
+                )
 
                 values.clear()
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 val updated = resolver.update(uri, values, null, null)
                 if (updated <= 0) {
-                    throw IllegalStateException("无法完成媒体库文件保存")
+                    throw LocalizedException(
+                        text(R.string.download_error_media_store_save)
+                    )
                 }
                 uri to "$folderDisplay/$fileName"
             } catch (e: Exception) {
@@ -474,10 +539,10 @@ object DownloadEngine {
     }
 
     fun formatSize(bytes: Long): String = when {
-        bytes < 0 -> "未知大小"
-        bytes >= 1024L * 1024L * 1024L -> String.format("%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
-        bytes >= 1024L * 1024L -> String.format("%.1f MB", bytes / (1024.0 * 1024.0))
-        bytes >= 1024L -> String.format("%.0f KB", bytes / 1024.0)
+        bytes < 0 -> "—"
+        bytes >= 1024L * 1024L * 1024L -> String.format(Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+        bytes >= 1024L * 1024L -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+        bytes >= 1024L -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
         else -> "$bytes B"
     }
 
@@ -486,7 +551,10 @@ object DownloadEngine {
         val h = sec / 3600
         val m = (sec % 3600) / 60
         val s = sec % 60
-        return if (h > 0) String.format("%d:%02d:%02d", h, m, s)
-        else String.format("%02d:%02d", m, s)
+        return if (h > 0) {
+            String.format(Locale.US, "%d:%02d:%02d", h, m, s)
+        } else {
+            String.format(Locale.US, "%02d:%02d", m, s)
+        }
     }
 }

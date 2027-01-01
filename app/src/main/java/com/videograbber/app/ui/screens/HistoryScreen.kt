@@ -28,12 +28,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.videograbber.app.R
 import com.videograbber.app.ui.MainUiState
+import com.videograbber.app.ui.localizedPlatformName
+import com.videograbber.app.ui.localizedMediaTitle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -69,19 +73,19 @@ fun HistoryScreen(
                 Spacer(Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "历史记录 / History",
+                        text = stringResource(R.string.history_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "点击记录可重新解析 / Tap a record to parse again",
+                        text = stringResource(R.string.history_subtitle),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (state.history.isNotEmpty()) {
                     TextButton(onClick = onClearHistory) {
-                        Text("清空 / Clear")
+                        Text(stringResource(R.string.action_clear))
                     }
                 }
             }
@@ -96,7 +100,7 @@ fun HistoryScreen(
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text(
-                        text = "暂无解析历史 / No parse history yet",
+                        text = stringResource(R.string.history_empty),
                         modifier = Modifier.padding(20.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -133,7 +137,7 @@ fun HistoryScreen(
                         ) {
                             if (item.platformName.isNotBlank()) {
                                 Text(
-                                    text = item.platformName,
+                                    text = localizedPlatformName(item.platformName),
                                     fontSize = 10.sp,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
@@ -145,7 +149,7 @@ fun HistoryScreen(
                                 )
                             }
                             Text(
-                                text = item.title,
+                                text = localizedMediaTitle(item.title),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 2,
@@ -163,7 +167,11 @@ fun HistoryScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "资源 / resources: ${item.count} · $formattedTime",
+                            text = stringResource(
+                                R.string.history_resource_line,
+                                item.count,
+                                formattedTime
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

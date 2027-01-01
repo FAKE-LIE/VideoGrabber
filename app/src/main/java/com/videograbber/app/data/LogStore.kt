@@ -2,6 +2,8 @@
 package com.videograbber.app.data
 
 import android.content.Context
+import com.videograbber.app.R
+import com.videograbber.app.i18n.AppLanguageManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -38,14 +40,19 @@ object LogStore {
         error: Throwable? = null
     ) {
         runCatching {
-            val safeMessage = redact(message)
+            val redactedMarker = AppLanguageManager
+                .localizedContext(context)
+                .getString(R.string.log_redacted)
+            val safeMessage = redact(message, redactedMarker)
             val details = if (error == null) {
                 safeMessage
             } else {
                 val causeText = generateSequence(error) { it.cause }
                     .take(6)
                     .map { cause ->
-                        val text = cause.message?.let(::redact).orEmpty()
+                        val text = cause.message
+                            ?.let { redact(it, redactedMarker) }
+                            .orEmpty()
                         if (text.isBlank()) cause.javaClass.simpleName
                         else "${cause.javaClass.simpleName}: $text"
                     }
@@ -108,7 +115,10 @@ object LogStore {
 
     fun exportText(context: Context): String =
         getAll(context).joinToString(separator = "\n") { it.formatted() }
-            .ifBlank { "暂无运行日志" }
+            .ifBlank {
+                AppLanguageManager.localizedContext(context)
+                    .getString(R.string.log_empty_export)
+            }
 
     @Synchronized
     fun clear(context: Context) {
@@ -128,11 +138,11 @@ object LogStore {
     private val bearerRegex = Regex("""(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{8,}""")
 
     // 用 lambda 拼接替换结果，避免 $ 引用写错导致崩溃
-    private fun redact(input: String): String {
-        var value = userInfoRegex.replace(input) { it.groupValues[1] + "[已隐藏]@" }
-        value = secretParamRegex.replace(value) { it.groupValues[1] + "[已隐藏]" }
-        value = secretHeaderRegex.replace(value) { it.groupValues[1] + it.groupValues[2] + "[已隐藏]" }
-        value = bearerRegex.replace(value) { it.groupValues[1] + "[已隐藏]" }
+    private fun redact(input: String, marker: String): String {
+        var value = userInfoRegex.replace(input) { it.groupValues[1] + "$marker@" }
+        value = secretParamRegex.replace(value) { it.groupValues[1] + marker }
+        value = secretHeaderRegex.replace(value) { it.groupValues[1] + it.groupValues[2] + marker }
+        value = bearerRegex.replace(value) { it.groupValues[1] + marker }
         return value
     }
 }
