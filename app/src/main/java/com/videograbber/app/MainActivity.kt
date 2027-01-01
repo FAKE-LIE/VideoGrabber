@@ -11,6 +11,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +31,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -49,13 +61,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.videograbber.app.R
@@ -76,12 +91,32 @@ import com.videograbber.app.ui.screens.SettingsFullScreenHost
 import com.videograbber.app.ui.screens.SettingsCategory
 import com.videograbber.app.ui.screens.SettingsDetail
 import com.videograbber.app.ui.screens.SettingsRouteState
+import com.videograbber.app.ui.screens.SettingsTransitionDirection
+import com.videograbber.app.ui.screens.depth
+import com.videograbber.app.ui.screens.settingsTransitionDirection
 import com.videograbber.app.ui.screens.SnifferScreen
 import com.videograbber.app.ui.theme.VideoGrabberTheme
 import com.videograbber.app.i18n.AppLanguageManager
 import com.videograbber.app.i18n.resolve
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
+
+private sealed interface SettingsScene {
+    data object Main : SettingsScene
+    data class Full(val route: SettingsRouteState) : SettingsScene
+}
+
+private val SettingsScene.depth: Int
+    get() = when (this) {
+        SettingsScene.Main -> 0
+        is SettingsScene.Full -> route.depth
+    }
+
+private fun SettingsScene.stateKey(): String = when (this) {
+    SettingsScene.Main -> "settings-main"
+    is SettingsScene.Full ->
+        "settings-${route.category?.name}-${route.detail?.name ?: "list"}"
+}
 
 class MainActivity : ComponentActivity() {
     private var incomingSharedText by mutableStateOf<String?>(null)
@@ -112,6 +147,7 @@ class MainActivity : ComponentActivity() {
             var currentTab by rememberSaveable { mutableIntStateOf(0) }
             var showSniffer by rememberSaveable { mutableStateOf(false) }
             var settingsRoute by rememberSaveable { mutableStateOf(SettingsRouteState.Home) }
+            val settingsStateHolder = rememberSaveableStateHolder()
             var appliedLanguage by remember { mutableStateOf(state.settings.language) }
             val density = LocalDensity.current
             val layoutDirection = LocalLayoutDirection.current
@@ -180,6 +216,11 @@ class MainActivity : ComponentActivity() {
             BackHandler(enabled = showSniffer) {
                 showSniffer = false
             }
+            BackHandler(
+                enabled = currentTab == 3 && !showSniffer && settingsRoute.isFullScreen
+            ) {
+                settingsRoute = settingsRoute.back()
+            }
 
             val tabs = listOf(
                 FloatingGlassTab(stringResource(R.string.nav_home), Icons.Rounded.Home),
@@ -187,44 +228,104 @@ class MainActivity : ComponentActivity() {
                 FloatingGlassTab(stringResource(R.string.nav_history), Icons.Rounded.History),
                 FloatingGlassTab(stringResource(R.string.nav_settings), Icons.Rounded.Settings)
             )
+            val settingsScene = if (
+                currentTab == 3 && !showSniffer && settingsRoute.isFullScreen
+            ) {
+                SettingsScene.Full(settingsRoute)
+            } else {
+                SettingsScene.Main
+            }
 
             VideoGrabberTheme(themeMode = state.settings.themeMode) {
-                if (currentTab == 3 && !showSniffer && settingsRoute.isFullScreen) {
-                    SettingsFullScreenHost(
-                        route = settingsRoute,
-                        state = state,
-                        snackbarHostState = snackbarHostState,
-                        onBack = { settingsRoute = settingsRoute.back() },
-                        onOpenDetail = { detail ->
-                            settingsRoute = settingsRoute.copy(detail = detail)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        targetState = settingsScene,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            val transform = when (
+                                settingsTransitionDirection(
+                                    initialState.depth,
+                                    targetState.depth
+                                )
+                            ) {
+                                SettingsTransitionDirection.FORWARD -> (
+                                    slideInHorizontally(
+                                        animationSpec = tween(
+                                            durationMillis = 300,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    ) { it } + fadeIn(tween(300))
+                                    ) togetherWith (
+                                    slideOutHorizontally(
+                                        animationSpec = tween(
+                                            durationMillis = 300,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    ) { -it / 4 } + fadeOut(tween(300))
+                                    )
+
+                                SettingsTransitionDirection.BACKWARD -> (
+                                    slideInHorizontally(
+                                        animationSpec = tween(
+                                            durationMillis = 300,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    ) { -it } + fadeIn(tween(300))
+                                    ) togetherWith (
+                                    slideOutHorizontally(
+                                        animationSpec = tween(
+                                            durationMillis = 300,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    ) { it / 4 } + fadeOut(tween(300))
+                                    )
+
+                                SettingsTransitionDirection.NONE ->
+                                    EnterTransition.None togetherWith ExitTransition.None
+                            }
+                            transform.using(SizeTransform(clip = false))
                         },
-                        onUpdateSettings = vm::updateSettings,
-                        onSaveToken = vm::saveGitHubToken,
-                        onDeleteToken = vm::deleteGitHubToken,
-                        onTestCookieConnection = vm::testGitHubCookieConnection,
-                        onUpdateCookies = vm::updateGitHubCookies,
-                        onDeleteCookies = vm::deleteGitHubCookies,
-                        onUpdateYtDlp = vm::updateYtDlpEngine,
-                        onOpenSniffer = {
-                            settingsRoute = SettingsRouteState.Home
-                            currentTab = 0
-                            showSniffer = true
-                        },
-                        updateState = updateState,
-                        onCheckUpdate = updateVm::checkForUpdates,
-                        onDownloadUpdate = updateVm::startDownload,
-                        onCancelDownload = updateVm::cancelDownload,
-                        onInstallUpdate = updateVm::installDownloaded
-                    )
-                } else {
-                Scaffold(
+                        label = "settings-scene"
+                    ) { scene ->
+                        settingsStateHolder.SaveableStateProvider(scene.stateKey()) {
+                            if (scene is SettingsScene.Full) {
+                                SettingsFullScreenHost(
+                                    route = scene.route,
+                                    state = state,
+                                    onBack = {
+                                        if (settingsRoute.isFullScreen) {
+                                            settingsRoute = settingsRoute.back()
+                                        }
+                                    },
+                                    onOpenDetail = { detail ->
+                                        if (settingsRoute.isFullScreen) {
+                                            settingsRoute = settingsRoute.copy(detail = detail)
+                                        }
+                                    },
+                                    onUpdateSettings = vm::updateSettings,
+                                    onSaveToken = vm::saveGitHubToken,
+                                    onDeleteToken = vm::deleteGitHubToken,
+                                    onTestCookieConnection = vm::testGitHubCookieConnection,
+                                    onUpdateCookies = vm::updateGitHubCookies,
+                                    onDeleteCookies = vm::deleteGitHubCookies,
+                                    onUpdateYtDlp = vm::updateYtDlpEngine,
+                                    onOpenSniffer = {
+                                        settingsRoute = SettingsRouteState.Home
+                                        currentTab = 0
+                                        showSniffer = true
+                                    },
+                                    updateState = updateState,
+                                    onCheckUpdate = updateVm::checkForUpdates,
+                                    onDownloadUpdate = updateVm::startDownload,
+                                    onCancelDownload = updateVm::cancelDownload,
+                                    onInstallUpdate = updateVm::installDownloaded
+                                )
+                            } else {
+                                Scaffold(
                     modifier = Modifier
                         .fillMaxSize()
                         .imePadding(),
                     containerColor = MaterialTheme.colorScheme.background,
-                    snackbarHost = {
-                        SnackbarHost(snackbarHostState)
-                    },
                     topBar = {
                         TopAppBar(
                             navigationIcon = {
@@ -392,6 +493,18 @@ class MainActivity : ComponentActivity() {
             }
             }
         }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = FloatingGlassBottomBarDefaults.ContentClearance)
+        )
+    }
+    }
+    }
     }
 
     private fun applyStartupTheme() {

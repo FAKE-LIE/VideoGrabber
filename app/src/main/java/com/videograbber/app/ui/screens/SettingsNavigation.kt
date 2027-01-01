@@ -61,3 +61,25 @@ data class SettingsRouteState(
         val Home = SettingsRouteState()
     }
 }
+
+val SettingsRouteState.depth: Int
+    get() = when {
+        detail != null -> 2
+        category != null -> 1
+        else -> 0
+    }
+
+enum class SettingsTransitionDirection {
+    FORWARD,
+    BACKWARD,
+    NONE
+}
+
+fun settingsTransitionDirection(
+    initialDepth: Int,
+    targetDepth: Int
+): SettingsTransitionDirection = when {
+    targetDepth > initialDepth -> SettingsTransitionDirection.FORWARD
+    targetDepth < initialDepth -> SettingsTransitionDirection.BACKWARD
+    else -> SettingsTransitionDirection.NONE
+}
