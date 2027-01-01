@@ -67,8 +67,6 @@ val AuroraShapes = Shapes(
 )
 
 object AuroraMotion {
-    const val FastMs = 140
-    const val StandardMs = 220
     const val PageTransitionMs = 270
 
     val StandardEasing = FastOutSlowInEasing

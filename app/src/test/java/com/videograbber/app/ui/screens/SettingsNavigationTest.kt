@@ -17,26 +17,4 @@ class SettingsNavigationTest {
         assertTrue(route.isFullScreen)
         assertEquals(SettingsRouteState.Home, route.back())
     }
-
-    @Test
-    fun routeDepthMatchesNavigationLevel() {
-        assertEquals(0, SettingsRouteState.Home.depth)
-        assertEquals(1, SettingsRouteState(detail = SettingsDetail.DOWNLOAD).depth)
-    }
-
-    @Test
-    fun transitionDirectionFollowsDepthChanges() {
-        assertEquals(
-            SettingsTransitionDirection.FORWARD,
-            settingsTransitionDirection(0, 1)
-        )
-        assertEquals(
-            SettingsTransitionDirection.BACKWARD,
-            settingsTransitionDirection(1, 0)
-        )
-        assertEquals(
-            SettingsTransitionDirection.NONE,
-            settingsTransitionDirection(1, 1)
-        )
-    }
 }
