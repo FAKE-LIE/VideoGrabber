@@ -23,24 +23,32 @@ A native Android media saver for public, DRM-free content.
 
 前往 **[最新版本下载页](https://github.com/FAKE-LIE/VideoGrabber/releases/latest)**，按设备选择安装包。
 
-### v2.3.4 正式版
+### v2.3.5 正式稳定版（当前最新）
 
 | 设备 | 下载文件 | 文件大小 | SHA-256 |
 | --- | --- | --- | --- |
-| 64 位手机（绝大多数现代手机，推荐） | [VideoGrabber-v2.3.4-arm64-v8a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.4/VideoGrabber-v2.3.4-arm64-v8a-zh-CN.apk) | 67,435,769 字节 | `fb1cb18f91ee629066b6d0d967c572bfac7b94c575b6c91bcf22e40f5cbea793` |
-| 较老的 32 位手机 | [VideoGrabber-v2.3.4-armeabi-v7a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.4/VideoGrabber-v2.3.4-armeabi-v7a-zh-CN.apk) | 60,782,639 字节 | `a9245d57e49b6deda4400ec5455279360487ca2e6f212abc4cfb07eb57304fee` |
+| 64 位手机（绝大多数现代手机，推荐） | [VideoGrabber-v2.3.5-arm64-v8a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.5/VideoGrabber-v2.3.5-arm64-v8a-zh-CN.apk) | 67,435,645 字节 | `fc39e6a9a384daae90279f5e324568c978126771ed288a1ed6e0eb354d0c23c6` |
+| 较老的 32 位手机 | [VideoGrabber-v2.3.5-armeabi-v7a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.5/VideoGrabber-v2.3.5-armeabi-v7a-zh-CN.apk) | 60,782,511 字节 | `2bf810224a3d2f5bee3bef3d422cd4ca0b16c31685f8b0a97f56f60aeff7cd54` |
 
-> 以上为 GitHub Actions 构建的官方签名 Release APK，不是 Debug 包。
+> 以上为 GitHub Release 中已上传的官方签名 APK；文件大小与 SHA-256 取自 v2.3.5 Release 资产信息。
 
 > [!IMPORTANT]
 > - **v2.2.0 及更早版本没有应用内更新**，需要手动下载安装一次新版。
 > - v2.0.1 及更早版本升级时，需要先卸载旧版。卸载会清除应用数据。
 
-### v2.3.4 更新重点
+### v2.3.5 更新重点
+
+- 将平台 Cookie 设置入口和页面标题统一简化为“平台 Cookie”，名称更加简洁直观。
+- 平台 Cookie 管理、加密存储、平台隔离，以及各平台现有解析与下载接入能力保持不变。
+- 版本号：`versionName 2.3.5` / `versionCode 17`。
+- 提供 ARM64-v8a 与 armeabi-v7a 两种正式签名 APK。
+
+### v2.3.4 历史更新
 
 - 新增平台 Cookie 管理中心：YouTube、X / Twitter、TikTok、抖音、哔哩哔哩、Instagram、Reddit、Vimeo、小红书九个平台独立配置。
 - YouTube Cookie 已接入 yt-dlp 信息提取与下载；TikTok、Instagram、Reddit、Vimeo 以及 B站、抖音、小红书按各自实际解析链路使用对应 Cookie。
 - Cookie 本机加密存储、独立修改和删除、不写入日志；平台域名、HTTPS、重定向和平台隔离校验继续生效。
+- [查看 v2.3.4 历史 Release](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.3.4)。
 
 <a name="features"></a>
 
@@ -174,17 +182,16 @@ git clone https://github.com/FAKE-LIE/VideoGrabber.git
 cd VideoGrabber
 echo "sdk.dir=/path/to/android-sdk" > local.properties
 gradle :app:testDebugUnitTest assembleDebug
-```
 
-APK 输出在 `app/build/outputs/apk/debug/`。
+APK 输出在 "app/build/outputs/apk/debug/"。
 
-**发布新版本：**
+发布新版本：
 
-1. 在 `app/build.gradle.kts` 中提高 `versionCode` 和 `versionName`。
-2. 添加 `release-notes/<versionName>.json`（包含 `zh-CN` 和 `en`）。
-3. 合并到 `FAKE` 分支后打 `v<versionName>` Tag，GitHub Actions 会自动构建并发布。
+1. 在 "app/build.gradle.kts" 中提高 "versionCode" 和 "versionName"。
+2. 添加 "release-notes/<versionName>.json"（包含 "zh-CN" 和 "en"）。
+3. 合并到 "FAKE" 分支后打 "v<versionName>" Tag，GitHub Actions 会自动构建并发布。
 
-## ⚖️ 免责声明
+⚖️ 免责声明
 
 本项目为个人开发的开源工具，仅供个人学习、研究和备份有权保存的内容，与 X、YouTube、TikTok、抖音、哔哩哔哩、小红书等平台无任何关联或授权关系。
 
@@ -196,6 +203,6 @@ APK 输出在 `app/build/outputs/apk/debug/`。
 
 本项目按 GPL-3.0 许可证发布；本声明不限制该许可证赋予的权利。
 
-## 📄 开源协议
+📄 开源协议
 
-本项目基于 [GPL-3.0](./LICENSE) 开源，第三方组件见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+本项目基于 "GPL-3.0" (./LICENSE) 开源，第三方组件见 "THIRD_PARTY_NOTICES.md" (./THIRD_PARTY_NOTICES.md)。
