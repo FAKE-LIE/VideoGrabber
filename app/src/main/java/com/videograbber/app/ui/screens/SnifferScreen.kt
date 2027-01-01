@@ -33,10 +33,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,7 +43,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -71,6 +68,15 @@ import com.videograbber.app.domain.model.VideoStreamType
 import com.videograbber.app.extract.VideoExtractor
 import com.videograbber.app.extract.XMediaExtractor
 import com.videograbber.app.ui.MainUiState
+import com.videograbber.app.ui.components.AuroraButtonStyle
+import com.videograbber.app.ui.components.AuroraCard
+import com.videograbber.app.ui.components.AuroraEmptyState
+import com.videograbber.app.ui.components.AuroraFilterPill
+import com.videograbber.app.ui.components.AuroraFilterRow
+import com.videograbber.app.ui.components.AuroraPillButton
+import com.videograbber.app.ui.designsystem.AuroraInnerShape
+import com.videograbber.app.ui.designsystem.AuroraSpacing
+import com.videograbber.app.ui.designsystem.AuroraTypography
 import java.util.concurrent.atomic.AtomicBoolean
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,50 +128,58 @@ fun SnifferScreen(
             .padding(bottom = bottomContentPadding)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // 地址栏
-            Row(
+            AuroraCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(
+                        start = AuroraSpacing.Large,
+                        end = AuroraSpacing.Large,
+                        top = AuroraSpacing.Small,
+                    ),
+                contentPadding = PaddingValues(8.dp),
             ) {
-                IconButton(onClick = { webViewRef?.goBack() }, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.sniffer_back)
-                    )
-                }
-                IconButton(onClick = { webViewRef?.goForward() }, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = stringResource(R.string.sniffer_forward)
-                    )
-                }
-                OutlinedTextField(
-                    value = addressText,
-                    onValueChange = { addressText = it },
-                    placeholder = {
-                        Text(
-                            stringResource(R.string.sniffer_address_hint),
-                            maxLines = 1
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { webViewRef?.goBack() }, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.sniffer_back),
                         )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { navigate(addressText) }),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 4.dp)
-                )
-                IconButton(onClick = {
-                    val wv = webViewRef
-                    if (wv?.url.isNullOrBlank()) navigate(addressText) else wv?.reload()
-                }, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        Icons.Rounded.Refresh,
-                        contentDescription = stringResource(R.string.action_refresh)
+                    }
+                    IconButton(onClick = { webViewRef?.goForward() }, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = stringResource(R.string.sniffer_forward),
+                        )
+                    }
+                    OutlinedTextField(
+                        value = addressText,
+                        onValueChange = { addressText = it },
+                        placeholder = {
+                            Text(
+                                stringResource(R.string.sniffer_address_hint),
+                                maxLines = 1,
+                            )
+                        },
+                        singleLine = true,
+                        shape = AuroraInnerShape,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { navigate(addressText) }),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 4.dp),
                     )
+                    IconButton(onClick = {
+                        val wv = webViewRef
+                        if (wv?.url.isNullOrBlank()) navigate(addressText) else wv?.reload()
+                    }, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            Icons.Rounded.Refresh,
+                            contentDescription = stringResource(R.string.action_refresh),
+                        )
+                    }
                 }
             }
 
@@ -174,8 +188,11 @@ fun SnifferScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(
+                        horizontal = AuroraSpacing.Large,
+                        vertical = AuroraSpacing.Small,
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(AuroraSpacing.Small),
             ) {
                 listOf(
                     stringResource(R.string.platform_x_twitter) to "https://x.com",
@@ -184,9 +201,11 @@ fun SnifferScreen(
                     stringResource(R.string.home_platform_douyin) to "https://www.douyin.com",
                     stringResource(R.string.home_platform_bilibili) to "https://m.bilibili.com"
                 ).forEach { (label, siteUrl) ->
-                    AssistChip(
+                    AuroraPillButton(
+                        text = label,
                         onClick = { navigate(siteUrl) },
-                        label = { Text(label) }
+                        style = AuroraButtonStyle.Secondary,
+                        minHeight = 36.dp,
                     )
                 }
             }
@@ -202,19 +221,14 @@ fun SnifferScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(28.dp),
-                    contentAlignment = Alignment.Center
+                        .padding(AuroraSpacing.XLarge),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            stringResource(R.string.sniffer_intro_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            stringResource(R.string.sniffer_intro_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    AuroraCard {
+                        AuroraEmptyState(
+                            title = stringResource(R.string.sniffer_intro_title),
+                            description = stringResource(R.string.sniffer_intro_desc),
+                            icon = Icons.Rounded.TravelExplore,
                         )
                     }
                 }
@@ -361,7 +375,9 @@ fun SnifferScreen(
         }
         ModalBottomSheet(
             onDismissRequest = { showSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.background,
         ) {
             Column(
                 modifier = Modifier
@@ -379,28 +395,29 @@ fun SnifferScreen(
                             R.string.sniffer_sheet_title,
                             state.sniffedVideos.size
                         ),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        style = AuroraTypography.titleMedium,
                     )
-                    TextButton(onClick = {
-                        onClearDetected()
-                        showSheet = false
-                    }) {
-                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_clear))
-                    }
+                    AuroraPillButton(
+                        text = stringResource(R.string.action_clear),
+                        onClick = {
+                            onClearDetected()
+                            showSheet = false
+                        },
+                        style = AuroraButtonStyle.Secondary,
+                        icon = Icons.Rounded.DeleteSweep,
+                        minHeight = 36.dp,
+                    )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AuroraFilterRow {
                     listOf(
                         stringResource(R.string.download_filter_all),
                         stringResource(R.string.media_kind_video),
                         stringResource(R.string.sniffer_filter_gif_image)
                     ).forEachIndexed { idx, label ->
-                        FilterChip(
+                        AuroraFilterPill(
+                            text = label,
                             selected = filterTab == idx,
                             onClick = { filterTab = idx },
-                            label = { Text(label) }
                         )
                     }
                 }
