@@ -182,6 +182,7 @@ git clone https://github.com/FAKE-LIE/VideoGrabber.git
 cd VideoGrabber
 echo "sdk.dir=/path/to/android-sdk" > local.properties
 gradle :app:testDebugUnitTest assembleDebug
+```
 
 APK 输出在 "app/build/outputs/apk/debug/"。
 
