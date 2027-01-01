@@ -3,15 +3,21 @@ package com.videograbber.app.ui.screens
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,19 +32,27 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.videograbber.app.R
 import com.videograbber.app.data.LogStore
+import com.videograbber.app.ui.components.AuroraButtonStyle
+import com.videograbber.app.ui.components.AuroraCard
+import com.videograbber.app.ui.components.AuroraConfirmDialog
+import com.videograbber.app.ui.components.AuroraEmptyState
+import com.videograbber.app.ui.components.AuroraPillButton
+import com.videograbber.app.ui.components.AuroraSectionLabel
+import com.videograbber.app.ui.designsystem.AuroraSpacing
+import com.videograbber.app.ui.designsystem.AuroraTypography
 
 @Composable
 internal fun RuntimeLogContent() {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-
     var entries by remember {
         mutableStateOf(LogStore.getAll(context))
     }
+    var confirmClear by remember { mutableStateOf(false) }
+
     val emptyExport = stringResource(R.string.log_empty_export)
     val shareSubject = stringResource(R.string.log_share_subject)
     val shareChooser = stringResource(R.string.log_share_chooser)
-
     val exportText = entries
         .joinToString("\n") { it.formatted() }
         .ifBlank { emptyExport }
@@ -46,82 +60,106 @@ internal fun RuntimeLogContent() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(
+                horizontal = AuroraSpacing.Large,
+                vertical = AuroraSpacing.Small,
+            ),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Text(
+        AuroraSectionLabel(
             pluralStringResource(
                 R.plurals.log_summary,
                 entries.size,
-                entries.size
-            ),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+                entries.size,
+            )
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.spacedBy(AuroraSpacing.Small),
         ) {
-            TextButton(
-                onClick = {
-                    clipboard.setText(AnnotatedString(exportText))
-                }
-            ) {
-                Text(stringResource(R.string.action_copy))
-            }
-            TextButton(
+            AuroraPillButton(
+                text = stringResource(R.string.action_copy),
+                onClick = { clipboard.setText(AnnotatedString(exportText)) },
+                style = AuroraButtonStyle.Secondary,
+                icon = Icons.Rounded.ContentPaste,
+                minHeight = 38.dp,
+                modifier = Modifier.weight(1f),
+            )
+            AuroraPillButton(
+                text = stringResource(R.string.action_share),
                 onClick = {
                     val intent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_SUBJECT, shareSubject)
                         putExtra(Intent.EXTRA_TEXT, exportText)
                     }
-                    context.startActivity(
-                        Intent.createChooser(intent, shareChooser)
-                    )
-                }
-            ) {
-                Text(stringResource(R.string.action_share))
-            }
-            TextButton(
-                onClick = {
-                    LogStore.clear(context)
-                    entries = emptyList()
-                }
-            ) {
-                Text(stringResource(R.string.action_clear))
-            }
+                    context.startActivity(Intent.createChooser(intent, shareChooser))
+                },
+                style = AuroraButtonStyle.Secondary,
+                icon = Icons.Rounded.Share,
+                minHeight = 38.dp,
+                modifier = Modifier.weight(1f),
+            )
+            AuroraPillButton(
+                text = stringResource(R.string.action_clear),
+                onClick = { confirmClear = true },
+                enabled = entries.isNotEmpty(),
+                style = AuroraButtonStyle.Destructive,
+                icon = Icons.Rounded.Clear,
+                minHeight = 38.dp,
+                modifier = Modifier.weight(1f),
+            )
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (entries.isEmpty()) {
-                item {
-                    Text(
-                        stringResource(R.string.log_empty_detail),
-                        modifier = Modifier.padding(vertical = 16.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            } else {
-                items(
-                    items = entries,
-                    key = { "${it.timestamp}_${it.category}_${it.message.hashCode()}" }
-                ) { entry ->
-                    Text(
-                        entry.formatted(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = when (entry.level.uppercase()) {
-                            "ERROR" -> MaterialTheme.colorScheme.error
-                            "WARN" -> MaterialTheme.colorScheme.tertiary
-                            else -> MaterialTheme.colorScheme.onSurface
+        if (entries.isEmpty()) {
+            AuroraCard {
+                AuroraEmptyState(
+                    title = stringResource(R.string.log_empty_detail),
+                    icon = Icons.Rounded.Info,
+                )
+            }
+        } else {
+            AuroraCard(contentPadding = PaddingValues(0.dp)) {
+                Column {
+                    entries.forEachIndexed { index, entry ->
+                        Text(
+                            text = entry.formatted(),
+                            style = AuroraTypography.bodySmall,
+                            color = when (entry.level.uppercase()) {
+                                "ERROR" -> MaterialTheme.colorScheme.error
+                                "WARN" -> MaterialTheme.colorScheme.tertiary
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.padding(
+                                horizontal = AuroraSpacing.Large,
+                                vertical = AuroraSpacing.Medium,
+                            ),
+                        )
+                        if (index != entries.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = AuroraSpacing.Large),
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                            )
                         }
-                    )
+                    }
                 }
             }
         }
+    }
+
+    if (confirmClear) {
+        AuroraConfirmDialog(
+            title = stringResource(R.string.confirm_clear_logs_title),
+            message = stringResource(R.string.confirm_clear_logs_message),
+            confirmLabel = stringResource(R.string.action_clear),
+            onConfirm = {
+                confirmClear = false
+                LogStore.clear(context)
+                entries = emptyList()
+            },
+            onDismiss = { confirmClear = false },
+        )
     }
 }

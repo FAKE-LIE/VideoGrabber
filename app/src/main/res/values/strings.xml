@@ -98,6 +98,7 @@
     <string name="settings_appearance">外观设置</string>
     <string name="settings_theme_entry">主题模式</string>
     <string name="settings_download_section">下载设置</string>
+    <string name="settings_download_options">下载选项</string>
     <string name="settings_download_entry">下载设置</string>
     <string name="settings_download_settings_title">下载设置</string>
     <string name="settings_download_summary">Wi-Fi 下载限制与 M3U8 并发数</string>
@@ -160,6 +161,7 @@
     <string name="settings_about_repo">开源仓库：github.com/FAKE-LIE/VideoGrabber</string>
     <string name="settings_about_license">开源协议：GPL-3.0（集成 yt-dlp + FFmpeg）</string>
     <string name="settings_about_disclaimer">免责声明：仅用于保存公开可访问、已获授权的非加密媒体；严禁用于侵权、绕过 DRM 或破解加密内容。</string>
+    <string name="settings_about_license_section">许可与声明</string>
     <string name="settings_about_open_repo">打开 GitHub 仓库</string>
 
     <string name="settings_wifi_only">仅在 Wi-Fi 下下载</string>
@@ -179,6 +181,7 @@
     <string name="settings_token_saved">Token 状态：已加密保存</string>
     <string name="settings_token_not_saved">Token 状态：尚未保存</string>
     <string name="settings_token_field_label">GitHub 细粒度 Token</string>
+    <string name="settings_token_section">GitHub Token</string>
     <string name="settings_token_placeholder">粘贴只读 Token</string>
     <string name="settings_token_save">安全保存 Token</string>
     <string name="settings_token_delete">删除已保存 Token</string>
@@ -189,6 +192,14 @@
     <string name="settings_cookie_updated_at">本次更新成功时间：%1$s</string>
     <string name="settings_update_cookie">从 GitHub 更新 Cookie</string>
     <string name="settings_delete_cookie">删除本地 Cookie</string>
+    <string name="confirm_delete_download_title">删除已完成的下载？</string>
+    <string name="confirm_delete_download_message">将同时删除本地文件和下载记录，无法恢复。</string>
+    <string name="confirm_clear_history_title">清空解析历史？</string>
+    <string name="confirm_clear_history_message">清空后将无法恢复，已下载的文件不受影响。</string>
+    <string name="confirm_clear_logs_title">清空运行日志？</string>
+    <string name="confirm_clear_logs_message">清空后将无法恢复。</string>
+    <string name="confirm_delete_cookie_title">删除本地 Cookie？</string>
+    <string name="confirm_delete_cookie_message">删除后需要重新填写或更新 Cookie，才能继续使用需要登录的内容。</string>
     <string name="settings_cookie_help">不知道怎么提取？点这里！</string>
     <string name="settings_cookie_security">Token 和 Cookie 会在本机加密保存。请勿将 Token 或 cookies.txt 分享给他人。</string>
 

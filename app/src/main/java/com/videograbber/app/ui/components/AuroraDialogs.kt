@@ -18,12 +18,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.videograbber.app.ui.designsystem.AuroraDialogShape
 import com.videograbber.app.ui.designsystem.AuroraSpacing
 import com.videograbber.app.ui.designsystem.AuroraTypography
+import com.videograbber.app.R
 
 data class AuroraDialogAction(
     val label: String,
@@ -109,4 +111,36 @@ fun AuroraDialog(
             }
         }
     }
+}
+
+@Composable
+fun AuroraConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    destructive: Boolean = true,
+) {
+    AuroraDialog(
+        title = title,
+        message = message,
+        onDismissRequest = onDismiss,
+        actions = listOf(
+            AuroraDialogAction(
+                label = confirmLabel,
+                onClick = onConfirm,
+                style = if (destructive) {
+                    AuroraButtonStyle.Destructive
+                } else {
+                    AuroraButtonStyle.Primary
+                },
+            ),
+            AuroraDialogAction(
+                label = stringResource(R.string.action_cancel),
+                onClick = onDismiss,
+                style = AuroraButtonStyle.Secondary,
+            ),
+        ),
+    )
 }

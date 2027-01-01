@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +59,7 @@ import com.videograbber.app.i18n.text
 import com.videograbber.app.ui.MainUiState
 import com.videograbber.app.ui.components.AuroraButtonStyle
 import com.videograbber.app.ui.components.AuroraCard
+import com.videograbber.app.ui.components.AuroraConfirmDialog
 import com.videograbber.app.ui.components.AuroraEmptyState
 import com.videograbber.app.ui.components.AuroraFilterPill
 import com.videograbber.app.ui.components.AuroraFilterRow
@@ -344,6 +346,7 @@ private fun CompletedDownloads(
 
         else -> state.completedTasks
     }
+    var pendingDelete by remember { mutableStateOf<DownloadTask?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -386,18 +389,32 @@ private fun CompletedDownloads(
         items(filteredCompleted, key = { it.id }) { task ->
             CompletedDownloadCard(
                 task = task,
-                onDeleteCompleted = onDeleteCompleted,
+                onDelete = { pendingDelete = it },
                 onShowToast = onShowToast,
                 context = context,
             )
         }
+    }
+
+    val pending = pendingDelete
+    if (pending != null) {
+        AuroraConfirmDialog(
+            title = stringResource(R.string.confirm_delete_download_title),
+            message = stringResource(R.string.confirm_delete_download_message),
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = {
+                pendingDelete = null
+                onDeleteCompleted(pending, true)
+            },
+            onDismiss = { pendingDelete = null },
+        )
     }
 }
 
 @Composable
 private fun CompletedDownloadCard(
     task: DownloadTask,
-    onDeleteCompleted: (DownloadTask, Boolean) -> Unit,
+    onDelete: (DownloadTask) -> Unit,
     onShowToast: (UiText) -> Unit,
     context: Context,
 ) {
@@ -497,7 +514,7 @@ private fun CompletedDownloadCard(
                 modifier = Modifier.weight(1f),
             )
             IconButton(
-                onClick = { onDeleteCompleted(task, true) },
+                onClick = { onDelete(task) },
             ) {
                 Icon(
                     Icons.Rounded.DeleteOutline,

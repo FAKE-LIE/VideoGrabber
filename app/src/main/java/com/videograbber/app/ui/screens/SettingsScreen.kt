@@ -1,6 +1,5 @@
 package com.videograbber.app.ui.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,14 +31,12 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -49,6 +46,7 @@ import com.videograbber.app.R
 import com.videograbber.app.domain.model.ThemeMode
 import com.videograbber.app.ui.components.AuroraListGroup
 import com.videograbber.app.ui.components.AuroraListRow
+import com.videograbber.app.ui.components.AuroraAppIcon
 import com.videograbber.app.ui.components.AuroraSectionLabel
 import com.videograbber.app.ui.designsystem.AuroraRadii
 import com.videograbber.app.ui.designsystem.AuroraPalette
@@ -173,7 +171,7 @@ fun SettingsScreen(
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AppIconPreview()
+                        AuroraAppIcon()
                         Spacer(Modifier.width(12.dp))
                         Column(
                             modifier = Modifier.weight(1f),
@@ -347,55 +345,6 @@ private fun MiniPhoneScreen(
                 .height(18.dp)
                 .clip(RoundedCornerShape(6.dp))
                 .background(contentColor.copy(alpha = 0.12f)),
-        )
-    }
-}
-
-@Composable
-private fun AppIconPreview() {
-    Box(
-        modifier = Modifier
-            .size(56.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground),
-            contentDescription = stringResource(R.string.app_name),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(2.dp),
-        )
-    }
-}
-
-@Composable
-internal fun SettingsSwitchRow(
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange
         )
     }
 }

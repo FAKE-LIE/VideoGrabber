@@ -66,6 +66,7 @@ import com.videograbber.app.i18n.asString
 import com.videograbber.app.ui.MainUiState
 import com.videograbber.app.ui.components.AuroraButtonStyle
 import com.videograbber.app.ui.components.AuroraCard
+import com.videograbber.app.ui.components.AuroraConfirmDialog
 import com.videograbber.app.ui.components.AuroraListGroup
 import com.videograbber.app.ui.components.AuroraListRow
 import com.videograbber.app.ui.components.AuroraPillButton
@@ -96,6 +97,7 @@ fun HomeScreen(
     bottomContentPadding: Dp,
 ) {
     val clipboard = LocalClipboardManager.current
+    var confirmClearHistory by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -410,7 +412,7 @@ fun HomeScreen(
                         title = stringResource(R.string.home_recent_parses),
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onClearHistory) {
+                    TextButton(onClick = { confirmClearHistory = true }) {
                         Text(
                             text = stringResource(R.string.action_clear),
                             style = AuroraTypography.labelMedium,
@@ -473,6 +475,19 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (confirmClearHistory) {
+        AuroraConfirmDialog(
+            title = stringResource(R.string.confirm_clear_history_title),
+            message = stringResource(R.string.confirm_clear_history_message),
+            confirmLabel = stringResource(R.string.action_clear),
+            onConfirm = {
+                confirmClearHistory = false
+                onClearHistory()
+            },
+            onDismiss = { confirmClearHistory = false },
+        )
     }
 }
 
