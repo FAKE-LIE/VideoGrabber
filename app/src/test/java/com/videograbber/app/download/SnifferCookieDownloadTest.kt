@@ -1,0 +1,419 @@
+package com.videograbber.app.download
+
+import android.content.Context
+import android.webkit.CookieManager
+import androidx.test.core.app.ApplicationProvider
+import com.videograbber.app.domain.model.DownloadStatus
+import com.videograbber.app.domain.model.DownloadTask
+import com.videograbber.app.domain.model.VideoCandidate
+import com.videograbber.app.domain.model.VideoStreamType
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import java.io.Closeable
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+/**
+ * Exercises the actual sniffer-cookie download path with local HTTP servers.
+ *
+ * CookieManager is populated directly by the test to simulate the WebView's
+ * session cookie store. Loading a page in a real WebView and observing the
+ * cookie it creates is a device test, not a JVM unit test.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class SnifferCookieDownloadTest {
+
+    private lateinit var context: Context
+    private lateinit var cookieManager: CookieManager
+    private lateinit var server: LocalServer
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        cookieManager = CookieManager.getInstance()
+        cookieManager.removeAllCookies(null)
+        cookieManager.flush()
+    }
+
+    @After
+    fun tearDown() {
+        if (::server.isInitialized) {
+            server.close()
+        }
+        cookieManager.removeAllCookies(null)
+        cookieManager.flush()
+    }
+
+    @Test
+    fun directDownloadWithWebCookieSucceeds() = runBlocking {
+        server = LocalServer { request ->
+            if (request.path == "/video.mp4" && request.cookie.contains("session=direct-ok")) {
+                mediaResponse()
+            } else {
+                TestResponse(status = 403)
+            }
+        }
+        setCookie("127.0.0.1", "session=direct-ok")
+
+        val result = runDownload(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/video.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = true,
+            ),
+            fileName = "direct-ok.mp4",
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        val request = server.requests.single { it.path == "/video.mp4" }
+        assertTrue(request.cookie.contains("session=direct-ok"))
+    }
+
+    @Test
+    fun directDownloadWithoutWebCookieFails() = runBlocking {
+        server = LocalServer { TestResponse(status = 403) }
+
+        val result = runDownload(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/video.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = true,
+            ),
+            fileName = "direct-missing-cookie.mp4",
+        )
+
+        assertEquals(DownloadStatus.FAILED, result.status)
+        val request = server.requests.single { it.path == "/video.mp4" }
+        assertTrue(request.cookie.isEmpty())
+    }
+
+    @Test
+    fun nonSnifferDownloadDoesNotSendWebCookie() = runBlocking {
+        server = LocalServer { mediaResponse() }
+        setCookie("127.0.0.1", "session=ignored-by-home")
+
+        val result = runDownload(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/video.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = false,
+            ),
+            fileName = "home-no-cookie.mp4",
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        val request = server.requests.single { it.path == "/video.mp4" }
+        assertFalse(request.cookie.contains("session=ignored-by-home"))
+    }
+
+    @Test
+    fun hlsDownloadSendsWebCookieToPlaylistAndSegment() = runBlocking {
+        server = LocalServer { request ->
+            when {
+                request.path == "/hls/master.m3u8" &&
+                    request.cookie.contains("session=hls-ok") -> TestResponse(
+                    contentType = "application/vnd.apple.mpegurl",
+                    body = mediaPlaylist().toByteArray(),
+                )
+
+                request.path == "/hls/seg0.ts" &&
+                    request.cookie.contains("session=hls-ok") -> mediaResponse(
+                    contentType = "video/mp2t"
+                )
+
+                else -> TestResponse(status = 403)
+            }
+        }
+        setCookie("127.0.0.1", "session=hls-ok")
+
+        val result = runDownload(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/hls/master.m3u8"),
+                streamType = VideoStreamType.HLS_M3U8,
+                useWebCookies = true,
+            ),
+            fileName = "hls-ok.ts",
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        val playlist = server.requests.single { it.path == "/hls/master.m3u8" }
+        val segment = server.requests.single { it.path == "/hls/seg0.ts" }
+        assertTrue(playlist.cookie.contains("session=hls-ok"))
+        assertTrue(segment.cookie.contains("session=hls-ok"))
+    }
+
+    @Test
+    fun hlsDownloadWithoutWebCookieFailsAtPlaylist() = runBlocking {
+        server = LocalServer { TestResponse(status = 403) }
+
+        val result = runDownload(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/hls/master.m3u8"),
+                streamType = VideoStreamType.HLS_M3U8,
+                useWebCookies = true,
+            ),
+            fileName = "hls-missing-cookie.ts",
+        )
+
+        assertEquals(DownloadStatus.FAILED, result.status)
+        val request = server.requests.single { it.path == "/hls/master.m3u8" }
+        assertTrue(request.cookie.isEmpty())
+    }
+
+    @Test
+    fun crossDomainRedirectDoesNotLeakOtherHostCookie() = runBlocking {
+        server = LocalServer { request ->
+            when (request.path) {
+                "/redirect.mp4" -> TestResponse(
+                    status = 302,
+                    headers = mapOf(
+                        "Location" to server.url("127.0.0.1", "/video.mp4")
+                    ),
+                )
+
+                "/video.mp4" -> mediaResponse()
+                else -> TestResponse(status = 404)
+            }
+        }
+        setCookie("localhost", "site=localhost")
+        setCookie("127.0.0.1", "cdn=loopback")
+
+        val result = runDownload(
+            candidate = candidate(
+                url = server.url("localhost", "/redirect.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = true,
+            ),
+            fileName = "cross-domain-direct.mp4",
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        val redirect = server.requests.single { it.path == "/redirect.mp4" }
+        val media = server.requests.single { it.path == "/video.mp4" }
+        assertTrue(redirect.cookie.contains("site=localhost"))
+        assertFalse(redirect.cookie.contains("cdn=loopback"))
+        assertTrue(media.cookie.contains("cdn=loopback"))
+        assertFalse(media.cookie.contains("site=localhost"))
+    }
+
+    @Test
+    fun crossDomainHlsSegmentDoesNotLeakPlaylistHostCookie() = runBlocking {
+        server = LocalServer { request ->
+            when (request.path) {
+                "/hls/master.m3u8" -> TestResponse(
+                    contentType = "application/vnd.apple.mpegurl",
+                    body = mediaPlaylist(
+                        segmentUrl = server.url("127.0.0.1", "/hls/seg0.ts")
+                    ).toByteArray(),
+                )
+
+                "/hls/seg0.ts" -> mediaResponse(contentType = "video/mp2t")
+                else -> TestResponse(status = 404)
+            }
+        }
+        setCookie("localhost", "site=localhost")
+        setCookie("127.0.0.1", "cdn=loopback")
+
+        val result = runDownload(
+            candidate = candidate(
+                url = server.url("localhost", "/hls/master.m3u8"),
+                streamType = VideoStreamType.HLS_M3U8,
+                useWebCookies = true,
+            ),
+            fileName = "cross-domain-hls.ts",
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        val playlist = server.requests.single { it.path == "/hls/master.m3u8" }
+        val segment = server.requests.single { it.path == "/hls/seg0.ts" }
+        assertTrue(playlist.cookie.contains("site=localhost"))
+        assertFalse(playlist.cookie.contains("cdn=loopback"))
+        assertTrue(segment.cookie.contains("cdn=loopback"))
+        assertFalse(segment.cookie.contains("site=localhost"))
+    }
+
+    private fun setCookie(host: String, value: String) {
+        cookieManager.setCookie(
+            "http://$host:${server.port}",
+            "$value; Path=/",
+        )
+        cookieManager.flush()
+    }
+
+    private suspend fun runDownload(
+        candidate: VideoCandidate,
+        fileName: String,
+    ): DownloadTask = DownloadEngine.runDownload(
+        context = context,
+        task = DownloadTask(
+            candidate = candidate,
+            fileName = fileName,
+        ),
+        useDesktopUa = false,
+        hlsConcurrency = 2,
+        onUpdate = {},
+    )
+
+    private fun candidate(
+        url: String,
+        streamType: VideoStreamType,
+        useWebCookies: Boolean,
+    ): VideoCandidate = VideoCandidate(
+        url = url,
+        title = "cookie test",
+        qualityLabel = "test",
+        streamType = streamType,
+        referer = server.url("localhost", "/page"),
+        useWebCookies = useWebCookies,
+        sourceTag = "网页嗅探",
+    )
+
+    private fun mediaPlaylist(segmentUrl: String = "seg0.ts"): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:3")
+        appendLine("#EXT-X-TARGETDURATION:1")
+        appendLine("#EXT-X-MEDIA-SEQUENCE:0")
+        appendLine("#EXTINF:1.0,")
+        appendLine(segmentUrl)
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    private fun mediaResponse(
+        contentType: String = "video/mp4",
+    ): TestResponse = TestResponse(
+        contentType = contentType,
+        body = ByteArray(1024) { it.toByte() },
+    )
+
+    private data class TestResponse(
+        val status: Int = 200,
+        val contentType: String = "application/octet-stream",
+        val body: ByteArray = ByteArray(0),
+        val headers: Map<String, String> = emptyMap(),
+    )
+
+    private data class RecordedRequest(
+        val method: String,
+        val path: String,
+        val host: String,
+        val cookie: String,
+        val headers: Map<String, String>,
+    )
+
+    private class LocalServer(
+        private val handler: (RecordedRequest) -> TestResponse,
+    ) : Closeable {
+        private val socket = ServerSocket(
+            0,
+            50,
+            InetAddress.getByName("127.0.0.1"),
+        )
+        private val running = AtomicBoolean(true)
+        val port: Int = socket.localPort
+        val requests = CopyOnWriteArrayList<RecordedRequest>()
+
+        private val acceptThread = thread(
+            start = true,
+            isDaemon = true,
+            name = "sniffer-cookie-test-server",
+        ) {
+            acceptLoop()
+        }
+
+        fun url(host: String, path: String): String =
+            "http://$host:$port$path"
+
+        private fun acceptLoop() {
+            while (running.get()) {
+                val client = try {
+                    socket.accept()
+                } catch (_: IOException) {
+                    break
+                }
+                thread(
+                    start = true,
+                    isDaemon = true,
+                    name = "sniffer-cookie-test-client",
+                ) {
+                    handle(client)
+                }
+            }
+        }
+
+        private fun handle(client: Socket) {
+            client.use { connection ->
+                val input = connection.getInputStream()
+                    .bufferedReader(Charsets.ISO_8859_1)
+                val requestLine = input.readLine() ?: return
+                val parts = requestLine.split(" ", limit = 3)
+                val method = parts.getOrElse(0) { "" }
+                val path = parts.getOrElse(1) { "/" }
+                val headers = mutableMapOf<String, String>()
+                while (true) {
+                    val line = input.readLine() ?: break
+                    if (line.isEmpty()) break
+                    val separator = line.indexOf(':')
+                    if (separator > 0) {
+                        headers[line.substring(0, separator).trim().lowercase()] =
+                            line.substring(separator + 1).trim()
+                    }
+                }
+                val request = RecordedRequest(
+                    method = method,
+                    path = path,
+                    host = headers["host"].orEmpty(),
+                    cookie = headers["cookie"].orEmpty(),
+                    headers = headers,
+                )
+                requests += request
+                val response = runCatching { handler(request) }
+                    .getOrElse { TestResponse(status = 500) }
+
+                val reason = when (response.status) {
+                    200 -> "OK"
+                    302 -> "Found"
+                    403 -> "Forbidden"
+                    404 -> "Not Found"
+                    500 -> "Internal Server Error"
+                    else -> "Response"
+                }
+                val headerText = buildString {
+                    append("HTTP/1.1 ${response.status} $reason\r\n")
+                    append("Content-Type: ${response.contentType}\r\n")
+                    append("Content-Length: ${response.body.size}\r\n")
+                    response.headers.forEach { (name, value) ->
+                        append("$name: $value\r\n")
+                    }
+                    append("Connection: close\r\n")
+                    append("\r\n")
+                }
+                val output = connection.getOutputStream()
+                output.write(headerText.toByteArray(Charsets.ISO_8859_1))
+                output.write(response.body)
+                output.flush()
+            }
+        }
+
+        override fun close() {
+            running.set(false)
+            runCatching { socket.close() }
+            acceptThread.join(1_000)
+        }
+    }
+}
