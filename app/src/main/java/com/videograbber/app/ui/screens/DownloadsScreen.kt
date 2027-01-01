@@ -46,14 +46,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.videograbber.app.R
 import com.videograbber.app.data.DownloadStatus
 import com.videograbber.app.data.DownloadTask
 import com.videograbber.app.data.MediaKind
+import com.videograbber.app.i18n.UiText
+import com.videograbber.app.i18n.asString
+import com.videograbber.app.i18n.text
+import com.videograbber.app.ui.localizedPlatformName
+import com.videograbber.app.ui.localizedQualityLabel
 import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.ui.MainUiState
 import com.videograbber.app.ui.theme.CoralError
@@ -66,12 +73,16 @@ fun DownloadsScreen(
     onCancel: (String) -> Unit,
     onRetry: (DownloadTask) -> Unit,
     onDeleteCompleted: (DownloadTask, Boolean) -> Unit,
-    onShowToast: (String) -> Unit,
+    onShowToast: (UiText) -> Unit,
     bottomContentPadding: Dp,
 ) {
     val context = LocalContext.current
     var subTab by remember { mutableIntStateOf(if (state.activeTasks.isNotEmpty()) 0 else 1) }
     var completedFilter by remember { mutableIntStateOf(0) } // 0=全部, 1=视频, 2=GIF与图片, 3=音频
+    val chooseAppTitle = stringResource(R.string.action_choose_app)
+    val shareFileTitle = stringResource(R.string.download_share_file)
+    val mergingDefault = stringResource(R.string.download_status_merging_default)
+    val convertingDefault = stringResource(R.string.download_status_converting_default)
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -83,7 +94,7 @@ fun DownloadsScreen(
             Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = Emerald, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(
-                text = "视频: Movies/原视频助手 · 图/GIF: Pictures/原视频助手 · 音频: Music/原视频助手",
+                text = stringResource(R.string.download_storage_paths),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2
@@ -94,12 +105,26 @@ fun DownloadsScreen(
             Tab(
                 selected = subTab == 0,
                 onClick = { subTab = 0 },
-                text = { Text("进行中 (${state.activeTasks.size})") }
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.download_tab_active,
+                            state.activeTasks.size
+                        )
+                    )
+                }
             )
             Tab(
                 selected = subTab == 1,
                 onClick = { subTab = 1 },
-                text = { Text("已完成 (${state.completedTasks.size})") }
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.download_tab_completed,
+                            state.completedTasks.size
+                        )
+                    )
+                }
             )
         }
 
@@ -115,7 +140,7 @@ fun DownloadsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (state.activeTasks.isEmpty()) {
-                    item { EmptyMessage("当前没有正在进行的下载任务") }
+                    item { EmptyMessage(stringResource(R.string.download_empty_active)) }
                 }
                 items(state.activeTasks, key = { it.id }) { task ->
                     Card(
@@ -128,7 +153,7 @@ fun DownloadsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = task.candidate.streamType.label,
+                                    text = stringResource(task.candidate.streamType.labelRes),
                                     fontSize = 10.sp,
                                     color = CyanAccent,
                                     modifier = Modifier
@@ -157,16 +182,30 @@ fun DownloadsScreen(
                                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             }
                             Spacer(Modifier.height(6.dp))
+                            val statusLabel = stringResource(task.status.labelRes)
+                            val statusDetailText = task.statusDetail.asString()
+                            val segmentLabel = if (task.segmentTotal > 0) {
+                                stringResource(
+                                    R.string.download_segment_progress,
+                                    task.segmentDone,
+                                    task.segmentTotal
+                                )
+                            } else {
+                                null
+                            }
                             val detail = when (task.status) {
-                                DownloadStatus.FAILED -> "失败：${task.errorMessage}"
-                                DownloadStatus.MERGING -> task.statusDetail.ifBlank { "正在合并音视频..." }
-                                DownloadStatus.CONVERTING -> task.statusDetail.ifBlank { "正在本地转换为真 GIF..." }
+                                DownloadStatus.FAILED -> stringResource(
+                                    R.string.download_failed_detail,
+                                    task.errorMessage.asString()
+                                )
+                                DownloadStatus.MERGING -> statusDetailText.ifBlank { mergingDefault }
+                                DownloadStatus.CONVERTING -> statusDetailText.ifBlank { convertingDefault }
                                 else -> buildList {
-                                    add(task.status.label)
-                                    if (task.statusDetail.isNotBlank()) {
-                                        add(task.statusDetail)
+                                    add(statusLabel)
+                                    if (statusDetailText.isNotBlank()) {
+                                        add(statusDetailText)
                                     } else {
-                                        if (task.segmentTotal > 0) add("第 ${task.segmentDone}/${task.segmentTotal} 片")
+                                        if (segmentLabel != null) add(segmentLabel)
                                         else if (task.totalBytes > 0) add("$pct%")
                                         if (task.downloadedBytes > 0) add(DownloadEngine.formatSize(task.downloadedBytes))
                                         if (task.speedBytesPerSec > 0) add("${DownloadEngine.formatSize(task.speedBytesPerSec)}/s")
@@ -187,13 +226,17 @@ fun DownloadsScreen(
                                     TextButton(onClick = { onRetry(task) }) {
                                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("重试", fontSize = 12.sp)
+                                        Text(stringResource(R.string.action_retry), fontSize = 12.sp)
                                     }
                                 }
                                 TextButton(onClick = { onCancel(task.id) }) {
                                     Icon(Icons.Rounded.Close, contentDescription = null, tint = CoralError, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("取消", color = CoralError, fontSize = 12.sp)
+                                    Text(
+                                        stringResource(R.string.action_cancel),
+                                        color = CoralError,
+                                        fontSize = 12.sp
+                                    )
                                 }
                             }
                         }
@@ -214,7 +257,12 @@ fun DownloadsScreen(
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("全部", "视频", "图/GIF", "音频").forEachIndexed { idx, label ->
+                    listOf(
+                        stringResource(R.string.download_filter_all),
+                        stringResource(R.string.media_kind_video),
+                        stringResource(R.string.download_filter_images_gif),
+                        stringResource(R.string.media_kind_audio)
+                    ).forEachIndexed { idx, label ->
                         FilterChip(
                             selected = completedFilter == idx,
                             onClick = { completedFilter = idx },
@@ -235,9 +283,7 @@ fun DownloadsScreen(
                 ) {
                     if (filteredCompleted.isEmpty()) {
                         item {
-                            EmptyMessage(
-                                "这里还没有已保存的媒体\n去「首页 / Home」或「网页嗅探 / Web Sniffer」试试吧\nNo saved media yet. Try Home or Web Sniffer."
-                            )
+                            EmptyMessage(stringResource(R.string.download_empty_completed))
                         }
                     }
                     items(filteredCompleted, key = { it.id }) { task ->
@@ -260,12 +306,23 @@ fun DownloadsScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(Modifier.height(4.dp))
+                                val candidatePlatform = localizedPlatformName(
+                                    task.candidate.platformName
+                                )
+                                val candidateType = stringResource(
+                                    task.candidate.streamType.labelRes
+                                )
+                                val candidateQuality = localizedQualityLabel(
+                                    task.candidate.qualityLabel
+                                )
                                 Text(
                                     text = buildList {
-                                        if (task.candidate.platformName.isNotBlank()) add(task.candidate.platformName)
-                                        add(task.candidate.streamType.label)
+                                        if (task.candidate.platformName.isNotBlank()) {
+                                            add(candidatePlatform)
+                                        }
+                                        add(candidateType)
                                         add(DownloadEngine.formatSize(task.downloadedBytes))
-                                        add(task.candidate.qualityLabel)
+                                        add(candidateQuality)
                                     }.joinToString(" · "),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -285,9 +342,11 @@ fun DownloadsScreen(
                                                     setDataAndType(uri, openMime)
                                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                 }
-                                                context.startActivity(Intent.createChooser(intent, "选择应用打开"))
+                                                context.startActivity(
+                                                    Intent.createChooser(intent, chooseAppTitle)
+                                                )
                                             }.onFailure {
-                                                onShowToast("无法打开，请到系统相册或文件管理查看")
+                                                onShowToast(text(R.string.download_open_failed))
                                             }
                                         },
                                         modifier = Modifier.weight(1f),
@@ -299,7 +358,14 @@ fun DownloadsScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(Modifier.width(4.dp))
-                                        Text(if (kind == MediaKind.IMAGE || kind == MediaKind.GIF) "查看" else "播放", fontSize = 12.sp)
+                                        Text(
+                                            if (kind == MediaKind.IMAGE || kind == MediaKind.GIF) {
+                                                stringResource(R.string.action_view)
+                                            } else {
+                                                stringResource(R.string.action_play)
+                                            },
+                                            fontSize = 12.sp
+                                        )
                                     }
                                     OutlinedButton(
                                         onClick = {
@@ -310,9 +376,11 @@ fun DownloadsScreen(
                                                     putExtra(Intent.EXTRA_STREAM, uri)
                                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                 }
-                                                context.startActivity(Intent.createChooser(intent, "分享文件"))
+                                                context.startActivity(
+                                                    Intent.createChooser(intent, shareFileTitle)
+                                                )
                                             }.onFailure {
-                                                onShowToast("分享失败：文件可能已被移动或删除")
+                                                onShowToast(text(R.string.download_share_failed))
                                             }
                                         },
                                         modifier = Modifier.weight(1f),
@@ -320,10 +388,15 @@ fun DownloadsScreen(
                                     ) {
                                         Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("分享", fontSize = 12.sp)
+                                        Text(stringResource(R.string.action_share), fontSize = 12.sp)
                                     }
                                     TextButton(onClick = { onDeleteCompleted(task, true) }) {
-                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "删除", tint = CoralError, modifier = Modifier.size(18.dp))
+                                        Icon(
+                                            Icons.Rounded.DeleteOutline,
+                                            contentDescription = stringResource(R.string.action_delete),
+                                            tint = CoralError,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
                                 }
                             }

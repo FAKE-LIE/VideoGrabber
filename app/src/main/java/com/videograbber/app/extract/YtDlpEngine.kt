@@ -3,11 +3,15 @@ package com.videograbber.app.extract
 
 import android.content.Context
 import android.os.Build
+import com.videograbber.app.R
 import com.videograbber.app.data.CookieSecureStorage
 import com.videograbber.app.data.ExtractResult
 import com.videograbber.app.data.PreferredQuality
 import com.videograbber.app.data.VideoCandidate
 import com.videograbber.app.data.VideoStreamType
+import com.videograbber.app.i18n.LocalizedException
+import com.videograbber.app.i18n.UiText
+import com.videograbber.app.i18n.text
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -21,7 +25,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
-import java.io.IOException
 import kotlin.concurrent.thread
 
 /**
@@ -83,15 +86,11 @@ object YtDlpEngine {
         val expectedPath = File(noBackupDir, "ytdlp-cookie-temp").canonicalPath
 
         if (!tempDir.isDirectory || canonicalTempDir.path != expectedPath) {
-            throw IOException(
-                "Cookie 临时目录路径异常 / Cookie temporary directory path is invalid"
-            )
+            throw LocalizedException(text(R.string.ytdlp_temp_dir_invalid))
         }
 
         val staleFiles = tempDir.listFiles()
-            ?: throw IOException(
-                "无法读取 Cookie 临时目录 / Cannot read Cookie temporary directory"
-            )
+            ?: throw LocalizedException(text(R.string.ytdlp_temp_dir_read_failed))
 
         staleFiles
             .filter { file ->
@@ -124,8 +123,8 @@ object YtDlpEngine {
                 }
 
                 if (!file.delete() && file.exists()) {
-                    throw IOException(
-                        "无法删除残留 Cookie 临时文件 / Failed to delete stale Cookie temporary file"
+                    throw LocalizedException(
+                        text(R.string.ytdlp_temp_file_delete_failed)
                     )
                 }
             }
@@ -138,18 +137,18 @@ object YtDlpEngine {
 
     suspend fun getVersion(context: Context): String =
         withContext(Dispatchers.IO) {
-            if (!isReady) return@withContext "未初始化"
+            if (!isReady) return@withContext ""
 
             runCatchingCancellable {
                 YoutubeDL.getInstance()
                     .version(context.applicationContext)
                     .orEmpty()
             }
-                .getOrDefault("未知版本")
-                .ifBlank { "已就绪" }
+                .getOrDefault("")
+                .ifBlank { "" }
         }
 
-    suspend fun updateEngine(context: Context): Result<String> =
+    suspend fun updateEngine(context: Context): Result<UiText> =
         withContext(Dispatchers.IO) {
             ensureInitialized(context).getOrElse {
                 return@withContext Result.failure(it)
@@ -165,12 +164,24 @@ object YtDlpEngine {
 
                 when (status) {
                     YoutubeDL.UpdateStatus.DONE ->
-                        "已更新到最新版 yt-dlp ($ver)"
+                        if (ver.isBlank()) {
+                            text(R.string.ytdlp_update_done_no_version)
+                        } else {
+                            text(R.string.ytdlp_update_done, ver)
+                        }
 
                     YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE ->
-                        "当前已是最新版 yt-dlp ($ver)"
+                        if (ver.isBlank()) {
+                            text(R.string.ytdlp_update_already_latest_no_version)
+                        } else {
+                            text(R.string.ytdlp_update_already_latest, ver)
+                        }
 
-                    else -> "更新完成 ($ver)"
+                    else -> if (ver.isBlank()) {
+                        text(R.string.ytdlp_update_complete_no_version)
+                    } else {
+                        text(R.string.ytdlp_update_complete, ver)
+                    }
                 }
             }
         }
@@ -205,15 +216,11 @@ object YtDlpEngine {
             )
 
             if (!tempDir.exists() && !tempDir.mkdirs()) {
-                throw IOException(
-                    "无法创建 Cookie 临时目录 / Failed to create Cookie temporary directory"
-                )
+                throw LocalizedException(text(R.string.ytdlp_temp_dir_create_failed))
             }
 
             if (!tempDir.isDirectory) {
-                throw IOException(
-                    "Cookie 临时目录不可用 / Cookie temporary directory is unavailable"
-                )
+                throw LocalizedException(text(R.string.ytdlp_temp_dir_unavailable))
             }
 
             val file = File.createTempFile(
@@ -227,9 +234,7 @@ object YtDlpEngine {
             if (!file.setReadable(false, false) ||
                 !file.setReadable(true, true)
             ) {
-                throw IOException(
-                    "无法设置 Cookie 临时文件权限 / Failed to set Cookie temporary file permissions"
-                )
+                throw LocalizedException(text(R.string.ytdlp_temp_file_permissions))
             }
 
             FileOutputStream(file).use { output ->
@@ -283,12 +288,17 @@ object YtDlpEngine {
     ): ExtractResult = withContext(Dispatchers.IO) {
 
         ensureInitialized(context).getOrElse { err ->
+            val detail: UiText = when (err) {
+                is LocalizedException -> err.uiText
+                else -> UiText.Raw(
+                    err.message ?: err.javaClass.simpleName
+                )
+            }
             return@withContext ExtractResult(
                 sourceUrl = url,
                 pageTitle = "",
                 platformName = platformName,
-                errorMessage =
-                    "内置 yt-dlp 引擎初始化失败：${err.message ?: err.javaClass.simpleName}"
+                errorMessage = text(R.string.ytdlp_init_failed, detail)
             )
         }
 
@@ -324,6 +334,14 @@ object YtDlpEngine {
             }
 
         }.getOrElse { err ->
+            if (err is LocalizedException) {
+                return@withContext ExtractResult(
+                    sourceUrl = url,
+                    pageTitle = "",
+                    platformName = platformName,
+                    errorMessage = err.uiText
+                )
+            }
 
             val msg = err.message.orEmpty()
 
@@ -332,29 +350,35 @@ object YtDlpEngine {
                 .filter { it.isNotBlank() }
                 .toList()
 
-            val friendly = when {
+            val friendly: UiText = when {
                 msg.contains("DRM", ignoreCase = true) ->
-                    "检测到 DRM 版权保护内容，本工具不支持解密或绕过 DRM。"
+                    text(R.string.ytdlp_error_drm)
 
                 msg.contains("Private video", ignoreCase = true) ->
-                    "该视频为私密视频，无法公开访问。"
+                    text(R.string.ytdlp_error_private)
 
                 msg.contains("Sign in to confirm", ignoreCase = true) ||
                     msg.contains("login required", ignoreCase = true) ||
                     msg.contains("authentication required", ignoreCase = true) ->
-                    "YouTube 要求登录或身份验证，当前无法匿名解析。"
+                    text(R.string.ytdlp_error_login)
 
                 msg.contains("not available in your country", ignoreCase = true) ||
                     msg.contains("geo-restricted", ignoreCase = true) ||
                     msg.contains("blocked in your country", ignoreCase = true) ->
-                    "该视频明确受到地区限制，无法从当前网络出口访问。"
+                    text(R.string.ytdlp_error_region)
 
                 errorLines.isNotEmpty() ->
-                    "yt-dlp 真实错误：\n" +
-                        errorLines.takeLast(6).joinToString("\n").take(1000)
+                    text(
+                        R.string.ytdlp_real_error,
+                        UiText.Raw(
+                            errorLines.takeLast(6)
+                                .joinToString("\n")
+                                .take(1000)
+                        )
+                    )
 
                 else ->
-                    "yt-dlp 解析失败，未获取到具体错误信息。"
+                    text(R.string.ytdlp_error_no_details)
             }
 
             return@withContext ExtractResult(
@@ -372,7 +396,7 @@ object YtDlpEngine {
                 sourceUrl = url,
                 pageTitle = "",
                 platformName = platformName,
-                errorMessage = "解析返回数据异常，请重试或尝试更新 yt-dlp 引擎"
+                errorMessage = text(R.string.ytdlp_invalid_response)
             )
         }
 
@@ -437,8 +461,7 @@ object YtDlpEngine {
                 authorName = uploader,
                 coverUrl = thumb,
                 durationSec = durationSec,
-                tipMessage =
-                    "该视频受 DRM 版权保护，本工具不提供 DRM 解密或绕过功能。"
+                tipMessage = text(R.string.ytdlp_drm_tip)
             )
         }
 
@@ -562,7 +585,7 @@ object YtDlpEngine {
         candidate: VideoCandidate,
         outputDir: File,
         processId: String,
-        onProgress: (percent: Float, detail: String) -> Unit
+        onProgress: (percent: Float, detail: UiText, merging: Boolean) -> Unit
     ): File = withContext(Dispatchers.IO) {
 
         ensureInitialized(context).getOrThrow()
@@ -610,33 +633,30 @@ object YtDlpEngine {
                 progress, etaInSeconds, line ->
 
                 val p = progress.coerceIn(0f, 100f)
+                val merging = line.contains("[Merger]", true) ||
+                    line.contains("[ffmpeg]", true)
 
-                val detail = buildString {
-                    if (
-                        line.contains("[Merger]", true) ||
-                        line.contains("[ffmpeg]", true)
-                    ) {
-                        append("正在合并音视频...")
-                    } else {
-                        if (p > 0f) {
-                            append("${p.toInt()}%")
-                        }
-
-                        if (etaInSeconds > 0) {
-                            append(" · 剩余 ${etaInSeconds}s")
-                        }
-                    }
-                }.ifBlank {
-                    "正在拉取数据..."
+                val detail: UiText = when {
+                    merging -> text(R.string.ytdlp_progress_merging)
+                    p > 0f && etaInSeconds > 0 ->
+                        text(
+                            R.string.ytdlp_progress_percent_eta,
+                            p.toInt(),
+                            etaInSeconds
+                        )
+                    p > 0f -> UiText.Raw("${p.toInt()}%")
+                    etaInSeconds > 0 ->
+                        text(R.string.ytdlp_progress_eta, etaInSeconds)
+                    else -> text(R.string.ytdlp_progress_fetching)
                 }
 
-                onProgress(p, detail)
+                onProgress(p, detail, merging)
             }
         }
 
         if (resp.exitCode != 0) {
-            throw IllegalStateException(
-                "yt-dlp 下载退出异常 (${resp.exitCode})"
+            throw LocalizedException(
+                text(R.string.ytdlp_download_exit, resp.exitCode)
             )
         }
 
@@ -653,7 +673,7 @@ object YtDlpEngine {
             ?: emptyList()
 
         files.firstOrNull()
-            ?: throw IllegalStateException("未找到下载完成的媒体文件")
+            ?: throw LocalizedException(text(R.string.ytdlp_no_media))
     }
 
     /**
@@ -755,8 +775,12 @@ object YtDlpEngine {
             !outputGif.exists() ||
             outputGif.length() == 0L
         ) {
-            throw IllegalStateException(
-                "本地转换 GIF 失败（exit=$code）：${log.takeLast(120)}"
+            throw LocalizedException(
+                text(
+                    R.string.gif_convert_failed,
+                    code,
+                    UiText.Raw(log.takeLast(120))
+                )
             )
         }
 

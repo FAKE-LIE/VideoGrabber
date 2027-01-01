@@ -145,7 +145,10 @@ class AppStorage(context: Context) {
                 }.getOrDefault(XGifMode.BOTH),
                 themeMode = runCatching {
                     ThemeMode.valueOf(o.optString("themeMode", ThemeMode.SYSTEM.name))
-                }.getOrDefault(ThemeMode.SYSTEM)
+                }.getOrDefault(ThemeMode.SYSTEM),
+                language = runCatching {
+                    AppLanguage.valueOf(o.optString("language", AppLanguage.ZH_CN.name))
+                }.getOrDefault(AppLanguage.ZH_CN)
             )
         }.getOrDefault(AppSettings())
     }
@@ -162,6 +165,7 @@ class AppStorage(context: Context) {
                 put("preferredQuality", settings.preferredQuality.name)
                 put("xGifMode", settings.xGifMode.name)
                 put("themeMode", settings.themeMode.name)
+                put("language", settings.language.name)
             }.toString()
         ).apply()
     }

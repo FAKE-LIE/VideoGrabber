@@ -8,6 +8,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.videograbber.app.R
 import com.videograbber.app.data.AppSettings
 import com.videograbber.app.data.AppStorage
 import com.videograbber.app.data.CookieSecureStorage
@@ -23,6 +24,12 @@ import com.videograbber.app.data.YtDlpStatus
 import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.extract.VideoExtractor
 import com.videograbber.app.extract.YtDlpEngine
+import com.videograbber.app.i18n.AppLanguageManager
+import com.videograbber.app.i18n.LocalizedException
+import com.videograbber.app.i18n.UiText
+import com.videograbber.app.i18n.plural
+import com.videograbber.app.i18n.resolve
+import com.videograbber.app.i18n.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,8 +60,8 @@ data class MainUiState(
     val cookieTokenSaved: Boolean = false,
     val cookieSaved: Boolean = false,
     val cookieBusy: Boolean = false,
-    val cookieConnectionMessage: String =
-        "尚未测试连接 / Connection not tested",
+    val cookieConnectionMessage: UiText =
+        text(R.string.cookie_status_untested),
     val cookieLastUpdatedAt: Long? = null
 )
 
@@ -80,22 +87,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
-    private val _toast = MutableSharedFlow<String>(extraBufferCapacity = 12)
-    val toast: SharedFlow<String> = _toast.asSharedFlow()
+    private val _toast = MutableSharedFlow<UiText>(extraBufferCapacity = 12)
+    val toast: SharedFlow<UiText> = _toast.asSharedFlow()
 
     private val downloadJobs = mutableMapOf<String, Job>()
 
     private fun log(
         level: String,
-        category: String,
-        message: String,
+        category: UiText,
+        message: UiText,
         error: Throwable? = null
     ) {
+        val localized = AppLanguageManager.localizedContext(getApplication())
         LogStore.add(
             context = getApplication(),
             level = level,
-            category = category,
-            message = message,
+            category = category.resolve(localized),
+            message = message.resolve(localized),
             error = error
         )
     }
@@ -103,7 +111,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * 展开异常原因链，显示更新库隐藏的真实错误。
      */
-    private fun describeUpdateError(error: Throwable): String {
+    private fun describeUpdateError(error: Throwable): UiText {
+        generateSequence(error) { it.cause }
+            .take(6)
+            .filterIsInstance<LocalizedException>()
+            .firstOrNull()
+            ?.let { return it.uiText }
+
         val details = generateSequence(error) { it.cause }
             .take(6)
             .map { cause ->
@@ -117,7 +131,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .distinct()
             .joinToString(" <- ")
 
-        return details.ifBlank { "未知错误" }.take(500)
+        return if (details.isBlank()) {
+            text(R.string.error_unknown)
+        } else {
+            UiText.Raw(details.take(500))
+        }
     }
 
     // ---------------------------------------------------------
@@ -134,17 +152,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val normalizedToken = token.trim()
 
         if (normalizedToken.isBlank()) {
-            _toast.tryEmit(
-                "请输入 GitHub Token / Please enter a GitHub Token"
-            )
+            _toast.tryEmit(text(R.string.cookie_enter_token))
             return
         }
 
         _uiState.update {
             it.copy(
                 cookieBusy = true,
-                cookieConnectionMessage =
-                    "正在安全保存 Token / Saving Token securely..."
+                cookieConnectionMessage = text(R.string.cookie_saving_token)
             )
         }
 
@@ -158,27 +173,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         cookieTokenSaved = true,
                         cookieBusy = false,
-                        cookieConnectionMessage =
-                            "Token 已加密保存 / Token saved securely"
+                        cookieConnectionMessage = text(R.string.cookie_token_saved_state)
                     )
                 }
 
-                _toast.tryEmit(
-                    "Token 已安全保存 / Token saved securely"
-                )
+                _toast.tryEmit(text(R.string.cookie_token_saved_toast))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 _uiState.update {
                     it.copy(
                         cookieBusy = false,
-                        cookieConnectionMessage =
-                            "Token 保存失败 / Failed to save Token"
+                        cookieConnectionMessage = text(R.string.cookie_token_save_failed)
                     )
                 }
 
                 _toast.tryEmit(
-                    "Token 保存失败，请检查后重试 / Failed to save Token"
+                    text(R.string.cookie_token_save_failed_retry)
                 )
             }
         }
@@ -193,8 +204,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _uiState.update {
             it.copy(
                 cookieBusy = true,
-                cookieConnectionMessage =
-                    "正在删除 Token / Deleting Token..."
+                cookieConnectionMessage = text(R.string.cookie_deleting_token)
             )
         }
 
@@ -208,28 +218,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         cookieTokenSaved = false,
                         cookieBusy = false,
-                        cookieConnectionMessage =
-                            "Token 已删除 / Token deleted"
+                        cookieConnectionMessage = text(R.string.cookie_token_deleted)
                     )
                 }
 
-                _toast.tryEmit(
-                    "Token 已删除 / Token deleted"
-                )
+                _toast.tryEmit(text(R.string.cookie_token_deleted))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 _uiState.update {
                     it.copy(
                         cookieBusy = false,
-                        cookieConnectionMessage =
-                            "Token 删除失败 / Failed to delete Token"
+                        cookieConnectionMessage = text(R.string.cookie_token_delete_failed)
                     )
                 }
 
-                _toast.tryEmit(
-                    "Token 删除失败 / Failed to delete Token"
-                )
+                _toast.tryEmit(text(R.string.cookie_token_delete_failed))
             }
         }
     }
@@ -243,22 +247,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!_uiState.value.cookieTokenSaved) {
             _uiState.update {
                 it.copy(
-                    cookieConnectionMessage =
-                        "请先保存 Token / Please save a Token first"
+                    cookieConnectionMessage = text(R.string.cookie_need_token_first)
                 )
             }
 
-            _toast.tryEmit(
-                "请先保存 GitHub Token / Please save a GitHub Token first"
-            )
+            _toast.tryEmit(text(R.string.cookie_need_github_token_first))
             return
         }
 
         _uiState.update {
             it.copy(
                 cookieBusy = true,
-                cookieConnectionMessage =
-                    "正在测试 GitHub 连接 / Testing GitHub connection..."
+                cookieConnectionMessage = text(R.string.cookie_testing_connection)
             )
         }
 
@@ -267,9 +267,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val result = cookieRepository.testConnection()
 
                 val message = if (result.success) {
-                    "连接成功 / Connected successfully"
+                    text(R.string.cookie_connected)
                 } else {
-                    "连接失败 / Connection failed：${result.message}"
+                    text(
+                        R.string.cookie_connection_failed_detail,
+                        result.message
+                    )
                 }
 
                 _uiState.update {
@@ -286,14 +289,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _uiState.update {
                     it.copy(
                         cookieBusy = false,
-                        cookieConnectionMessage =
-                            "连接异常 / Connection error"
+                        cookieConnectionMessage = text(R.string.cookie_connection_error)
                     )
                 }
 
-                _toast.tryEmit(
-                    "GitHub 连接异常 / GitHub connection error"
-                )
+                _toast.tryEmit(text(R.string.cookie_github_connection_error))
             }
         }
     }
@@ -307,22 +307,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!_uiState.value.cookieTokenSaved) {
             _uiState.update {
                 it.copy(
-                    cookieConnectionMessage =
-                        "请先保存 Token / Please save a Token first"
+                    cookieConnectionMessage = text(R.string.cookie_need_token_first)
                 )
             }
 
-            _toast.tryEmit(
-                "请先保存 GitHub Token / Please save a GitHub Token first"
-            )
+            _toast.tryEmit(text(R.string.cookie_need_github_token_first))
             return
         }
 
         _uiState.update {
             it.copy(
                 cookieBusy = true,
-                cookieConnectionMessage =
-                    "正在下载 Cookie / Downloading cookies..."
+                cookieConnectionMessage = text(R.string.cookie_downloading)
             )
         }
 
@@ -339,29 +335,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 cookieSaved = true,
                                 cookieBusy = false,
                                 cookieLastUpdatedAt = now,
-                                cookieConnectionMessage =
-                                    "Cookie 更新成功 / Cookies updated successfully"
+                                cookieConnectionMessage = text(R.string.cookie_update_success)
                             )
                         }
 
                         _toast.tryEmit(
-                            "Cookie 更新成功，文件大小：${size} 字节 / Cookies updated: $size bytes"
+                            plural(
+                                R.plurals.cookie_update_success_size,
+                                size,
+                                size
+                            )
                         )
                     },
                     onFailure = { error ->
-                        val detail = error.message
-                            ?: "未知错误 / Unknown error"
+                        val detail: UiText = when (error) {
+                            is LocalizedException -> error.uiText
+                            else -> error.message
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { UiText.Raw(it) }
+                                ?: text(R.string.error_unknown)
+                        }
 
                         _uiState.update {
                             it.copy(
                                 cookieBusy = false,
-                                cookieConnectionMessage =
-                                    "Cookie 更新失败 / Update failed：$detail"
+                                cookieConnectionMessage = text(
+                                    R.string.cookie_update_failed_status,
+                                    detail
+                                )
                             )
                         }
 
                         _toast.tryEmit(
-                            "Cookie 更新失败 / Cookie update failed：$detail"
+                            text(
+                                R.string.cookie_update_failed_toast,
+                                detail
+                            )
                         )
                     }
                 )
@@ -371,14 +380,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _uiState.update {
                     it.copy(
                         cookieBusy = false,
-                        cookieConnectionMessage =
-                            "Cookie 更新异常 / Cookie update error"
+                        cookieConnectionMessage = text(R.string.cookie_update_error)
                     )
                 }
 
-                _toast.tryEmit(
-                    "Cookie 更新异常 / Cookie update error"
-                )
+                _toast.tryEmit(text(R.string.cookie_update_error))
             }
         }
     }
@@ -393,8 +399,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _uiState.update {
             it.copy(
                 cookieBusy = true,
-                cookieConnectionMessage =
-                    "正在删除本地 Cookie / Deleting local cookies..."
+                cookieConnectionMessage = text(R.string.cookie_deleting_local)
             )
         }
 
@@ -409,27 +414,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 cookieSaved = false,
                                 cookieBusy = false,
                                 cookieLastUpdatedAt = null,
-                                cookieConnectionMessage =
-                                    "本地 Cookie 已删除 / Local cookies deleted"
+                                cookieConnectionMessage = text(R.string.cookie_local_deleted)
                             )
                         }
 
-                        _toast.tryEmit(
-                            "本地 Cookie 已删除 / Local cookies deleted"
-                        )
+                        _toast.tryEmit(text(R.string.cookie_local_deleted))
                     },
                     onFailure = {
                         _uiState.update {
                             it.copy(
                                 cookieBusy = false,
-                                cookieConnectionMessage =
-                                    "Cookie 删除失败 / Failed to delete cookies"
+                                cookieConnectionMessage = text(R.string.cookie_delete_failed_ui)
                             )
                         }
 
-                        _toast.tryEmit(
-                            "Cookie 删除失败 / Failed to delete cookies"
-                        )
+                        _toast.tryEmit(text(R.string.cookie_delete_failed_ui))
                     }
                 )
             } catch (error: CancellationException) {
@@ -438,14 +437,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _uiState.update {
                     it.copy(
                         cookieBusy = false,
-                        cookieConnectionMessage =
-                            "Cookie 删除异常 / Cookie deletion error"
+                        cookieConnectionMessage = text(R.string.cookie_delete_error)
                     )
                 }
 
-                _toast.tryEmit(
-                    "Cookie 删除异常 / Cookie deletion error"
-                )
+                _toast.tryEmit(text(R.string.cookie_delete_error))
             }
         }
     }
@@ -488,13 +484,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val raw = _uiState.value.inputUrl.trim()
 
         if (raw.isBlank()) {
-            _toast.tryEmit("请先粘贴视频、GIF 或图片链接")
+            _toast.tryEmit(text(R.string.parse_need_input))
             return
         }
 
         val settings = _uiState.value.settings
 
-        log("INFO", "解析", "开始解析：$raw")
+        log(
+            "INFO",
+            text(R.string.log_category_parse),
+            text(R.string.log_parse_start, raw)
+        )
 
         viewModelScope.launch {
             _uiState.update {
@@ -519,7 +519,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             ytDlpStatus = it.ytDlpStatus.copy(
                                 initialized = true,
                                 version = ver,
-                                message = "已就绪 ($ver)"
+                                message = if (ver.isBlank()) {
+                                    text(R.string.ytdlp_status_ready_no_version)
+                                } else {
+                                    text(R.string.ytdlp_status_ready, ver)
+                                }
                             )
                         )
                     }
@@ -551,34 +555,59 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
                 when {
                     result.errorMessage != null -> {
-                        log("ERROR", "解析", "解析失败：${result.errorMessage}")
+                        log(
+                            "ERROR",
+                            text(R.string.log_category_parse),
+                            text(
+                                R.string.log_parse_failed,
+                                result.errorMessage
+                            )
+                        )
                         _toast.tryEmit(result.errorMessage)
                     }
 
                     result.candidates.isEmpty() -> {
                         log(
                             "WARN",
-                            "解析",
-                            "没有提取到媒体地址：${result.sourceUrl}"
+                            text(R.string.log_category_parse),
+                            text(
+                                R.string.log_parse_no_url,
+                                result.sourceUrl
+                            )
                         )
                         _toast.tryEmit(
-                            result.tipMessage ?: "未提取到地址，可试试「网页嗅探」"
+                            result.tipMessage ?: text(R.string.parse_no_url_default)
                         )
                     }
 
                     else -> {
                         log(
                             "INFO",
-                            "解析",
-                            "解析成功，发现 ${result.candidates.size} 个媒体"
+                            text(R.string.log_category_parse),
+                            plural(
+                                R.plurals.log_parse_success,
+                                result.candidates.size,
+                                result.candidates.size
+                            )
                         )
-                        _toast.tryEmit("已发现 ${result.candidates.size} 个可下载媒体")
+                        _toast.tryEmit(
+                            plural(
+                                R.plurals.parse_found_toast,
+                                result.candidates.size,
+                                result.candidates.size
+                            )
+                        )
                     }
                 }
             } catch (err: CancellationException) {
                 throw err
             } catch (err: Exception) {
-                log("ERROR", "解析", "解析过程发生异常", err)
+                log(
+                    "ERROR",
+                    text(R.string.log_category_parse),
+                    text(R.string.log_parse_exception),
+                    err
+                )
 
                 _uiState.update {
                     it.copy(
@@ -587,7 +616,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
 
-                _toast.tryEmit("解析异常：${err.message ?: "未知错误"}")
+                val detail = err.message
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { UiText.Raw(it) }
+                    ?: text(R.string.error_unknown)
+                _toast.tryEmit(text(R.string.parse_exception, detail))
             } finally {
                 _uiState.update { it.copy(isExtracting = false) }
             }
@@ -602,13 +635,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_uiState.value.ytDlpStatus.updating) return
 
         viewModelScope.launch {
-            log("INFO", "yt-dlp", "开始检查并更新 yt-dlp")
+            log(
+                "INFO",
+                text(R.string.log_category_ytdlp),
+                text(R.string.log_ytdlp_start)
+            )
 
             _uiState.update {
                 it.copy(
                     ytDlpStatus = it.ytDlpStatus.copy(
                         updating = true,
-                        message = "正在连接更新 yt-dlp..."
+                        message = text(R.string.ytdlp_connecting_update)
                     )
                 )
             }
@@ -619,7 +656,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 res.onSuccess { msg ->
                     val ver = YtDlpEngine.getVersion(getApplication())
 
-                    log("INFO", "yt-dlp", "更新成功：$msg，版本：$ver")
+                    log(
+                        "INFO",
+                        text(R.string.log_category_ytdlp),
+                        text(
+                            R.string.log_ytdlp_update_success,
+                            msg,
+                            ver
+                        )
+                    )
 
                     _uiState.update {
                         it.copy(
@@ -634,9 +679,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _toast.tryEmit(msg)
                 }.onFailure { err ->
                     val detail = describeUpdateError(err)
-                    val msg = "更新失败：$detail"
+                    val msg = text(R.string.ytdlp_update_failed, detail)
 
-                    log("ERROR", "yt-dlp", msg, err)
+                    log(
+                        "ERROR",
+                        text(R.string.log_category_ytdlp),
+                        msg,
+                        err
+                    )
 
                     _uiState.update {
                         it.copy(
@@ -653,9 +703,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw err
             } catch (err: Exception) {
                 val detail = describeUpdateError(err)
-                val msg = "更新失败：$detail"
+                val msg = text(R.string.ytdlp_update_failed, detail)
 
-                log("ERROR", "yt-dlp", msg, err)
+                log(
+                    "ERROR",
+                    text(R.string.log_category_ytdlp),
+                    msg,
+                    err
+                )
 
                 _uiState.update {
                     it.copy(
@@ -706,14 +761,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startDownload(candidate: VideoCandidate) {
         if (candidate.isEncrypted) {
-            _toast.tryEmit("该媒体为加密或 DRM 内容，暂不支持解密下载")
+            _toast.tryEmit(text(R.string.download_encrypted))
             return
         }
 
         if (_uiState.value.settings.wifiOnly && !isOnWifi()) {
-            _toast.tryEmit(
-                "当前已开启「仅 Wi-Fi 下载」，请连接 Wi-Fi 或在设置中关闭"
-            )
+            _toast.tryEmit(text(R.string.download_wifi_only))
             return
         }
 
@@ -729,13 +782,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             status = DownloadStatus.QUEUED
         )
 
-        log("INFO", "下载", "加入下载任务：$fileName")
+        log(
+            "INFO",
+            text(R.string.log_category_download),
+            text(R.string.log_download_added, fileName)
+        )
 
         _uiState.update {
             it.copy(activeTasks = listOf(task) + it.activeTasks)
         }
 
-        _toast.tryEmit("已加入下载：$fileName")
+        _toast.tryEmit(text(R.string.download_started, fileName))
         launchDownloadJob(task)
     }
 
@@ -743,14 +800,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val valid = candidates.filterNot { it.isEncrypted }
 
         if (valid.isEmpty()) {
-            _toast.tryEmit("没有可下载的非加密媒体")
+            _toast.tryEmit(text(R.string.download_no_unencrypted))
             return
         }
 
         if (_uiState.value.settings.wifiOnly && !isOnWifi()) {
-            _toast.tryEmit(
-                "当前已开启「仅 Wi-Fi 下载」，请连接 Wi-Fi 或在设置中关闭"
-            )
+            _toast.tryEmit(text(R.string.download_wifi_only))
             return
         }
 
@@ -762,14 +817,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             startDownload(it)
         }
 
-        _toast.tryEmit("已批量加入 ${deduped.size} 个下载任务")
+        _toast.tryEmit(
+            plural(
+                R.plurals.download_batch_added,
+                deduped.size,
+                deduped.size
+            )
+        )
     }
 
     fun retryDownload(task: DownloadTask) {
         if (_uiState.value.settings.wifiOnly && !isOnWifi()) {
-            _toast.tryEmit(
-                "当前已开启「仅 Wi-Fi 下载」，请连接 Wi-Fi 或在设置中关闭"
-            )
+            _toast.tryEmit(text(R.string.download_wifi_only))
             return
         }
 
@@ -780,11 +839,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             segmentTotal = 0,
             progressPercent = -1f,
             speedBytesPerSec = 0L,
-            statusDetail = "",
-            errorMessage = ""
+            statusDetail = UiText.Raw(""),
+            errorMessage = UiText.Raw("")
         )
 
-        log("INFO", "下载", "重试下载：${reset.fileName}")
+        log(
+            "INFO",
+            text(R.string.log_category_download),
+            text(R.string.log_download_retry, reset.fileName)
+        )
 
         _uiState.update { state ->
             state.copy(
@@ -798,7 +861,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelDownload(taskId: String) {
-        log("INFO", "下载", "取消下载任务：$taskId")
+        log(
+            "INFO",
+            text(R.string.log_category_download),
+            text(R.string.log_download_cancel, taskId)
+        )
 
         DownloadEngine.cancelNativeProcess(taskId)
         downloadJobs.remove(taskId)?.cancel()
@@ -811,7 +878,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
 
-        _toast.tryEmit("已取消下载")
+        _toast.tryEmit(text(R.string.download_canceled))
     }
 
     fun deleteCompleted(task: DownloadTask, deleteFile: Boolean) {
@@ -836,7 +903,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         _toast.tryEmit(
-            if (deleteFile) "已删除记录与本地文件" else "已移除下载记录"
+            if (deleteFile) {
+                text(R.string.download_removed_file)
+            } else {
+                text(R.string.download_removed_record)
+            }
         )
     }
 
@@ -847,7 +918,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(history = emptyList())
         }
 
-        _toast.tryEmit("已清空解析历史")
+        _toast.tryEmit(text(R.string.history_cleared))
     }
 
     fun updateSettings(settings: AppSettings) {
@@ -858,7 +929,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun showToast(msg: String) {
+    fun showToast(msg: UiText) {
         _toast.tryEmit(msg)
     }
 
@@ -887,7 +958,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
                 when (result.status) {
                     DownloadStatus.COMPLETED -> {
-                        log("INFO", "下载", "下载完成：${result.fileName}")
+                        log(
+                            "INFO",
+                            text(R.string.log_category_download),
+                            text(
+                                R.string.log_download_complete,
+                                result.fileName
+                            )
+                        )
 
                         val nextCompleted =
                             listOf(result) + _uiState.value.completedTasks
@@ -903,28 +981,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             )
                         }
 
-                        _toast.tryEmit("已保存：${result.fileName}")
+                        _toast.tryEmit(
+                            text(R.string.download_saved, result.fileName)
+                        )
                     }
 
                     DownloadStatus.FAILED -> {
                         log(
                             "ERROR",
-                            "下载",
-                            "下载失败：${result.fileName}；${result.errorMessage}"
+                            text(R.string.log_category_download),
+                            text(
+                                R.string.log_download_failed,
+                                result.fileName,
+                                result.errorMessage
+                            )
                         )
                     }
 
                     else -> {
                         log(
                             "WARN",
-                            "下载",
-                            "下载任务结束，状态：${result.status}，文件：${result.fileName}"
+                            text(R.string.log_category_download),
+                            text(
+                                R.string.log_download_ended,
+                                text(result.status.labelRes),
+                                result.fileName
+                            )
                         )
                     }
                 }
             } catch (err: Exception) {
                 downloadJobs.remove(task.id)
-                log("ERROR", "下载", "下载过程发生异常：${task.fileName}", err)
+                log(
+                    "ERROR",
+                    text(R.string.log_category_download),
+                    text(
+                        R.string.log_download_exception,
+                        task.fileName
+                    ),
+                    err
+                )
             }
         }
 

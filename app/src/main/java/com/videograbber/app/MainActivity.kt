@@ -1,6 +1,7 @@
 package com.videograbber.app
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -36,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -50,13 +52,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.videograbber.app.R
 import com.videograbber.app.data.AppStorage
 import com.videograbber.app.data.ThemeMode
+import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.ui.MainViewModel
+import com.videograbber.app.ui.AppUpdateViewModel
 import com.videograbber.app.ui.components.FloatingGlassBottomBar
 import com.videograbber.app.ui.components.FloatingGlassBottomBarDefaults
 import com.videograbber.app.ui.components.FloatingGlassTab
@@ -65,30 +72,47 @@ import com.videograbber.app.ui.screens.DownloadsScreen
 import com.videograbber.app.ui.screens.HistoryScreen
 import com.videograbber.app.ui.screens.HomeScreen
 import com.videograbber.app.ui.screens.SettingsScreen
+import com.videograbber.app.ui.screens.SettingsFullScreenHost
+import com.videograbber.app.ui.screens.SettingsCategory
+import com.videograbber.app.ui.screens.SettingsDetail
+import com.videograbber.app.ui.screens.SettingsRouteState
 import com.videograbber.app.ui.screens.SnifferScreen
 import com.videograbber.app.ui.theme.VideoGrabberTheme
+import com.videograbber.app.i18n.AppLanguageManager
+import com.videograbber.app.i18n.resolve
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 
 class MainActivity : ComponentActivity() {
     private var incomingSharedText by mutableStateOf<String?>(null)
 
+    override fun attachBaseContext(newBase: Context) {
+        val language = AppStorage(newBase).loadSettings().language
+        super.attachBaseContext(
+            AppLanguageManager.applyLanguage(newBase, language)
+        )
+    }
+
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         applyStartupTheme()
         super.onCreate(savedInstanceState)
+        DownloadEngine.ensureNotificationChannel(applicationContext)
         enableEdgeToEdge()
         readShareIntent(intent)
 
         setContent {
             val vm: MainViewModel = viewModel()
+            val updateVm: AppUpdateViewModel = viewModel()
             val state by vm.uiState.collectAsState()
+            val updateState by updateVm.uiState.collectAsState()
             val snackbarHostState = remember { SnackbarHostState() }
             val hazeState = remember { HazeState() }
             val useBackdropBlur = rememberBackdropBlurAvailable()
             var currentTab by rememberSaveable { mutableIntStateOf(0) }
             var showSniffer by rememberSaveable { mutableStateOf(false) }
-            var settingsDialogVisible by remember { mutableStateOf(false) }
+            var settingsRoute by rememberSaveable { mutableStateOf(SettingsRouteState.Home) }
+            var appliedLanguage by remember { mutableStateOf(state.settings.language) }
             val density = LocalDensity.current
             val layoutDirection = LocalLayoutDirection.current
             val navigationBarBottom = with(density) {
@@ -97,9 +121,17 @@ class MainActivity : ComponentActivity() {
             val bottomContentPadding =
                 navigationBarBottom + FloatingGlassBottomBarDefaults.ContentClearance
 
+            LaunchedEffect(state.settings.language) {
+                if (state.settings.language != appliedLanguage) {
+                    appliedLanguage = state.settings.language
+                    recreate()
+                }
+            }
+
             val notifLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission()
             ) { }
+            val toastContext = LocalContext.current
 
             LaunchedEffect(Unit) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -108,7 +140,28 @@ class MainActivity : ComponentActivity() {
                     notifLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 }
                 vm.toast.collect { msg ->
-                    snackbarHostState.showSnackbar(msg)
+                    snackbarHostState.showSnackbar(msg.resolve(toastContext))
+                }
+            }
+
+            LaunchedEffect(Unit) {
+                updateVm.uiState.collect { update ->
+                    val prompt = update.pendingPrompt ?: return@collect
+                    updateVm.consumePrompt()
+                    val result = snackbarHostState.showSnackbar(
+                        message = toastContext.getString(
+                            R.string.update_snackbar_available,
+                            prompt.versionName
+                        ),
+                        actionLabel = toastContext.getString(R.string.update_action_view)
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        currentTab = 3
+                        settingsRoute = SettingsRouteState(
+                            category = SettingsCategory.ABOUT_UPDATE,
+                            detail = SettingsDetail.UPDATE
+                        )
+                    }
                 }
             }
 
@@ -118,6 +171,7 @@ class MainActivity : ComponentActivity() {
                     vm.updateInput(text)
                     currentTab = 0
                     showSniffer = false
+                    settingsRoute = SettingsRouteState.Home
                     vm.parseCurrentInput()
                     incomingSharedText = null
                 }
@@ -127,27 +181,49 @@ class MainActivity : ComponentActivity() {
                 showSniffer = false
             }
 
-            val tabs = remember {
-                listOf(
-                    FloatingGlassTab("首页 / Home", Icons.Rounded.Home),
-                    FloatingGlassTab("下载 / Download", Icons.Rounded.Download),
-                    FloatingGlassTab("历史 / History", Icons.Rounded.History),
-                    FloatingGlassTab("设置 / Settings", Icons.Rounded.Settings)
-                )
-            }
+            val tabs = listOf(
+                FloatingGlassTab(stringResource(R.string.nav_home), Icons.Rounded.Home),
+                FloatingGlassTab(stringResource(R.string.nav_download), Icons.Rounded.Download),
+                FloatingGlassTab(stringResource(R.string.nav_history), Icons.Rounded.History),
+                FloatingGlassTab(stringResource(R.string.nav_settings), Icons.Rounded.Settings)
+            )
 
             VideoGrabberTheme(themeMode = state.settings.themeMode) {
+                if (currentTab == 3 && !showSniffer && settingsRoute.isFullScreen) {
+                    SettingsFullScreenHost(
+                        route = settingsRoute,
+                        state = state,
+                        snackbarHostState = snackbarHostState,
+                        onBack = { settingsRoute = settingsRoute.back() },
+                        onOpenDetail = { detail ->
+                            settingsRoute = settingsRoute.copy(detail = detail)
+                        },
+                        onUpdateSettings = vm::updateSettings,
+                        onSaveToken = vm::saveGitHubToken,
+                        onDeleteToken = vm::deleteGitHubToken,
+                        onTestCookieConnection = vm::testGitHubCookieConnection,
+                        onUpdateCookies = vm::updateGitHubCookies,
+                        onDeleteCookies = vm::deleteGitHubCookies,
+                        onUpdateYtDlp = vm::updateYtDlpEngine,
+                        onOpenSniffer = {
+                            settingsRoute = SettingsRouteState.Home
+                            currentTab = 0
+                            showSniffer = true
+                        },
+                        updateState = updateState,
+                        onCheckUpdate = updateVm::checkForUpdates,
+                        onDownloadUpdate = updateVm::startDownload,
+                        onCancelDownload = updateVm::cancelDownload,
+                        onInstallUpdate = updateVm::installDownloaded
+                    )
+                } else {
                 Scaffold(
                     modifier = Modifier
                         .fillMaxSize()
                         .imePadding(),
                     containerColor = MaterialTheme.colorScheme.background,
                     snackbarHost = {
-                        // Settings dialogs host the Snackbar in their own window
-                        // so it cannot be covered by the dialog window.
-                        if (!settingsDialogVisible) {
-                            SnackbarHost(snackbarHostState)
-                        }
+                        SnackbarHost(snackbarHostState)
                     },
                     topBar = {
                         TopAppBar(
@@ -156,7 +232,7 @@ class MainActivity : ComponentActivity() {
                                     IconButton(onClick = { showSniffer = false }) {
                                         Icon(
                                             Icons.AutoMirrored.Rounded.ArrowBack,
-                                            contentDescription = "返回 / Back"
+                                            contentDescription = stringResource(R.string.action_back)
                                         )
                                     }
                                 }
@@ -165,11 +241,11 @@ class MainActivity : ComponentActivity() {
                                 if (showSniffer) {
                                     Column {
                                         Text(
-                                            "网页嗅探 / Web Sniff",
+                                            stringResource(R.string.web_sniffer_title),
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            "内置网页嗅探器 / Built-in Web Sniffer",
+                                            stringResource(R.string.web_sniffer_subtitle),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -177,11 +253,14 @@ class MainActivity : ComponentActivity() {
                                 } else {
                                     Column {
                                         Text(
-                                            "原视频助手",
+                                            stringResource(R.string.app_name),
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            "v${BuildConfig.VERSION_NAME} · 全中文多平台版",
+                                            stringResource(
+                                                R.string.app_subtitle,
+                                                BuildConfig.VERSION_NAME
+                                            ),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -195,6 +274,7 @@ class MainActivity : ComponentActivity() {
                                 if (!showSniffer) {
                                     IconButton(
                                         onClick = {
+                                            settingsRoute = SettingsRouteState.Home
                                             currentTab = 0
                                             showSniffer = true
                                         }
@@ -209,13 +289,17 @@ class MainActivity : ComponentActivity() {
                                             ) {
                                                 Icon(
                                                     Icons.Rounded.TravelExplore,
-                                                    contentDescription = "网页嗅探 / Web Sniff"
+                                                    contentDescription = stringResource(
+                                                        R.string.web_sniffer_title
+                                                    )
                                                 )
                                             }
                                         } else {
                                             Icon(
                                                 Icons.Rounded.TravelExplore,
-                                                contentDescription = "网页嗅探 / Web Sniff"
+                                                contentDescription = stringResource(
+                                                    R.string.web_sniffer_title
+                                                )
                                             )
                                         }
                                     }
@@ -228,6 +312,7 @@ class MainActivity : ComponentActivity() {
                             tabs = tabs,
                             selectedIndex = currentTab,
                             onSelect = { idx ->
+                                settingsRoute = SettingsRouteState.Home
                                 currentTab = idx
                                 showSniffer = false
                             },
@@ -295,21 +380,8 @@ class MainActivity : ComponentActivity() {
                                 )
 
                                 else -> SettingsScreen(
-                                    state = state,
-                                    onUpdateSettings = vm::updateSettings,
-                                    onSaveToken = vm::saveGitHubToken,
-                                    onDeleteToken = vm::deleteGitHubToken,
-                                    onTestCookieConnection = vm::testGitHubCookieConnection,
-                                    onUpdateCookies = vm::updateGitHubCookies,
-                                    onDeleteCookies = vm::deleteGitHubCookies,
-                                    onUpdateYtDlp = vm::updateYtDlpEngine,
-                                    onOpenSniffer = {
-                                        currentTab = 0
-                                        showSniffer = true
-                                    },
-                                    snackbarHostState = snackbarHostState,
-                                    onSettingsDialogVisibilityChanged = {
-                                        settingsDialogVisible = it
+                                    onOpenCategory = { category ->
+                                        settingsRoute = SettingsRouteState(category = category)
                                     },
                                     bottomContentPadding = bottomContentPadding,
                                 )
@@ -317,6 +389,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
             }
         }
     }

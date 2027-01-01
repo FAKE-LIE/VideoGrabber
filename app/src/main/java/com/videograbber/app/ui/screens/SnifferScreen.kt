@@ -56,12 +56,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.videograbber.app.R
 import com.videograbber.app.data.MediaKind
 import com.videograbber.app.data.VideoCandidate
 import com.videograbber.app.data.VideoStreamType
@@ -82,7 +85,8 @@ fun SnifferScreen(
     var addressText by remember { mutableStateOf(state.snifferUrl) }
     // 只有真正“前往”后才创建网页视图；正在输入的文字不算
     var pageUrl by remember { mutableStateOf(state.snifferUrl) }
-    var pageTitle by remember { mutableStateOf("网页嗅探") }
+    val initialPageTitle = stringResource(R.string.web_sniffer_title)
+    var pageTitle by remember { mutableStateOf(initialPageTitle) }
     var loadProgress by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var showSheet by remember { mutableStateOf(false) }
@@ -124,15 +128,26 @@ fun SnifferScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { webViewRef?.goBack() }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "后退")
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.sniffer_back)
+                    )
                 }
                 IconButton(onClick = { webViewRef?.goForward() }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "前进")
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = stringResource(R.string.sniffer_forward)
+                    )
                 }
                 OutlinedTextField(
                     value = addressText,
                     onValueChange = { addressText = it },
-                    placeholder = { Text("输入视频网页地址...", maxLines = 1) },
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.sniffer_address_hint),
+                            maxLines = 1
+                        )
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
@@ -145,7 +160,10 @@ fun SnifferScreen(
                     val wv = webViewRef
                     if (wv?.url.isNullOrBlank()) navigate(addressText) else wv?.reload()
                 }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "刷新")
+                    Icon(
+                        Icons.Rounded.Refresh,
+                        contentDescription = stringResource(R.string.action_refresh)
+                    )
                 }
             }
 
@@ -158,11 +176,11 @@ fun SnifferScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(
-                    "X (Twitter)" to "https://x.com",
-                    "YouTube" to "https://m.youtube.com",
-                    "TikTok" to "https://www.tiktok.com",
-                    "抖音" to "https://www.douyin.com",
-                    "B站" to "https://m.bilibili.com"
+                    stringResource(R.string.platform_x_twitter) to "https://x.com",
+                    stringResource(R.string.home_platform_youtube) to "https://m.youtube.com",
+                    stringResource(R.string.home_platform_tiktok) to "https://www.tiktok.com",
+                    stringResource(R.string.home_platform_douyin) to "https://www.douyin.com",
+                    stringResource(R.string.home_platform_bilibili) to "https://m.bilibili.com"
                 ).forEach { (label, siteUrl) ->
                     AssistChip(
                         onClick = { navigate(siteUrl) },
@@ -186,9 +204,13 @@ fun SnifferScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("内置网页媒体嗅探器", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            "点击上方快捷平台或输入网址打开，播放视频或浏览 X 推文时，应用会自动捕捉 MP4 / WebM / M3U8 视频、GIF 动图与 X 高清原图（自动升级为 orig）。",
+                            stringResource(R.string.sniffer_intro_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            stringResource(R.string.sniffer_intro_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -287,7 +309,15 @@ fun SnifferScreen(
             ExtendedFloatingActionButton(
                 onClick = { showSheet = true },
                 icon = { Icon(Icons.Rounded.Download, contentDescription = null) },
-                text = { Text("发现 ${state.sniffedVideos.size} 个媒体 · 点击下载") },
+                text = {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.sniffer_fab_count,
+                            state.sniffedVideos.size,
+                            state.sniffedVideos.size
+                        )
+                    )
+                },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
@@ -319,7 +349,10 @@ fun SnifferScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "已嗅探到的媒体（${state.sniffedVideos.size}）",
+                        stringResource(
+                            R.string.sniffer_sheet_title,
+                            state.sniffedVideos.size
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -329,11 +362,15 @@ fun SnifferScreen(
                     }) {
                         Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("清空")
+                        Text(stringResource(R.string.action_clear))
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("全部", "视频", "GIF与图片").forEachIndexed { idx, label ->
+                    listOf(
+                        stringResource(R.string.download_filter_all),
+                        stringResource(R.string.media_kind_video),
+                        stringResource(R.string.sniffer_filter_gif_image)
+                    ).forEachIndexed { idx, label ->
                         FilterChip(
                             selected = filterTab == idx,
                             onClick = { filterTab = idx },

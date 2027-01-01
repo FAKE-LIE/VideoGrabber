@@ -4,6 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val testUpdateVersionCode = (project.findProperty("videograbberTestUpdateVersionCode") as String?)
+    ?.trim()
+    ?.toIntOrNull()
+if (testUpdateVersionCode != null) {
+    require(testUpdateVersionCode > 0) {
+        "videograbberTestUpdateVersionCode must be positive"
+    }
+}
+
 android {
     namespace = "com.videograbber.app"
     compileSdk = 35
@@ -12,8 +21,8 @@ android {
         applicationId = "com.videograbber.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 11
-        versionName = "2.2.0"
+        versionCode = 12
+        versionName = "2.3.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -26,6 +35,12 @@ android {
             reset()
             include("arm64-v8a", "armeabi-v7a")
             isUniversalApk = false
+        }
+    }
+
+    bundle {
+        language {
+            enableSplit = false
         }
     }
 
@@ -49,9 +64,21 @@ android {
                 "proguard-rules.pro"
             )
             signingConfig = signingConfigs.getByName("release")
+            buildConfigField("String", "UPDATE_TEST_SOURCE_URL", "\"\"")
         }
         debug {
             isDebuggable = true
+            val testSourceUrl = (project.findProperty("videograbberUpdateTestSourceUrl") as String?)
+                ?.trim()
+                .orEmpty()
+            require(testSourceUrl.isBlank() || testSourceUrl.startsWith("https://")) {
+                "videograbberUpdateTestSourceUrl must be an HTTPS URL"
+            }
+            buildConfigField(
+                "String",
+                "UPDATE_TEST_SOURCE_URL",
+                buildConfigString(testSourceUrl)
+            )
         }
     }
 
@@ -75,7 +102,27 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
+
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        if (testUpdateVersionCode != null) {
+            variant.outputs.forEach { output ->
+                output.versionCode.set(testUpdateVersionCode)
+            }
+        }
+    }
+}
+
+fun buildConfigString(value: String): String =
+    "\"" + value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"") + "\""
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
@@ -105,4 +152,8 @@ dependencies {
     val youtubeDlVersion = "0.18.1"
     implementation("io.github.junkfood02.youtubedl-android:library:$youtubeDlVersion")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:$youtubeDlVersion")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

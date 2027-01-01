@@ -1,12 +1,17 @@
 package com.videograbber.app.extract
 
 import android.content.Context
+import com.videograbber.app.R
 import com.videograbber.app.data.EngineMode
 import com.videograbber.app.data.ExtractResult
 import com.videograbber.app.data.PreferredQuality
 import com.videograbber.app.data.VideoCandidate
 import com.videograbber.app.data.VideoStreamType
 import com.videograbber.app.data.XGifMode
+import com.videograbber.app.i18n.LocalizedException
+import com.videograbber.app.i18n.UiText
+import com.videograbber.app.i18n.platformUiText
+import com.videograbber.app.i18n.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -120,7 +125,7 @@ object VideoExtractor {
             ?: return@withContext ExtractResult(
                 sourceUrl = rawInput,
                 pageTitle = "",
-                errorMessage = "未识别到有效的网页或媒体链接（请确保以 http:// 或 https:// 开头）"
+                errorMessage = text(R.string.video_invalid_url)
             )
         val ua = if (useDesktopUa) DESKTOP_UA else MOBILE_UA
         val platform = detectPlatform(url)
@@ -132,7 +137,7 @@ object VideoExtractor {
                     sourceUrl = url,
                     pageTitle = "微信视频号",
                     platformName = "微信视频号",
-                    errorMessage = "暂不支持微信视频号（weixin.qq.com/sph/）：该链接仅用于唤起微信客户端播放，不提供公开无加密的网页视频流，本工具仅支持公开、非加密媒体。"
+                    errorMessage = text(R.string.video_wechat_unsupported)
                 )
             }
 
@@ -160,7 +165,9 @@ object VideoExtractor {
                     pageTitle = guessNameFromUrl(url),
                     platformName = "M3U8 流",
                     candidates = candidates,
-                    tipMessage = if (encrypted) "检测到加密流（#EXT-X-KEY），本工具不提供解密或绕过 DRM 功能。" else null
+                    tipMessage = if (encrypted) {
+                        text(R.string.video_tip_encrypted_m3u8)
+                    } else null
                 )
             }
 
@@ -177,7 +184,7 @@ object VideoExtractor {
                     sourceUrl = url,
                     pageTitle = "X 推文媒体",
                     platformName = "X / Twitter",
-                    tipMessage = "未能从公开接口获取到该推文媒体（可能是私密/敏感/已删除推文或网络波动），可尝试「网页嗅探」打开捕捉。"
+                    tipMessage = text(R.string.video_tip_x_unavailable)
                 )
             }
 
@@ -196,7 +203,10 @@ object VideoExtractor {
                         sourceUrl = url,
                         pageTitle = platform,
                         platformName = platform,
-                        tipMessage = "当前为「仅原生轻量」模式；$platform 建议在设置中切换为「智能自动」或「强制 yt-dlp」以获取原画质音视频合并。"
+                        tipMessage = text(
+                            R.string.video_tip_native_mode,
+                            platformUiText(platform)
+                        )
                     )
                 }
                 val ytRes = YtDlpEngine.extractInfo(context, url, platform, preferredQuality)
@@ -217,7 +227,7 @@ object VideoExtractor {
                     sourceUrl = url,
                     pageTitle = "抖音作品",
                     platformName = "抖音",
-                    tipMessage = "未能直接解析该抖音链接（可能触发了验证或需要更新 yt-dlp），请点击「网页嗅探」打开页面自动捕捉。"
+                    tipMessage = text(R.string.video_tip_douyin_unavailable)
                 )
             }
 
@@ -246,11 +256,18 @@ object VideoExtractor {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            val detail: UiText = when (e) {
+                is LocalizedException -> e.uiText
+                else -> e.message
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { UiText.Raw(it) }
+                    ?: UiText.Raw(e.javaClass.simpleName)
+            }
             ExtractResult(
                 sourceUrl = url,
                 pageTitle = "",
                 platformName = platform,
-                errorMessage = "解析失败：${e.message ?: e.javaClass.simpleName}"
+                errorMessage = text(R.string.video_parse_failed, detail)
             )
         }
     }
@@ -311,7 +328,11 @@ object VideoExtractor {
             .apply { if (referer.isNotBlank()) header("Referer", referer) }
             .build()
         val body = httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IllegalStateException("M3U8 请求失败 HTTP ${resp.code}")
+            if (!resp.isSuccessful) {
+                throw LocalizedException(
+                    text(R.string.video_error_m3u8_http, resp.code)
+                )
+            }
             resp.body?.string().orEmpty()
         }
 
@@ -394,11 +415,18 @@ object VideoExtractor {
             JSONObject(resp.body?.string().orEmpty())
         }
         if (viewJson.optInt("code", -1) != 0) {
+            val apiMessage = viewJson.optString("message")
+                .takeIf { it.isNotBlank() }
+                ?.let { UiText.Raw(it) }
+                ?: text(R.string.video_bilibili_api_no_message)
             return ExtractResult(
                 sourceUrl = finalUrl,
                 pageTitle = bvid,
                 platformName = "B站",
-                errorMessage = "B站公开接口提示：${viewJson.optString("message", "无法获取视频信息")}"
+                errorMessage = text(
+                    R.string.video_bilibili_api_hint,
+                    apiMessage
+                )
             )
         }
         val data = viewJson.getJSONObject("data")
@@ -468,7 +496,7 @@ object VideoExtractor {
             durationSec = duration,
             candidates = candidates,
             tipMessage = if (candidates.isEmpty()) {
-                "该 B站视频可能受登录/大会员或区域限制，请仅解析公开免登录视频，或尝试「网页嗅探」。"
+                text(R.string.video_tip_bilibili_unavailable)
             } else null
         )
     }
@@ -482,7 +510,9 @@ object VideoExtractor {
             .build()
         val (finalUrl, html, contentType) = httpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) {
-                throw IllegalStateException("网页请求失败 HTTP ${resp.code}")
+                throw LocalizedException(
+                    text(R.string.video_error_web_http, resp.code)
+                )
             }
             val ct = resp.header("Content-Type").orEmpty()
             Triple(resp.request.url.toString(), if (ct.startsWith("video/", true)) "" else resp.body?.string().orEmpty(), ct)
@@ -592,7 +622,7 @@ object VideoExtractor {
             coverUrl = coverUrl,
             candidates = unique,
             tipMessage = if (unique.isEmpty()) {
-                "静态网页中未发现直接媒体地址（很多站点使用 JS 动态加载），请点击「网页嗅探」打开页面自动捕捉！"
+                text(R.string.video_tip_html_no_media)
             } else null
         )
     }

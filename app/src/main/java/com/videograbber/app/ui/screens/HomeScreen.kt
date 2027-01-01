@@ -59,16 +59,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.videograbber.app.R
 import com.videograbber.app.data.MediaKind
 import com.videograbber.app.data.VideoCandidate
 import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.extract.VideoExtractor
+import com.videograbber.app.i18n.asString
 import com.videograbber.app.ui.MainUiState
+import com.videograbber.app.ui.localizedQualityLabel
+import com.videograbber.app.ui.localizedSourceTag
+import com.videograbber.app.ui.localizedMediaTitle
+import com.videograbber.app.ui.localizedPlatformName
 import com.videograbber.app.ui.theme.AmberWarn
 import com.videograbber.app.ui.theme.CoralError
 import com.videograbber.app.ui.theme.CyanAccent
@@ -114,13 +122,13 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "粘贴链接，一键保存原画媒体",
+                            text = stringResource(R.string.home_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         if (state.detectedPlatform.isNotBlank()) {
                             Text(
-                                text = state.detectedPlatform,
+                                text = localizedPlatformName(state.detectedPlatform),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = if (state.detectedPlatform.contains("不支持")) CoralError else Emerald,
@@ -143,7 +151,15 @@ fun HomeScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf("X 视频/GIF/原图", "YouTube", "TikTok", "抖音", "B站", "Instagram", "M3U8/直链").forEach { tag ->
+                        listOf(
+                            stringResource(R.string.home_platform_x),
+                            stringResource(R.string.home_platform_youtube),
+                            stringResource(R.string.home_platform_tiktok),
+                            stringResource(R.string.home_platform_douyin),
+                            stringResource(R.string.home_platform_bilibili),
+                            stringResource(R.string.home_platform_instagram),
+                            stringResource(R.string.home_platform_m3u8)
+                        ).forEach { tag ->
                             Text(
                                 text = tag,
                                 fontSize = 10.sp,
@@ -160,7 +176,7 @@ fun HomeScreen(
                     OutlinedTextField(
                         value = state.inputUrl,
                         onValueChange = onInputChange,
-                        placeholder = { Text("粘贴包含 X / YouTube / TikTok / 抖音 等网址的分享文本...") },
+                        placeholder = { Text(stringResource(R.string.home_input_hint)) },
                         minLines = 2,
                         maxLines = 4,
                         modifier = Modifier.fillMaxWidth(),
@@ -182,7 +198,7 @@ fun HomeScreen(
                         ) {
                             Icon(Icons.Rounded.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("粘贴剪贴板", fontSize = 13.sp)
+                            Text(stringResource(R.string.home_paste_clipboard), fontSize = 13.sp)
                         }
                         OutlinedButton(
                             onClick = onClear,
@@ -191,7 +207,7 @@ fun HomeScreen(
                         ) {
                             Icon(Icons.Rounded.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("清空", fontSize = 13.sp)
+                            Text(stringResource(R.string.action_clear), fontSize = 13.sp)
                         }
                     }
 
@@ -211,11 +227,15 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("正在解析原媒体（首次启用引擎稍候）...")
+                            Text(stringResource(R.string.home_parse_loading))
                         } else {
                             Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("解析原视频 / 动图 / 原图", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                            Text(
+                                stringResource(R.string.home_parse_button),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp
+                            )
                         }
                     }
                 }
@@ -233,13 +253,13 @@ fun HomeScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Text(
-                                text = "未能直接解析",
+                                text = stringResource(R.string.home_parse_failed),
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = result.errorMessage,
+                                text = result.errorMessage.asString(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
@@ -250,7 +270,7 @@ fun HomeScreen(
                                 OutlinedButton(onClick = { onOpenSniffer(result.sourceUrl) }) {
                                     Icon(Icons.Rounded.TravelExplore, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("转到「网页嗅探」打开此页面")
+                                    Text(stringResource(R.string.home_open_in_sniffer))
                                 }
                             }
                         }
@@ -277,8 +297,12 @@ fun HomeScreen(
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
+                                    val fallbackTitle = stringResource(R.string.home_recognized_media)
+                                    val displayPageTitle = localizedMediaTitle(
+                                        result.pageTitle.ifBlank { fallbackTitle }
+                                    )
                                     Text(
-                                        text = result.pageTitle.ifBlank { "已识别媒体内容" },
+                                        text = displayPageTitle,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 2,
@@ -295,9 +319,15 @@ fun HomeScreen(
                                         )
                                     }
                                     Spacer(Modifier.height(4.dp))
+                                    val platformName = localizedPlatformName(result.platformName)
+                                    val resourceCountLabel = pluralStringResource(
+                                        R.plurals.home_resource_count,
+                                        result.candidates.size,
+                                        result.candidates.size
+                                    )
                                     val infoParts = buildList {
-                                        if (result.platformName.isNotBlank()) add(result.platformName)
-                                        add("${result.candidates.size} 个资源")
+                                        if (result.platformName.isNotBlank()) add(platformName)
+                                        add(resourceCountLabel)
                                         if (result.durationSec > 0) add(DownloadEngine.formatDuration(result.durationSec))
                                     }
                                     Text(
@@ -322,7 +352,13 @@ fun HomeScreen(
                                 ) {
                                     Icon(Icons.Rounded.DownloadForOffline, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("一键下载全部图片 / GIF（${imageOrGifList.size} 项）", fontSize = 13.sp)
+                                    Text(
+                                        stringResource(
+                                            R.string.home_download_all_images_gif,
+                                            imageOrGifList.size
+                                        ),
+                                        fontSize = 13.sp
+                                    )
                                 }
                             }
                         }
@@ -330,7 +366,7 @@ fun HomeScreen(
                 }
 
                 // 提示信息
-                if (!result.tipMessage.isNullOrBlank()) {
+                if (result.tipMessage != null) {
                     item {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = AmberWarn.copy(alpha = 0.14f)),
@@ -341,7 +377,7 @@ fun HomeScreen(
                                     Icon(Icons.Rounded.Info, contentDescription = null, tint = AmberWarn, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = result.tipMessage,
+                                        text = result.tipMessage.asString(),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -351,7 +387,7 @@ fun HomeScreen(
                                     Button(onClick = { onOpenSniffer(result.sourceUrl) }) {
                                         Icon(Icons.Rounded.TravelExplore, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("用「网页嗅探」打开并捕捉")
+                                        Text(stringResource(R.string.home_open_sniffer_capture))
                                     }
                                 }
                             }
@@ -376,7 +412,10 @@ fun HomeScreen(
                         ) {
                             Icon(Icons.Rounded.TravelExplore, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("不是你要的原画质？试试「网页嗅探」捕捉全部媒体流", fontSize = 12.sp)
+                            Text(
+                                stringResource(R.string.home_try_sniffer_more),
+                                fontSize = 12.sp
+                            )
                         }
                     }
                 }
@@ -394,10 +433,18 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(5.dp))
-                        Text("最近解析", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(R.string.home_recent_parses),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     TextButton(onClick = onClearHistory) {
-                        Text("清空", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(R.string.action_clear),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -421,7 +468,7 @@ fun HomeScreen(
                         ) {
                             if (item.platformName.isNotBlank()) {
                                 Text(
-                                    text = item.platformName,
+                                    text = localizedPlatformName(item.platformName),
                                     fontSize = 10.sp,
                                     color = CyanAccent,
                                     modifier = Modifier
@@ -440,7 +487,12 @@ fun HomeScreen(
                         }
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "${item.url} · ${item.count} 个资源",
+                            text = pluralStringResource(
+                                R.plurals.home_recent_url_line,
+                                item.count,
+                                item.url,
+                                item.count
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -458,19 +510,23 @@ fun HomeScreen(
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("使用说明与合规声明", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "• X 推文支持提取原画视频、高清原图（name=orig）以及 GIF 动图（原 MP4 或本地 FFmpeg 转存真 .gif）。",
+                        stringResource(R.string.home_usage_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        stringResource(R.string.home_usage_1),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        "• YouTube / TikTok / 抖音等平台支持通过内置 yt-dlp + FFmpeg 本地合并原画音视频；若平台改版请在底部「设置 / Settings」中一键更新 yt-dlp。 / Use Settings in the bottom navigation to update yt-dlp when a platform changes.",
+                        stringResource(R.string.home_usage_2),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        "• 仅支持保存公开可访问的非加密媒体；不支持 DRM 解密、#EXT-X-KEY 解密或微信视频号私有加密视频。",
+                        stringResource(R.string.home_usage_3),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -519,7 +575,7 @@ fun CandidateRowCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = candidate.qualityLabel,
+                        text = localizedQualityLabel(candidate.qualityLabel),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -527,7 +583,7 @@ fun CandidateRowCard(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     Text(
-                        text = candidate.streamType.label,
+                        text = stringResource(candidate.streamType.labelRes),
                         fontSize = 10.sp,
                         color = badgeColor,
                         modifier = Modifier
@@ -537,8 +593,9 @@ fun CandidateRowCard(
                     )
                 }
                 Spacer(Modifier.height(3.dp))
+                val sourceTagLabel = localizedSourceTag(candidate.sourceTag)
                 val meta = buildList {
-                    add(candidate.sourceTag)
+                    add(sourceTagLabel)
                     if (candidate.contentLength > 0) add(DownloadEngine.formatSize(candidate.contentLength))
                     if (candidate.durationSec > 0) add(DownloadEngine.formatDuration(candidate.durationSec))
                 }.joinToString(" · ")
@@ -555,7 +612,11 @@ fun CandidateRowCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = CoralError, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("加密流", fontSize = 12.sp, color = CoralError)
+                    Text(
+                        stringResource(R.string.home_encrypted_stream),
+                        fontSize = 12.sp,
+                        color = CoralError
+                    )
                 }
             } else {
                 Button(
@@ -566,7 +627,11 @@ fun CandidateRowCard(
                     Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = if (candidate.convertToGif) "转存" else "下载",
+                        text = if (candidate.convertToGif) {
+                            stringResource(R.string.home_convert)
+                        } else {
+                            stringResource(R.string.home_download)
+                        },
                         fontSize = 13.sp
                     )
                 }
@@ -578,8 +643,8 @@ fun CandidateRowCard(
 @Composable
 fun NetworkThumbnail(
     url: String,
-    kind: MediaKind = MediaKind.VIDEO,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    kind: MediaKind = MediaKind.VIDEO
 ) {
     var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
 
@@ -609,7 +674,7 @@ fun NetworkThumbnail(
         if (bmp != null) {
             Image(
                 bitmap = bmp.asImageBitmap(),
-                contentDescription = "媒体预览",
+                contentDescription = stringResource(R.string.home_media_preview),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )

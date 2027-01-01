@@ -1,67 +1,80 @@
 package com.videograbber.app.data
 
+import androidx.annotation.StringRes
+import com.videograbber.app.i18n.UiText
 import java.util.UUID
 
-enum class MediaKind(val label: String, val folderHint: String) {
-    VIDEO("视频", "Movies/原视频助手"),
-    GIF("GIF动图", "Pictures/原视频助手"),
-    IMAGE("图片", "Pictures/原视频助手"),
-    AUDIO("音频", "Music/原视频助手")
+enum class MediaKind(
+    @StringRes val labelRes: Int,
+    val folderHint: String
+) {
+    VIDEO(com.videograbber.app.R.string.media_kind_video, "Movies/原视频助手"),
+    GIF(com.videograbber.app.R.string.media_kind_gif, "Pictures/原视频助手"),
+    IMAGE(com.videograbber.app.R.string.media_kind_image, "Pictures/原视频助手"),
+    AUDIO(com.videograbber.app.R.string.media_kind_audio, "Music/原视频助手")
 }
 
 enum class VideoStreamType(
-    val label: String,
+    @StringRes val labelRes: Int,
     val ext: String,
     val mimeType: String,
     val kind: MediaKind
 ) {
-    MP4("MP4 视频", "mp4", "video/mp4", MediaKind.VIDEO),
-    WEBM("WebM 视频", "webm", "video/webm", MediaKind.VIDEO),
-    MOV("MOV 视频", "mov", "video/quicktime", MediaKind.VIDEO),
-    HLS_M3U8("M3U8 流", "ts", "video/mp2t", MediaKind.VIDEO),
-    YTDLP_VIDEO("原画合并 MP4", "mp4", "video/mp4", MediaKind.VIDEO),
-    YTDLP_AUDIO("M4A 音频", "m4a", "audio/mp4", MediaKind.AUDIO),
-    GIF_MP4("动图 MP4", "mp4", "video/mp4", MediaKind.VIDEO),
-    GIF_IMAGE("真 GIF 动图", "gif", "image/gif", MediaKind.GIF),
-    IMAGE_JPG("JPG 原图", "jpg", "image/jpeg", MediaKind.IMAGE),
-    IMAGE_PNG("PNG 原图", "png", "image/png", MediaKind.IMAGE),
-    IMAGE_WEBP("WebP 原图", "webp", "image/webp", MediaKind.IMAGE),
-    OTHER("视频直链", "mp4", "video/mp4", MediaKind.VIDEO)
+    MP4(com.videograbber.app.R.string.stream_type_mp4, "mp4", "video/mp4", MediaKind.VIDEO),
+    WEBM(com.videograbber.app.R.string.stream_type_webm, "webm", "video/webm", MediaKind.VIDEO),
+    MOV(com.videograbber.app.R.string.stream_type_mov, "mov", "video/quicktime", MediaKind.VIDEO),
+    HLS_M3U8(com.videograbber.app.R.string.stream_type_hls_m3u8, "ts", "video/mp2t", MediaKind.VIDEO),
+    YTDLP_VIDEO(com.videograbber.app.R.string.stream_type_ytdlp_video, "mp4", "video/mp4", MediaKind.VIDEO),
+    YTDLP_AUDIO(com.videograbber.app.R.string.stream_type_ytdlp_audio, "m4a", "audio/mp4", MediaKind.AUDIO),
+    GIF_MP4(com.videograbber.app.R.string.stream_type_gif_mp4, "mp4", "video/mp4", MediaKind.VIDEO),
+    GIF_IMAGE(com.videograbber.app.R.string.stream_type_gif_image, "gif", "image/gif", MediaKind.GIF),
+    IMAGE_JPG(com.videograbber.app.R.string.stream_type_image_jpg, "jpg", "image/jpeg", MediaKind.IMAGE),
+    IMAGE_PNG(com.videograbber.app.R.string.stream_type_image_png, "png", "image/png", MediaKind.IMAGE),
+    IMAGE_WEBP(com.videograbber.app.R.string.stream_type_image_webp, "webp", "image/webp", MediaKind.IMAGE),
+    OTHER(com.videograbber.app.R.string.stream_type_other, "mp4", "video/mp4", MediaKind.VIDEO)
 }
 
-enum class EngineMode(val label: String, val desc: String) {
-    AUTO("智能自动", "X/B站/抖音优先原生极速解析，YouTube/TikTok 及复杂站点自动启用 yt-dlp"),
-    YTDLP("强制 yt-dlp", "优先使用内置 yt-dlp + FFmpeg 解析主流平台原画质"),
-    NATIVE("仅原生轻量", "不启动 Python 引擎，适合直链、M3U8、X 媒体与 B站公开视频")
+enum class EngineMode(
+    @StringRes val labelRes: Int,
+    @StringRes val descRes: Int
+) {
+    AUTO(com.videograbber.app.R.string.engine_mode_auto, com.videograbber.app.R.string.engine_mode_auto_desc),
+    YTDLP(com.videograbber.app.R.string.engine_mode_ytdlp, com.videograbber.app.R.string.engine_mode_ytdlp_desc),
+    NATIVE(com.videograbber.app.R.string.engine_mode_native, com.videograbber.app.R.string.engine_mode_native_desc)
 }
 
-enum class PreferredQuality(val label: String, val maxHeight: Int) {
-    BEST("最高原画质", 0),
-    P1080("最高 1080P", 1080),
-    P720("最高 720P", 720)
+enum class PreferredQuality(
+    @StringRes val labelRes: Int,
+    val maxHeight: Int
+) {
+    BEST(com.videograbber.app.R.string.preferred_quality_best, 0),
+    P1080(com.videograbber.app.R.string.preferred_quality_1080, 1080),
+    P720(com.videograbber.app.R.string.preferred_quality_720, 720)
 }
 
-enum class XGifMode(val label: String) {
-    BOTH("同时提供 MP4 和真 GIF"),
-    MP4_ONLY("仅原 MP4 动图"),
-    GIF_ONLY("优先转存真 GIF")
+enum class XGifMode(
+    @StringRes val labelRes: Int
+) {
+    BOTH(com.videograbber.app.R.string.xgif_mode_both),
+    MP4_ONLY(com.videograbber.app.R.string.xgif_mode_mp4_only),
+    GIF_ONLY(com.videograbber.app.R.string.xgif_mode_gif_only)
 }
 
 enum class ThemeMode(
-    val label: String,
-    val desc: String
+    @StringRes val labelRes: Int,
+    @StringRes val descRes: Int
 ) {
     LIGHT(
-        "浅色 / Light",
-        "白色背景、深色文字 / White background, dark text"
+        com.videograbber.app.R.string.theme_mode_light,
+        com.videograbber.app.R.string.theme_mode_light_desc
     ),
     DARK(
-        "深色 / Dark",
-        "深色背景、浅色文字 / Dark background, light text"
+        com.videograbber.app.R.string.theme_mode_dark,
+        com.videograbber.app.R.string.theme_mode_dark_desc
     ),
     SYSTEM(
-        "跟随系统 / System",
-        "自动跟随 Android 系统主题 / Follow Android system theme"
+        com.videograbber.app.R.string.theme_mode_system,
+        com.videograbber.app.R.string.theme_mode_system_desc
     )
 }
 
@@ -95,18 +108,20 @@ data class ExtractResult(
     val coverUrl: String = "",
     val durationSec: Int = 0,
     val candidates: List<VideoCandidate> = emptyList(),
-    val tipMessage: String? = null,
-    val errorMessage: String? = null
+    val tipMessage: UiText? = null,
+    val errorMessage: UiText? = null
 )
 
-enum class DownloadStatus(val label: String) {
-    QUEUED("等待中"),
-    DOWNLOADING("下载中"),
-    MERGING("合并音视频"),
-    CONVERTING("转换 GIF 中"),
-    COMPLETED("已完成"),
-    FAILED("下载失败"),
-    CANCELED("已取消")
+enum class DownloadStatus(
+    @StringRes val labelRes: Int
+) {
+    QUEUED(com.videograbber.app.R.string.download_status_queued),
+    DOWNLOADING(com.videograbber.app.R.string.download_status_downloading),
+    MERGING(com.videograbber.app.R.string.download_status_merging),
+    CONVERTING(com.videograbber.app.R.string.download_status_converting),
+    COMPLETED(com.videograbber.app.R.string.download_status_completed),
+    FAILED(com.videograbber.app.R.string.download_status_failed),
+    CANCELED(com.videograbber.app.R.string.download_status_canceled)
 }
 
 data class DownloadTask(
@@ -118,12 +133,12 @@ data class DownloadTask(
     val totalBytes: Long = -1L,
     val speedBytesPerSec: Long = 0L,
     val progressPercent: Float = -1f,
-    val statusDetail: String = "",
+    val statusDetail: UiText = UiText.Raw(""),
     val segmentDone: Int = 0,
     val segmentTotal: Int = 0,
     val savedUri: String = "",
     val savedPath: String = "",
-    val errorMessage: String = "",
+    val errorMessage: UiText = UiText.Raw(""),
     val createdAt: Long = System.currentTimeMillis(),
     val finishedAt: Long = 0L
 ) {
@@ -145,7 +160,8 @@ data class AppSettings(
     val engineMode: EngineMode = EngineMode.AUTO,
     val preferredQuality: PreferredQuality = PreferredQuality.BEST,
     val xGifMode: XGifMode = XGifMode.BOTH,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val language: AppLanguage = AppLanguage.ZH_CN
 )
 
 data class ParseHistoryItem(
@@ -161,5 +177,7 @@ data class YtDlpStatus(
     val initializing: Boolean = false,
     val updating: Boolean = false,
     val version: String = "",
-    val message: String = "按需自动初始化（支持在线更新 yt-dlp）"
+    val message: UiText = UiText.Res(
+        com.videograbber.app.R.string.ytdlp_status_auto_init
+    )
 )
