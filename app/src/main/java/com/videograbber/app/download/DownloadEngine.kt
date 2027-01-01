@@ -14,6 +14,7 @@ import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.videograbber.app.R
 import com.videograbber.app.data.DownloadStatus
 import com.videograbber.app.data.DownloadTask
@@ -283,7 +284,7 @@ object DownloadEngine {
     ): Long = withContext(Dispatchers.IO) {
         val req = RequestContext.request(candidate.url, candidate, ua)
 
-        RequestContext.client(candidate).newCall(req).execute().use { resp ->
+        withCancellableCall(RequestContext.client(candidate).newCall(req)) { resp ->
             if (!resp.isSuccessful) {
                 throw LocalizedException(
                     text(R.string.download_error_http, resp.code)
@@ -329,10 +330,12 @@ object DownloadEngine {
         concurrency: Int,
         tempDir: File,
         outputFile: File,
-        onProgress: (doneSeg: Int, totalSeg: Int, bytes: Long, speed: Long, status: DownloadStatus) -> Unit
+        onProgress: (doneSeg: Int, totalSeg: Int, bytes: Long, speed: Long, status: DownloadStatus) -> Unit,
+        visited: Set<String> = emptySet(),
+        depth: Int = 0
     ): Long = coroutineScope {
         val req = RequestContext.request(candidate.url, candidate, ua)
-        val playlistBody = RequestContext.client(candidate).newCall(req).execute().use { resp ->
+        val playlistBody = withCancellableCall(RequestContext.client(candidate).newCall(req)) { resp ->
             if (!resp.isSuccessful) {
                 throw LocalizedException(
                     text(R.string.download_error_hls_http, resp.code)
@@ -361,9 +364,26 @@ object DownloadEngine {
                     text(R.string.download_error_hls_empty)
                 )
             val resolved = URI(candidate.url).resolve(subUrl).toString()
+
+            when (HlsPlaylistGuard.validate(candidate.url, resolved, visited, depth)) {
+                HlsGuardError.CYCLE -> throw LocalizedException(
+                    text(R.string.download_error_hls_cycle)
+                )
+                HlsGuardError.TOO_DEEP -> throw LocalizedException(
+                    text(R.string.download_error_hls_too_deep)
+                )
+                null -> Unit
+            }
+
             return@coroutineScope downloadHlsAndMerge(
-                candidate.copy(url = resolved),
-                ua, concurrency, tempDir, outputFile, onProgress
+                candidate = candidate.copy(url = resolved),
+                ua = ua,
+                concurrency = concurrency,
+                tempDir = tempDir,
+                outputFile = outputFile,
+                onProgress = onProgress,
+                visited = visited + candidate.url,
+                depth = depth + 1
             )
         }
 
@@ -400,7 +420,7 @@ object DownloadEngine {
                     for (attempt in 0 until 2) {
                         try {
                             val sReq = RequestContext.request(segUrl, candidate, ua)
-                            RequestContext.client(candidate).newCall(sReq).execute().use { resp ->
+                            withCancellableCall(RequestContext.client(candidate).newCall(sReq)) { resp ->
                                 if (!resp.isSuccessful) {
                                     throw LocalizedException(
                                         text(
@@ -534,7 +554,11 @@ object DownloadEngine {
             }
             sourceFile.copyTo(dest, overwrite = true)
             MediaScannerConnection.scanFile(context, arrayOf(dest.absolutePath), arrayOf(mimeType), null)
-            Uri.fromFile(dest) to dest.absolutePath
+            FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                dest
+            ) to dest.absolutePath
         }
     }
 

@@ -400,6 +400,8 @@
     <string name="download_error_hls_http">Failed to fetch M3U8, HTTP %1$d</string>
     <string name="download_error_hls_invalid">Server did not return a valid M3U8 playlist</string>
     <string name="download_error_hls_encrypted">Encrypted M3U8 stream detected. Decryption and bypass are not supported.</string>
+    <string name="download_error_hls_cycle">Circular reference detected in the HLS master playlist</string>
+    <string name="download_error_hls_too_deep">HLS master playlist is nested too deeply</string>
     <string name="download_error_hls_empty">M3U8 list is empty</string>
     <string name="download_error_hls_no_segments">No downloadable video segments found in the M3U8</string>
     <string name="download_error_segment_http">Segment #%1$d HTTP %2$d</string>

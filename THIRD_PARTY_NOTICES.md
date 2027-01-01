@@ -1,6 +1,6 @@
 # 第三方开源组件声明（Third-Party Notices）
 
-**原视频助手（VideoGrabber）v2.0.0** 集成了以下开源组件，整体以 **GNU General Public License v3.0（GPL-3.0）** 协议开源发布（见根目录 [LICENSE](./LICENSE)）。
+**原视频助手（VideoGrabber）v2.3.1** 集成了以下开源组件，整体以 **GNU General Public License v3.0（GPL-3.0）** 协议开源发布（见根目录 [LICENSE](./LICENSE)）。
 
 | 组件 | 版本 | 开源协议 | 用途说明 |
 | --- | --- | --- | --- |
@@ -10,6 +10,9 @@
 | [OkHttp](https://square.github.io/okhttp/) | 4.12.0 | Apache-2.0 | 原生 HTTP/HTTPS 网络请求与直链/M3U8 下载 |
 | [Kotlin Coroutines](https://github.com/Kotlin/kotlinx.coroutines) | 1.9.0 | Apache-2.0 | 异步并发与 M3U8 分片限流 |
 | [Haze](https://github.com/chrisbanes/haze) | 1.1.0 | Apache-2.0 | 悬浮底部导航的真实背景模糊 |
+| [AndroidX Core](https://developer.android.com/jetpack/androidx/releases/core) | core-ktx 1.15.0 | Apache-2.0 | 核心 Android 兼容与系统能力封装 |
+| [AndroidX Lifecycle](https://developer.android.com/jetpack/androidx/releases/lifecycle) | 2.8.7 | Apache-2.0 | Activity/ViewModel 生命周期与 Compose 集成 |
+| [AndroidX Activity](https://developer.android.com/jetpack/androidx/releases/activity) | activity-compose 1.9.3 | Apache-2.0 | Compose Activity 集成 |
 | AndroidX / Jetpack Compose / Material 3 | BOM 2024.12.01 | Apache-2.0 | 原生安卓 UI 框架 |
 
 ## 源码获取说明

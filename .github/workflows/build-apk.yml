@@ -55,6 +55,9 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
+      - name: Run unit tests
+        run: gradle :app:testDebugUnitTest --no-daemon
+
       - name: Build Release APKs
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -128,6 +131,64 @@ jobs:
             "$VERSION_CODE" "$VERSION_NAME"
           ls -l dist
 
+      - name: Verify APK signing certificates
+        shell: bash
+        env:
+          # SHA-256 of the official signing certificate, read from the
+          # published v2.3.0 APK (both ABI variants share the same certificate).
+          EXPECTED_CERT_SHA256: "12be7a1d0dae6e3cc219d47becc4c52420153001a73ecf35af762b76a2d53929"
+        run: |
+          set -euo pipefail
+
+          android_home="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$android_home" || {
+            echo "Android SDK path is not set"
+            exit 1
+          }
+
+          apksigner_bin="$(find "$android_home/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$apksigner_bin" && test -x "$apksigner_bin" || {
+            echo "apksigner was not found under $android_home/build-tools"
+            exit 1
+          }
+          echo "Using apksigner: $apksigner_bin"
+
+          for abi in arm64-v8a armeabi-v7a; do
+            apk="dist/VideoGrabber-v${VERSION_NAME}-${abi}-zh-CN.apk"
+            test -f "$apk" || {
+              echo "Missing APK for certificate verification: $apk"
+              exit 1
+            }
+
+            cert_output="$("$apksigner_bin" verify --print-certs "$apk")" || {
+              echo "apksigner verification failed for $apk"
+              exit 1
+            }
+            mapfile -t certificates < <(
+              # apksigner 36 and earlier: "Signer #1 ..."
+              # apksigner 37 and later: "V2 Signer: ..."
+              printf '%s\n' "$cert_output" \
+                | sed -n -E 's/^(Signer #[0-9]+|V[0-9]+ Signer:) certificate SHA-256 digest:[[:space:]]*([0-9a-fA-F]{64})[[:space:]]*$/\2/p' \
+                | tr '[:upper:]' '[:lower:]' \
+                | sort -u
+            )
+
+            test "${#certificates[@]}" -eq 1 || {
+              echo "Expected exactly one unique signer for $apk, found ${#certificates[@]}"
+              printf '%s\n' "$cert_output"
+              exit 1
+            }
+
+            if [[ "${certificates[0]}" != "${EXPECTED_CERT_SHA256,,}" ]]; then
+              echo "Signing certificate mismatch for $apk"
+              echo "Expected: $EXPECTED_CERT_SHA256"
+              echo "Actual:   ${certificates[0]}"
+              exit 1
+            fi
+
+            echo "Verified signing certificate for $apk"
+          done
+
       - name: Generate update metadata
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -169,6 +230,35 @@ jobs:
 
           ls -l dist/update-metadata.json
 
+      - name: Generate release page notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          notes_file="release-notes/${VERSION_NAME}.json"
+          test -f "$notes_file" || {
+            echo "Missing release notes: $notes_file"
+            exit 1
+          }
+
+          {
+            echo "## v${VERSION_NAME} / 更新说明"
+            echo
+            echo "### 简体中文"
+            echo
+            jq -r '."zh-CN"' "$notes_file"
+            echo
+            echo "### English"
+            echo
+            jq -r '.en' "$notes_file"
+          } > dist/release-notes.md
+
+          test -s dist/release-notes.md || {
+            echo "Generated release notes are empty"
+            exit 1
+          }
+          ls -l dist/release-notes.md
+
       - name: Upload Release artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -196,6 +286,10 @@ jobs:
           set -euo pipefail
           test -f dist/update-metadata.json || {
             echo "Missing update metadata"
+            exit 1
+          }
+          test -s dist/release-notes.md || {
+            echo "Missing generated release notes"
             exit 1
           }
 
@@ -231,4 +325,5 @@ jobs:
           files: |
             dist/*.apk
             dist/update-metadata.json
+          body_path: dist/release-notes.md
           fail_on_unmatched_files: true

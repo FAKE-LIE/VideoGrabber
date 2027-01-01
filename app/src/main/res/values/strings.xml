@@ -392,6 +392,8 @@
     <string name="download_error_hls_http">M3U8 获取失败 HTTP %1$d</string>
     <string name="download_error_hls_invalid">服务器返回的内容不是有效的 M3U8 播放列表</string>
     <string name="download_error_hls_encrypted">检测到加密 M3U8 流，不支持解密或绕过保护</string>
+    <string name="download_error_hls_cycle">检测到循环引用的 HLS 主播放列表</string>
+    <string name="download_error_hls_too_deep">HLS 主播放列表嵌套层级过深</string>
     <string name="download_error_hls_empty">M3U8 列表为空</string>
     <string name="download_error_hls_no_segments">未在 M3U8 中找到可下载的视频分片</string>
     <string name="download_error_segment_http">分片 #%1$d HTTP %2$d</string>

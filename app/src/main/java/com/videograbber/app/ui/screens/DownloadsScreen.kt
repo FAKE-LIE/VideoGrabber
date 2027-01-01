@@ -1,7 +1,10 @@
 package com.videograbber.app.ui.screens
 
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +69,7 @@ import com.videograbber.app.ui.MainUiState
 import com.videograbber.app.ui.theme.CoralError
 import com.videograbber.app.ui.theme.CyanAccent
 import com.videograbber.app.ui.theme.Emerald
+import java.io.File
 
 @Composable
 fun DownloadsScreen(
@@ -337,9 +341,14 @@ fun DownloadsScreen(
                                     OutlinedButton(
                                         onClick = {
                                             runCatching {
-                                                val uri = Uri.parse(task.savedUri)
+                                                val uri = mediaContentUri(context, task)
                                                 val intent = Intent(Intent.ACTION_VIEW).apply {
                                                     setDataAndType(uri, openMime)
+                                                    clipData = ClipData.newUri(
+                                                        context.contentResolver,
+                                                        task.fileName,
+                                                        uri
+                                                    )
                                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                 }
                                                 context.startActivity(
@@ -370,10 +379,15 @@ fun DownloadsScreen(
                                     OutlinedButton(
                                         onClick = {
                                             runCatching {
-                                                val uri = Uri.parse(task.savedUri)
+                                                val uri = mediaContentUri(context, task)
                                                 val intent = Intent(Intent.ACTION_SEND).apply {
                                                     type = openMime
                                                     putExtra(Intent.EXTRA_STREAM, uri)
+                                                    clipData = ClipData.newUri(
+                                                        context.contentResolver,
+                                                        task.fileName,
+                                                        uri
+                                                    )
                                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                 }
                                                 context.startActivity(
@@ -406,6 +420,20 @@ fun DownloadsScreen(
             }
         }
     }
+}
+
+private fun mediaContentUri(context: Context, task: DownloadTask): Uri {
+    if (!task.savedUri.startsWith("file://")) {
+        return Uri.parse(task.savedUri)
+    }
+    require(task.savedPath.isNotBlank()) {
+        "Missing local media path for a file URI"
+    }
+    return FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        File(task.savedPath)
+    )
 }
 
 @Composable
