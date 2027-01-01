@@ -107,8 +107,7 @@ fun SettingsFullScreenHost(
                 )
 
                 SettingsDetail.PLATFORM_COOKIES -> PlatformCookieSettingsPage(
-                    xhsSaved = state.xhsCookieSaved,
-                    douyinSaved = state.douyinCookieSaved,
+                    savedFingerprints = state.platformCookieHashes,
                     busy = state.platformCookieBusy,
                     onSave = onSavePlatformCookie,
                     onDelete = onDeletePlatformCookie,

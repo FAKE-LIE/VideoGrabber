@@ -5,7 +5,10 @@ import android.content.Context
 import android.os.Build
 import com.videograbber.app.R
 import com.videograbber.app.data.CookieSecureStorage
+import com.videograbber.app.data.PlatformCookieHeader
+import com.videograbber.app.data.PlatformCookieStore
 import com.videograbber.app.domain.model.ExtractResult
+import com.videograbber.app.domain.model.PlatformCookieSite
 import com.videograbber.app.domain.model.PreferredQuality
 import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.domain.model.VideoStreamType
@@ -197,6 +200,7 @@ object YtDlpEngine {
      */
     private inline fun <T> withDecryptedCookieFile(
         context: Context,
+        platformSite: PlatformCookieSite? = null,
         block: (File?) -> T
     ): T {
 
@@ -204,8 +208,21 @@ object YtDlpEngine {
             context.applicationContext
         )
 
-        val plaintext = storage.readCookies()
-            ?: return block(null)
+        val globalCookies = storage.readCookies()
+        val platformCookie = platformSite?.let { site ->
+            runCatching {
+                PlatformCookieStore(context.applicationContext).readCookie(site)
+            }.getOrNull()
+        }
+        val plaintext = PlatformCookieHeader.mergeNetscape(
+            globalCookieFile = globalCookies,
+            site = platformSite,
+            platformCookieHeader = platformCookie,
+        )
+        if (plaintext == null) {
+            globalCookies?.fill(0)
+            return block(null)
+        }
 
         var tempFile: File? = null
 
@@ -248,6 +265,7 @@ object YtDlpEngine {
         } finally {
 
             plaintext.fill(0)
+            globalCookies?.fill(0)
 
             tempFile?.let { file ->
                 if (file.exists()) {
@@ -277,6 +295,15 @@ object YtDlpEngine {
                     file.delete()
                 }
             }
+        }
+    }
+
+    internal fun applyCookieOption(
+        request: YoutubeDLRequest,
+        cookieFile: File?,
+    ) {
+        if (cookieFile != null) {
+            request.addOption("--cookies", cookieFile.absolutePath)
         }
     }
 
@@ -312,14 +339,12 @@ object YtDlpEngine {
 
         val output = runCatchingCancellable {
 
-            withDecryptedCookieFile(context) { cookieFile ->
+            withDecryptedCookieFile(
+                context = context,
+                platformSite = PlatformCookieSite.fromPlatformName(platformName),
+            ) { cookieFile ->
 
-                if (cookieFile != null) {
-                    req.addOption(
-                        "--cookies",
-                        cookieFile.absolutePath
-                    )
-                }
+                applyCookieOption(req, cookieFile)
 
                 // youtubedl-android 0.18.1 的 execute() 是阻塞调用；
                 // 协程取消时通过线程中断让它销毁 yt-dlp 子进程并抛出取消异常。
@@ -620,14 +645,12 @@ object YtDlpEngine {
             addOption("-o", outTemplate)
         }
 
-        val resp = withDecryptedCookieFile(context) { cookieFile ->
+        val resp = withDecryptedCookieFile(
+            context = context,
+            platformSite = PlatformCookieSite.fromPlatformName(candidate.platformName),
+        ) { cookieFile ->
 
-            if (cookieFile != null) {
-                req.addOption(
-                    "--cookies",
-                    cookieFile.absolutePath
-                )
-            }
+            applyCookieOption(req, cookieFile)
 
             YoutubeDL.getInstance().execute(req, processId) {
                 progress, etaInSeconds, line ->

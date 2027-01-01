@@ -2,30 +2,24 @@ package com.videograbber.app.data
 
 import android.content.Context
 import com.videograbber.app.domain.model.PlatformCookieSite
+import java.util.Locale
 
 /**
- * Stores the user-provided Cookie request headers for Xiaohongshu and Douyin.
- * Values are encrypted with Android Keystore and are never written to logs.
+ * Stores one independently encrypted Cookie request header per supported
+ * platform. Production uses the existing Android Keystore-backed
+ * [TokenSecureStorage]; the internal constructor permits storage logic tests.
  */
-class PlatformCookieStore(context: Context) {
+class PlatformCookieStore internal constructor(
+    private val storageFactory: (PlatformCookieSite) -> TokenStore,
+) {
 
-    private val appContext = context.applicationContext
+    constructor(context: Context) : this({ site ->
+        createStorage(context.applicationContext, site)
+    })
 
-    private val xhsStorage = TokenSecureStorage(
-        context = appContext,
-        keyAlias = "videograbber_xhs_cookie_key",
-        tokenFileName = "xhs_cookie.enc",
-        tempFileName = "xhs_cookie.tmp",
-        backupFileName = "xhs_cookie.bak",
-    )
-
-    private val douyinStorage = TokenSecureStorage(
-        context = appContext,
-        keyAlias = "videograbber_douyin_cookie_key",
-        tokenFileName = "douyin_cookie.enc",
-        tempFileName = "douyin_cookie.tmp",
-        backupFileName = "douyin_cookie.bak",
-    )
+    private val storages: Map<PlatformCookieSite, TokenStore> by lazy {
+        PlatformCookieSite.entries.associateWith(storageFactory)
+    }
 
     fun hasCookie(site: PlatformCookieSite): Boolean =
         storage(site).hasToken()
@@ -34,9 +28,9 @@ class PlatformCookieStore(context: Context) {
         storage(site).readToken()
 
     fun saveCookie(site: PlatformCookieSite, raw: String) {
-        val value = normalize(raw)
-        require(value.isNotBlank()) {
-            "Cookie cannot be empty"
+        val value = PlatformCookieHeader.normalize(raw)
+        require(PlatformCookieHeader.isValidCookie(value)) {
+            "Invalid Cookie header"
         }
         storage(site).saveToken(value)
     }
@@ -45,20 +39,25 @@ class PlatformCookieStore(context: Context) {
         storage(site).deleteToken()
     }
 
-    private fun storage(site: PlatformCookieSite): TokenSecureStorage = when (site) {
-        PlatformCookieSite.XHS -> xhsStorage
-        PlatformCookieSite.DOUYIN -> douyinStorage
-    }
+    fun savedFingerprint(site: PlatformCookieSite): String? =
+        readCookie(site)?.let(PlatformCookieHeader::fingerprint)
 
-    private fun normalize(raw: String): String {
-        val compact = raw
-            .replace("\r", "")
-            .replace("\n", " ")
-            .trim()
-        return if (compact.startsWith("Cookie:", ignoreCase = true)) {
-            compact.substringAfter(':').trim()
-        } else {
-            compact
+    private fun storage(site: PlatformCookieSite): TokenStore =
+        storages.getValue(site)
+
+    companion object {
+        private fun createStorage(
+            context: Context,
+            site: PlatformCookieSite,
+        ): TokenStore {
+            val prefix = site.name.lowercase(Locale.ROOT)
+            return TokenSecureStorage(
+                context = context,
+                keyAlias = "videograbber_${prefix}_cookie_key",
+                tokenFileName = "${prefix}_cookie.enc",
+                tempFileName = "${prefix}_cookie.tmp",
+                backupFileName = "${prefix}_cookie.bak",
+            )
         }
     }
 }

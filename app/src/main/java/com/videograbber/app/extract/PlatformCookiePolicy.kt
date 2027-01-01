@@ -6,18 +6,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.Locale
 
 /**
- * Cookie host policy for the two optional platform Cookie headers.
+ * Cookie host policy for every optional platform Cookie header.
  * Hosts are checked from the parsed URL, never with string contains().
  */
 internal object PlatformCookiePolicy {
-    private val officialDomains = mapOf(
-        PlatformCookieSite.XHS to listOf("xiaohongshu.com"),
-        PlatformCookieSite.DOUYIN to listOf("douyin.com", "iesdouyin.com"),
-    )
-
     fun isOfficialHost(host: String, site: PlatformCookieSite): Boolean {
         val normalized = host.trim().lowercase(Locale.ROOT)
-        return officialDomains[site].orEmpty().any { domain ->
+        return site.cookieDomains.any { domain ->
             normalized == domain || normalized.endsWith(".$domain")
         }
     }
