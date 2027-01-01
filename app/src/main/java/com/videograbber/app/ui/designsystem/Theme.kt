@@ -1,4 +1,4 @@
-package com.videograbber.app.ui.theme
+package com.videograbber.app.ui.designsystem
 
 import android.app.Activity
 import android.content.Context
@@ -156,6 +156,8 @@ fun VideoGrabberTheme(
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) AppDarkColors else AppLightColors,
+            shapes = AuroraShapes,
+            typography = AuroraTypography,
             content = content
         )
     }

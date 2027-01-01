@@ -76,9 +76,9 @@ import com.videograbber.app.ui.localizedQualityLabel
 import com.videograbber.app.ui.localizedSourceTag
 import com.videograbber.app.ui.localizedMediaTitle
 import com.videograbber.app.ui.localizedPlatformName
-import com.videograbber.app.ui.theme.AuroraCyan
-import com.videograbber.app.ui.theme.AuroraPink
-import com.videograbber.app.ui.theme.AuroraViolet
+import com.videograbber.app.ui.designsystem.AuroraCyan
+import com.videograbber.app.ui.designsystem.AuroraPink
+import com.videograbber.app.ui.designsystem.AuroraViolet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request

@@ -15,8 +15,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.videograbber.app.ui.theme.GlassColors
-import com.videograbber.app.ui.theme.LocalGlassColors
+import com.videograbber.app.ui.designsystem.GlassColors
+import com.videograbber.app.ui.designsystem.LocalGlassColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint

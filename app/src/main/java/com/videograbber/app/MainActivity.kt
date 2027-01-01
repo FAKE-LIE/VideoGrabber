@@ -94,7 +94,7 @@ import com.videograbber.app.ui.screens.SettingsTransitionDirection
 import com.videograbber.app.ui.screens.depth
 import com.videograbber.app.ui.screens.settingsTransitionDirection
 import com.videograbber.app.ui.screens.SnifferScreen
-import com.videograbber.app.ui.theme.VideoGrabberTheme
+import com.videograbber.app.ui.designsystem.VideoGrabberTheme
 import com.videograbber.app.i18n.AppLanguageManager
 import com.videograbber.app.i18n.resolve
 import dev.chrisbanes.haze.HazeState
