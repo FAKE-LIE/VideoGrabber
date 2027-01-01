@@ -11,7 +11,7 @@ A native Android media saver for public, DRM-free content.
 
 [下载](#download) · [功能](#features) · [使用教程](#guide) · [Cookie 设置](#cookie) · [常见问题](#faq)
 
-[更新日志](./docs/CHANGELOG.md) · [第三方开源声明](./THIRD_PARTY_NOTICES.md)
+[更新日志](./docs/CHANGELOG.md) · [项目长期规划](./docs/PROJECT_ROADMAP.md) · [第三方开源声明](./THIRD_PARTY_NOTICES.md)
 
 </div>
 
