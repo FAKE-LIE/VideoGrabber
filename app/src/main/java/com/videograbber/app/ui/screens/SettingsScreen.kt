@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
@@ -222,6 +223,18 @@ fun SettingsScreen(
                         title = stringResource(R.string.settings_logs_entry),
                         icon = Icons.AutoMirrored.Rounded.Article,
                         onClick = { onOpenDetail(SettingsDetail.LOGS) },
+                    )
+                }
+            }
+        }
+
+        item {
+            SettingsGroup(title = stringResource(R.string.settings_category_support)) {
+                AuroraListGroup {
+                    AuroraListRow(
+                        title = stringResource(R.string.settings_support_entry),
+                        icon = Icons.Rounded.Favorite,
+                        onClick = { onOpenDetail(SettingsDetail.DONATE) },
                     )
                 }
             }

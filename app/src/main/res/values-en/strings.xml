@@ -610,4 +610,14 @@
     <string name="download_saved_live_split">Live photo composition failed; saved the image and video separately</string>
     <string name="quality_live_photo_unverified">Live photo (Motion Photo, unverified)</string>
     <string name="source_douyin_live_unverified">Douyin live photo (unverified)</string>
+    <string name="settings_category_support">Support</string>
+    <string name="settings_support_entry">Support the author</string>
+    <string name="donate_section">Donation code</string>
+    <string name="donate_message">If VideoGrabber helps you, a donation is appreciated.</string>
+    <string name="donate_image_desc">FAKE. donation QR code</string>
+    <string name="donate_note">The original PNG is shown in full; saving does not compress, crop, or recolor it.</string>
+    <string name="donate_save">Save to gallery</string>
+    <string name="donate_saving">Saving…</string>
+    <string name="donate_saved">Donation code saved to gallery</string>
+    <string name="donate_save_failed">Could not save. Please try again.</string>
 </resources>

@@ -17,4 +17,11 @@ class SettingsNavigationTest {
         assertTrue(route.isFullScreen)
         assertEquals(SettingsRouteState.Home, route.back())
     }
+
+    @Test
+    fun donateDetailIsFullScreenAndBackReturnsHome() {
+        val route = SettingsRouteState(detail = SettingsDetail.DONATE)
+        assertTrue(route.isFullScreen)
+        assertEquals(SettingsRouteState.Home, route.back())
+    }
 }

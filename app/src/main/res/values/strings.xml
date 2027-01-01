@@ -601,4 +601,14 @@
     <string name="download_saved_live_split">实况合成失败，已分别保存图片和视频</string>
     <string name="quality_live_photo_unverified">实况照片（Motion Photo，未验证）</string>
     <string name="source_douyin_live_unverified">抖音实况（未验证）</string>
+    <string name="settings_category_support">支持</string>
+    <string name="settings_support_entry">支持作者</string>
+    <string name="donate_section">赞赏码</string>
+    <string name="donate_message">如果 VideoGrabber 对你有帮助，欢迎赞赏支持作者。</string>
+    <string name="donate_image_desc">FAKE. 的赞赏码</string>
+    <string name="donate_note">图片按原始 PNG 完整展示，保存时不会压缩、裁剪或改色。</string>
+    <string name="donate_save">保存到相册</string>
+    <string name="donate_saving">保存中…</string>
+    <string name="donate_saved">赞赏码已保存到相册</string>
+    <string name="donate_save_failed">保存失败，请重试</string>
 </resources>
