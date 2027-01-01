@@ -37,6 +37,7 @@ import com.videograbber.app.domain.model.GlassEffectMode
 import com.videograbber.app.ui.designsystem.AuroraCardShape
 import com.videograbber.app.ui.designsystem.GlassColors
 import com.videograbber.app.ui.designsystem.LocalGlassColors
+import com.videograbber.app.ui.designsystem.LocalWallpaperActive
 import com.videograbber.app.ui.designsystem.resolveGlassEffectMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -105,6 +106,7 @@ fun GlassSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val glass = LocalGlassColors.current
+    val wallpaperActive = LocalWallpaperActive.current
     val baseModifier = modifier
         .shadow(
             elevation = elevation,
@@ -133,8 +135,12 @@ fun GlassSurface(
         val baseColor = containerColor ?: glass.backgroundColor
         val surfaceColor = when (mode) {
             GlassEffectMode.OFF -> glass.fallbackColor
-            GlassEffectMode.FROSTED -> baseColor.copy(alpha = 0.86f)
-            GlassEffectMode.LIQUID -> baseColor.copy(alpha = 0.74f)
+            GlassEffectMode.FROSTED -> baseColor.copy(
+                alpha = if (wallpaperActive) 0.94f else 0.86f,
+            )
+            GlassEffectMode.LIQUID -> baseColor.copy(
+                alpha = if (wallpaperActive) 0.88f else 0.74f,
+            )
         }
         Box(
             modifier = baseModifier

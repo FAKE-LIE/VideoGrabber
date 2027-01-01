@@ -8,6 +8,7 @@ enum class SettingsDetail(
     @StringRes val titleRes: Int
 ) {
     LANGUAGE(R.string.settings_language_entry),
+    THEME(R.string.settings_theme_center_title),
     DOWNLOAD(R.string.settings_download_settings_title),
     EXTRACTION(R.string.settings_extraction_settings_title),
     COOKIE(R.string.settings_cookie_title),
@@ -28,4 +29,3 @@ data class SettingsRouteState(
         val Home = SettingsRouteState()
     }
 }
-

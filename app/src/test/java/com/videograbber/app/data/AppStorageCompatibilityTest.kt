@@ -2,6 +2,7 @@ package com.videograbber.app.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.videograbber.app.domain.model.AppIconStyle
 import com.videograbber.app.domain.model.AppLanguage
 import com.videograbber.app.domain.model.DownloadStatus
 import com.videograbber.app.domain.model.DownloadTask
@@ -9,7 +10,10 @@ import com.videograbber.app.domain.model.EngineMode
 import com.videograbber.app.domain.model.GlassEffectMode
 import com.videograbber.app.domain.model.ParseHistoryItem
 import com.videograbber.app.domain.model.PreferredQuality
+import com.videograbber.app.domain.model.SplashImage
 import com.videograbber.app.domain.model.ThemeMode
+import com.videograbber.app.domain.model.ThemePreset
+import com.videograbber.app.domain.model.WallpaperStyle
 import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.domain.model.VideoStreamType
 import com.videograbber.app.domain.model.XGifMode
@@ -17,6 +21,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -77,6 +82,14 @@ class AppStorageCompatibilityTest {
         assertEquals(XGifMode.MP4_ONLY, settings.xGifMode)
         assertEquals(ThemeMode.DARK, settings.themeMode)
         assertEquals(GlassEffectMode.LIQUID, settings.glassEffect)
+        assertEquals(ThemePreset.DEFAULT, settings.themePreset)
+        assertNull(settings.customLightPrimary)
+        assertNull(settings.customLightBackground)
+        assertNull(settings.customDarkPrimary)
+        assertNull(settings.customDarkBackground)
+        assertEquals(AppIconStyle.AURORA, settings.appIconStyle)
+        assertEquals(SplashImage.NONE, settings.splashImage)
+        assertEquals(WallpaperStyle.NONE, settings.wallpaper)
         assertEquals(AppLanguage.ENGLISH, settings.language)
     }
 

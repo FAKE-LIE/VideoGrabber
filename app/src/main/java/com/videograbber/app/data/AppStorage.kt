@@ -3,15 +3,19 @@ package com.videograbber.app.data
 import android.content.Context
 import com.videograbber.app.domain.model.AppLanguage
 import com.videograbber.app.domain.model.AppSettings
+import com.videograbber.app.domain.model.AppIconStyle
 import com.videograbber.app.domain.model.DownloadStatus
 import com.videograbber.app.domain.model.DownloadTask
 import com.videograbber.app.domain.model.EngineMode
 import com.videograbber.app.domain.model.GlassEffectMode
 import com.videograbber.app.domain.model.ParseHistoryItem
 import com.videograbber.app.domain.model.PreferredQuality
+import com.videograbber.app.domain.model.SplashImage
+import com.videograbber.app.domain.model.ThemePreset
 import com.videograbber.app.domain.model.ThemeMode
 import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.domain.model.VideoStreamType
+import com.videograbber.app.domain.model.WallpaperStyle
 import com.videograbber.app.domain.model.XGifMode
 import org.json.JSONArray
 import org.json.JSONObject
@@ -158,11 +162,51 @@ class AppStorage(context: Context) {
                 themeMode = runCatching {
                     ThemeMode.valueOf(o.optString("themeMode", ThemeMode.SYSTEM.name))
                 }.getOrDefault(ThemeMode.SYSTEM),
+                themePreset = runCatching {
+                    ThemePreset.valueOf(
+                        o.optString("themePreset", ThemePreset.DEFAULT.name)
+                    )
+                }.getOrDefault(ThemePreset.DEFAULT),
+                customLightPrimary = if (o.has("customLightPrimary")) {
+                    o.optInt("customLightPrimary")
+                } else {
+                    null
+                },
+                customLightBackground = if (o.has("customLightBackground")) {
+                    o.optInt("customLightBackground")
+                } else {
+                    null
+                },
+                customDarkPrimary = if (o.has("customDarkPrimary")) {
+                    o.optInt("customDarkPrimary")
+                } else {
+                    null
+                },
+                customDarkBackground = if (o.has("customDarkBackground")) {
+                    o.optInt("customDarkBackground")
+                } else {
+                    null
+                },
                 glassEffect = runCatching {
                     GlassEffectMode.valueOf(
                         o.optString("glassEffect", GlassEffectMode.LIQUID.name)
                     )
                 }.getOrDefault(GlassEffectMode.LIQUID),
+                appIconStyle = runCatching {
+                    AppIconStyle.valueOf(
+                        o.optString("appIconStyle", AppIconStyle.AURORA.name)
+                    )
+                }.getOrDefault(AppIconStyle.AURORA),
+                splashImage = runCatching {
+                    SplashImage.valueOf(
+                        o.optString("splashImage", SplashImage.NONE.name)
+                    )
+                }.getOrDefault(SplashImage.NONE),
+                wallpaper = runCatching {
+                    WallpaperStyle.valueOf(
+                        o.optString("wallpaper", WallpaperStyle.NONE.name)
+                    )
+                }.getOrDefault(WallpaperStyle.NONE),
                 language = runCatching {
                     AppLanguage.valueOf(o.optString("language", AppLanguage.ZH_CN.name))
                 }.getOrDefault(AppLanguage.ZH_CN)
@@ -182,7 +226,15 @@ class AppStorage(context: Context) {
                 put("preferredQuality", settings.preferredQuality.name)
                 put("xGifMode", settings.xGifMode.name)
                 put("themeMode", settings.themeMode.name)
+                put("themePreset", settings.themePreset.name)
+                settings.customLightPrimary?.let { put("customLightPrimary", it) }
+                settings.customLightBackground?.let { put("customLightBackground", it) }
+                settings.customDarkPrimary?.let { put("customDarkPrimary", it) }
+                settings.customDarkBackground?.let { put("customDarkBackground", it) }
                 put("glassEffect", settings.glassEffect.name)
+                put("appIconStyle", settings.appIconStyle.name)
+                put("splashImage", settings.splashImage.name)
+                put("wallpaper", settings.wallpaper.name)
                 put("language", settings.language.name)
             }.toString()
         ).apply()

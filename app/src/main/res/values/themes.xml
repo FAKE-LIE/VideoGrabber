@@ -15,4 +15,5 @@
     </style>
 
     <style name="Theme.VideoGrabber" parent="Theme.VideoGrabber.Light" />
+
 </resources>

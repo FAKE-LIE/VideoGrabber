@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.videograbber.app.R
 import com.videograbber.app.AppContainer
+import com.videograbber.app.AppIconManager
 import com.videograbber.app.VideoGrabberApp
 import com.videograbber.app.domain.model.AppSettings
 import com.videograbber.app.data.CookieSecureStorage
@@ -931,8 +932,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateSettings(settings: AppSettings) {
+        val previous = _uiState.value.settings
         settingsRepository.saveSettings(settings)
         AppLanguageManager.setCurrentLanguage(settings.language)
+        if (previous.appIconStyle != settings.appIconStyle) {
+            AppIconManager.apply(getApplication(), settings.appIconStyle)
+        }
 
         _uiState.update {
             it.copy(settings = settings)

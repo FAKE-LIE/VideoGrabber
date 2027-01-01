@@ -13,15 +13,17 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.videograbber.app.domain.model.AppSettings
 import com.videograbber.app.domain.model.ThemeMode
 
 // Neutral surfaces with a single blue interaction accent. The launcher icon
 // keeps its original gradient; UI surfaces intentionally do not use it.
 
-private val AppDarkColors = darkColorScheme(
+internal val AppDarkColors = darkColorScheme(
     primary = AuroraPalette.DarkAccent,
     onPrimary = AuroraPalette.DarkBackground,
     primaryContainer = Color(0xFF1F3A5F),
@@ -56,7 +58,7 @@ private val AppDarkColors = darkColorScheme(
     inverseOnSurface = AuroraPalette.DarkInner
 )
 
-private val AppLightColors = lightColorScheme(
+internal val AppLightColors = lightColorScheme(
     primary = AuroraPalette.LightAccent,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFD5E8FF),
@@ -101,7 +103,7 @@ data class GlassColors(
     val highlightColor: Color,
 )
 
-private val AppLightGlassColors = GlassColors(
+internal val AppLightGlassColors = GlassColors(
     // The bar is one surface step lighter than the page. No visible outline.
     backgroundColor = AuroraPalette.LightSurface,
     tintColor = Color.White.copy(alpha = 0.35f),
@@ -111,7 +113,7 @@ private val AppLightGlassColors = GlassColors(
     highlightColor = Color.White.copy(alpha = 0.55f),
 )
 
-private val AppDarkGlassColors = GlassColors(
+internal val AppDarkGlassColors = GlassColors(
     backgroundColor = AuroraPalette.DarkSurface,
     tintColor = Color.White.copy(alpha = 0.04f),
     borderColor = Color.Transparent,
@@ -121,17 +123,24 @@ private val AppDarkGlassColors = GlassColors(
 )
 
 val LocalGlassColors = staticCompositionLocalOf { AppLightGlassColors }
+val LocalWallpaperActive = staticCompositionLocalOf { false }
+val LocalWallpaperScrimColor = staticCompositionLocalOf { Color.Transparent }
 
 @Composable
 fun VideoGrabberTheme(
-    themeMode: ThemeMode,
+    settings: AppSettings,
     content: @Composable () -> Unit
 ) {
-    val darkTheme = when (themeMode) {
+    val darkTheme = when (settings.themeMode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
+    val resolved = resolveThemePalette(
+        settings = settings,
+        darkTheme = darkTheme,
+    )
+    val lightSystemBars = resolved.background.luminance() > 0.5f
 
     val context = LocalContext.current
     val view = LocalView.current
@@ -140,17 +149,19 @@ fun VideoGrabberTheme(
         SideEffect {
             val activity = context.findActivity() ?: return@SideEffect
             WindowCompat.getInsetsController(activity.window, view).apply {
-                isAppearanceLightStatusBars = !darkTheme
-                isAppearanceLightNavigationBars = !darkTheme
+                isAppearanceLightStatusBars = lightSystemBars
+                isAppearanceLightNavigationBars = lightSystemBars
             }
         }
     }
 
     CompositionLocalProvider(
-        LocalGlassColors provides if (darkTheme) AppDarkGlassColors else AppLightGlassColors
+        LocalGlassColors provides resolved.glassColors,
+        LocalWallpaperActive provides resolved.wallpaperActive,
+        LocalWallpaperScrimColor provides resolved.scrimColor,
     ) {
         MaterialTheme(
-            colorScheme = if (darkTheme) AppDarkColors else AppLightColors,
+            colorScheme = resolved.colorScheme,
             shapes = AuroraShapes,
             typography = AuroraTypography,
             content = content
