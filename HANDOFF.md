@@ -1,0 +1,150 @@
+# VideoGrabber 重构交接
+
+> 本文件不替代 README。每完成一个步骤后更新本文件。
+> 不写入密钥、Token、Cookie 或其它凭证。
+
+## 当前状态
+
+- 仓库：`/root/workspace/VideoGrabber`
+- 当前分支：`refactor/ui-v3`
+- 分支基线：`b9d5744`（PR #5 `feature/new-look` 合并后，未打 Tag、未发版）
+- 当前代码提交：`9b31f87 feat: crossfade pages with shared bar progress`
+- 当前进度：**步骤 1–4 已完成并有多轮视觉/交互修订；步骤 5 尚未开始**
+- 未推送、未创建 PR、未合并、未打 Tag；README 未修改。
+- 当前全量单元测试：**62 个，0 失败**。
+- 当前交付 APK（本轮）：
+  - `VideoGrabber-v2.3.1-ui-v3-step4-rev5-debug-arm64-v8a.apk`
+    - SHA-256：`354b83160a70a40996aa21428547bc773efae152f4ec8cf4ab8bf84b2c529f79`
+  - `VideoGrabber-v2.3.1-ui-v3-step4-rev5-debug-armeabi-v7a.apk`
+    - SHA-256：`f28fa8f7ac3a65ce79d698fa8e82c1e635f33492febea36c2454c783b633bd59`
+- 包名：`com.videograbber.app.debug`；版本：2.3.1 / 13。
+
+## 已完成
+
+### 步骤 1：持久化兼容基线
+
+- `afe09b7 test: lock existing persisted data schemas`
+- 锁定旧 `videograbber_prefs_v1` 的设置、历史、已完成任务 JSON 格式及 25/200 数量上限。
+
+### 步骤 2：领域/数据基础
+
+- `e9083c4 refactor: introduce domain model and repository foundation`
+- 模型与语言移动到 `domain/model/`；新增设置、历史、已完成下载仓库接口、偏好实现和 `AppContainer`。
+- 旧偏好键和 JSON 格式未变。
+
+### 步骤 3：设计系统与公共组件
+
+- `e54109f feat: add Aurora design tokens and shared components`
+- 设计令牌、主题形状/字号、卡片、分组列表、筛选胶囊、搜索框、确认弹窗、大标题页头。
+- 删除未使用的旧弹窗组件。
+
+### 步骤 4：外壳、导航和底栏（仍在迭代中）
+
+- `4f5f55e feat: add app shell with capsule navigation and predictive back`
+- `45d5679 feat: use large page header in app shell`
+- 将 Activity 拆薄，新增 `AppShell`、`AppViewModel`、导航状态和预测性返回。
+- 新胶囊底栏保留 Haze 材质入口。
+- `82d8f39 feat: match reference theme and add draggable capsule bar`
+  - 中性灰/A8C5FF 配色、设置主页重构、底栏材质与拖动切换。
+  - 页面代码不再直接写死颜色；应用图标保持原样。
+  - 设置主页：外观预览卡、语言行、下载与解析、网页嗅探、Cookie 与同步、日志与诊断、版本信息卡。
+- `53d8306 feat: drag anywhere on the capsule bar`
+  - 底栏任意位置可开始拖动。
+- `98dddb9 fix: track bottom bar drag one-to-one`
+  - 底栏共享位置改为标签连续位置；`dragTargetCenter` 仍按像素中心限位；起手最多约 100ms 追赶，追赶目标是持续变化的；之后直接 `snapTo`，不使用逐帧弹簧；系统返回手势排除仅限底栏胶囊。
+- `9b31f87 feat: crossfade pages with shared bar progress`
+  - 底栏选中块和页面共享同一个连续标签位置 `tabPosition`。
+  - 标签页改为透明度渐变，去掉整页横移；页面过渡、选中块滑动和设置/嗅探淡入淡出统一使用约 270ms 的 `AuroraMotion.PageTransition`。
+  - 拖动时按选中块位置实时混合相邻两页；大标题使用顺序淡出/淡入避免两个大标题同时可读。
+  - 主标签页保持在组合中（透明度由图层驱动），以保留滚动位置和已输入内容；预览页面通过 `LocalPagePreviewMode` 抑制缩略图网络加载。
+  - 拖动中不调用 `onSelect`，不改当前 tab，不触发解析/下载等业务回调；松手后才切换。
+  - 设置子页进出和嗅探页进出改为同规格淡入淡出；预测性返回仍保留。
+  - 底栏淡出/淡入也使用同一 270ms 时间规格。
+
+## 当前已确认的视觉规则
+
+- 浅色：背景 `#EEEBEF`、卡片 `#FBF8FC`、内层块 `#EFECF0`、强调色 `#0673DB`。
+- 深色：背景 `#141318`、卡片 `#222126`、内层块 `#2B2A2F`、强调色 `#A8C5FF`。
+- 主文字近黑/近白，次要文字灰色；普通图标黑白灰；强调色只用于选中状态和关键按钮；应用图标不变。
+- 去掉旧紫色、彩色媒体徽章和渐变装饰；错误/危险状态保留语义红色。
+- 字体层级：大标题、分组小标题、正文、次要说明四级。
+- 用背景/卡片明度差分层，少用描边、阴影和彩色，圆角/间距统一；页面不写死颜色。
+- 底栏：任意位置拖动、选中块中心 1:1 跟手、松手才吸附、系统返回排除仅限底栏、无 ripple、按压只轻微缩放图标、选中块贴合胶囊、表面比页面浅一档、无明显描边。
+- 页面切换：无整页横移；渐变与选中块同步；约 250–300ms；背景不闪；大标题不同时叠在一起；快速切换从当前状态继续。
+
+## 剩余步骤（原计划）
+
+1. 首页迁移（更大标题/搜索/筛选/卡片布局，去掉重复页内标题）。
+2. 下载与历史页迁移。
+3. 设置子页/日志/Cookie/更新迁移，补齐删除/清空/清日志/删 Cookie 的纵向胶囊确认弹窗。
+4. 网页嗅探迁移。
+5. 清理旧主 ViewModel、旧页面/旧组件/未用依赖；清理遗留资源；Debug/Release 全量测试、交付 APK 和最终测试清单。
+
+最终测试清单必须包含：从 `feature/new-look` 的 Debug 版覆盖安装，历史、设置、Cookie、已下载文件均不丢失。
+
+## 排队任务（现在不做）
+
+按用户要求排在队列最后，开始前先停下做可行性验证并等确认：
+
+### feature/douyin-xhs（最后）
+
+- 抖音：下载图集里的动图。
+- 小红书：下载视频、图片、动图；支持分享文本和短链接。
+- 多图作品可预览、单选和批量下载；动图默认 MP4，可选转 GIF。
+- 优先获取平台提供的无水印源文件：
+  - 抖音动图、小红书图片/视频/动图分别说明能否拿到无水印版；
+  - 拿不到的如实说明并在下载前标注，不裁剪、不涂抹。
+- 只处理公开内容，不绕过付费或私密限制；需要 Cookie 时沿用现有加密存储。
+- 轮到时先用真实链接做可行性验证，说明哪些能拿到、是否需要 Cookie、是否有水印，等用户确认再写代码。
+- 参考开源项目前先核对许可证（XHS-Downloader 一类常见为 GPL），不要直接搬代码。
+
+### 与 Cookie 相关的重叠需求
+
+已排队的 `sniffer-cookie`、`cookie-fallback` 与 `feature/douyin-xhs` 的“平台 Cookie”存在重叠；实现时共用同一套 Cookie 基础能力：
+
+- 所有平台共用加密存储、状态展示、测试、更新、删除入口；只发送到对应平台域名；
+- 不写日志、不上传、不进入备份；
+- 需要 Cookie 的解析入口在解析前提示，可直接跳到对应平台设置；
+- Cookie 失效时明确提示重新填写。
+
+具体 Cookie 状态（无需/建议/必须/已保存）必须等真实链接验证后再按平台标注，不能猜。
+
+## 已知问题/待清理
+
+- 首页、下载、历史、嗅探页面的内部布局仍是迁移前结构；设置子页内部版式也尚未完全统一，按后续步骤继续。
+- 页面内部仍有旧版重复标题/卡片形状；步骤 5–7 迁移时移除。
+- 主标签页当前全部保持组合以保留状态；步骤 9 需复查组合/内存开销和预览副作用覆盖范围。
+- 步骤 2 只建立了模型、设置/历史/完成下载仓库和 AppContainer；解析、下载、更新实现仍在旧包，后续迁移。
+- `domain/model` 中的部分标签仍引用 `@StringRes` / `UiText`，最终需把 UI 映射收回 UI 层。
+- `SettingsNavigation` 里的 `SettingsTransitionDirection`/深度过渡辅助函数已不再用于页面横移，后续清理时删除并更新测试。
+- 删除/清空/清日志/删 Cookie 的确认弹窗尚未实现（步骤 7）。
+- 底栏拖动起手仍有约 100ms、仅在距离较远时触发的追赶；未进入页面的历史滚动/文本状态保留由“所有主标签页保持组合”实现，最终清理时需重新评估。
+- 未实现功能、未开始步骤均不包含在当前 APK 中。
+
+## 构建与测试方法
+
+环境：ARM64，Android SDK `/opt/android-sdk`，Java 17，Gradle 8.7。AAPT2 是 x86 二进制，必须使用已有 qemu wrapper。
+
+```bash
+cd /root/workspace/VideoGrabber
+/opt/gradle/gradle-8.7/bin/gradle \
+  -Pandroid.aapt2FromMavenOverride=/tmp/aapt2-qemu/aapt2 \
+  :app:testDebugUnitTest :app:assembleDebug --no-daemon
+```
+
+APK 输出：
+
+- `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`
+- `app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk`
+
+交付前复制到 `/sdcard/Download/DSH-Go/`，并记录 package/version、SHA-256 和测试总数。
+
+## 用户规则摘要
+
+- 中文回复，简洁、结构化。
+- 不修改 README；不改包名和签名；不升级依赖；不打 Tag、不发版、不合并 refactor 分支（未要求时）。
+- 每步可编译、单独提交；原有测试全过，新逻辑补测试。
+- 当前停在步骤 4 修订版，用户确认前不进入步骤 5。
+- 9 步和最终数据兼容测试必须按用户确认的计划执行。
+- 只做已要求的功能，不加入参考视频里的无关功能。
+- “平台 Cookie”与抖音/小红书功能开始前必须先做真实链接可行性验证并等确认；先查许可证。
