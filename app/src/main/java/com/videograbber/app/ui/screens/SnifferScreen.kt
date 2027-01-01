@@ -71,6 +71,7 @@ import com.videograbber.app.data.VideoStreamType
 import com.videograbber.app.extract.VideoExtractor
 import com.videograbber.app.extract.XMediaExtractor
 import com.videograbber.app.ui.MainUiState
+import java.util.concurrent.atomic.AtomicBoolean
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
@@ -89,6 +90,7 @@ fun SnifferScreen(
     var pageTitle by remember { mutableStateOf(initialPageTitle) }
     var loadProgress by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val webViewActive = remember { AtomicBoolean(true) }
     var showSheet by remember { mutableStateOf(false) }
     var filterTab by remember { mutableIntStateOf(0) } // 0=全部, 1=视频, 2=GIF与图片
 
@@ -221,6 +223,7 @@ fun SnifferScreen(
                     // 限制绘制范围，避免网页盖住地址栏
                     modifier = Modifier.fillMaxSize().clipToBounds(),
                     factory = { ctx ->
+                        webViewActive.set(true)
                         WebView(ctx).apply {
                             layoutParams = ViewGroup.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -235,16 +238,19 @@ fun SnifferScreen(
 
                             webChromeClient = object : WebChromeClient() {
                                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                    if (!webViewActive.get()) return
                                     loadProgress = newProgress
                                 }
 
                                 override fun onReceivedTitle(view: WebView?, title: String?) {
+                                    if (!webViewActive.get()) return
                                     if (!title.isNullOrBlank()) pageTitle = title
                                 }
                             }
 
                             webViewClient = object : WebViewClient() {
                                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                    if (!webViewActive.get()) return
                                     if (!url.isNullOrBlank()) addressText = url
                                 }
 
@@ -252,6 +258,9 @@ fun SnifferScreen(
                                     view: WebView?,
                                     request: WebResourceRequest?
                                 ): WebResourceResponse? {
+                                    if (!webViewActive.get()) {
+                                        return super.shouldInterceptRequest(view, request)
+                                    }
                                     val reqUrl = request?.url?.toString().orEmpty()
                                     if (reqUrl.startsWith("http")) {
                                         val isVideo = VideoExtractor.isMediaUrl(reqUrl)
@@ -273,21 +282,23 @@ fun SnifferScreen(
                                                 else -> "嗅探原流"
                                             }
                                             view?.post {
-                                                onVideoDetected(
-                                                    VideoCandidate(
-                                                        url = upgradedUrl,
-                                                        title = title,
-                                                        qualityLabel = quality,
-                                                        streamType = streamType,
-                                                        referer = ref,
-                                                        origin = origin,
-                                                        userAgent = agent,
-                                                        useWebCookies = true,
-                                                        coverUrl = if (isImgOrGif) upgradedUrl else "",
-                                                        sourceTag = "网页嗅探",
-                                                        platformName = VideoExtractor.detectPlatform(addressText)
+                                                if (webViewActive.get()) {
+                                                    onVideoDetected(
+                                                        VideoCandidate(
+                                                            url = upgradedUrl,
+                                                            title = title,
+                                                            qualityLabel = quality,
+                                                            streamType = streamType,
+                                                            referer = ref,
+                                                            origin = origin,
+                                                            userAgent = agent,
+                                                            useWebCookies = true,
+                                                            coverUrl = if (isImgOrGif) upgradedUrl else "",
+                                                            sourceTag = "网页嗅探",
+                                                            platformName = VideoExtractor.detectPlatform(addressText)
+                                                        )
                                                     )
-                                                )
+                                                }
                                             }
                                         }
                                     }
@@ -299,6 +310,21 @@ fun SnifferScreen(
                             }
                             webViewRef = this
                         }
+                    },
+                    onRelease = { webView ->
+                        webViewActive.set(false)
+                        if (webViewRef === webView) {
+                            webViewRef = null
+                        }
+                        webView.stopLoading()
+                        // No addJavascriptInterface bridges are registered. Disabling JS
+                        // neutralizes page scripts until destroy() tears the engine down.
+                        webView.settings.javaScriptEnabled = false
+                        webView.webChromeClient = null
+                        webView.webViewClient = WebViewClient()
+                        (webView.parent as? ViewGroup)?.removeView(webView)
+                        webView.removeAllViews()
+                        webView.destroy()
                     }
                 )
             }
