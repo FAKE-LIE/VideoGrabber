@@ -1,0 +1,4 @@
+{
+  "zh-CN": "修复 Android 7–9 打开和分享下载文件失败；下载取消现在会立即停止请求并清理临时文件；网页嗅探退出时释放 WebView；HLS 播放列表增加循环与嵌套深度保护；运行日志会脱敏 GitHub Token。",
+  "en": "Fixed opening and sharing downloaded files on Android 7–9. Cancelling downloads now stops requests promptly and cleans temporary files. The WebView is released when leaving the sniffer. HLS playlists have loop and nesting-depth protection. GitHub tokens are now redacted from runtime logs."
+}

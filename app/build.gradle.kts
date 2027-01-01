@@ -21,8 +21,8 @@ android {
         applicationId = "com.videograbber.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 12
-        versionName = "2.3.0"
+        versionCode = 13
+        versionName = "2.3.1"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -68,6 +68,7 @@ android {
         }
         debug {
             isDebuggable = true
+            applicationIdSuffix = ".debug"
             val testSourceUrl = (project.findProperty("videograbberUpdateTestSourceUrl") as String?)
                 ?.trim()
                 .orEmpty()
