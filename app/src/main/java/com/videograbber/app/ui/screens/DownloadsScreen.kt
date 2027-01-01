@@ -66,9 +66,6 @@ import com.videograbber.app.ui.localizedPlatformName
 import com.videograbber.app.ui.localizedQualityLabel
 import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.ui.MainUiState
-import com.videograbber.app.ui.theme.CoralError
-import com.videograbber.app.ui.theme.CyanAccent
-import com.videograbber.app.ui.theme.Emerald
 import java.io.File
 
 @Composable
@@ -95,7 +92,12 @@ fun DownloadsScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = Emerald, modifier = Modifier.size(18.dp))
+            Icon(
+                Icons.Rounded.FolderOpen,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
             Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(R.string.download_storage_paths),
@@ -159,10 +161,10 @@ fun DownloadsScreen(
                                 Text(
                                     text = stringResource(task.candidate.streamType.labelRes),
                                     fontSize = 10.sp,
-                                    color = CyanAccent,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(5.dp))
-                                        .background(CyanAccent.copy(alpha = 0.14f))
+                                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                                 Text(
@@ -219,7 +221,11 @@ fun DownloadsScreen(
                             Text(
                                 text = detail,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (task.status == DownloadStatus.FAILED) CoralError else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (task.status == DownloadStatus.FAILED) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 maxLines = 2
                             )
                             Row(
@@ -234,11 +240,16 @@ fun DownloadsScreen(
                                     }
                                 }
                                 TextButton(onClick = { onCancel(task.id) }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = null, tint = CoralError, modifier = Modifier.size(16.dp))
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Spacer(Modifier.width(4.dp))
                                     Text(
                                         stringResource(R.string.action_cancel),
-                                        color = CoralError,
+                                        color = MaterialTheme.colorScheme.error,
                                         fontSize = 12.sp
                                     )
                                 }
@@ -408,7 +419,7 @@ fun DownloadsScreen(
                                         Icon(
                                             Icons.Rounded.DeleteOutline,
                                             contentDescription = stringResource(R.string.action_delete),
-                                            tint = CoralError,
+                                            tint = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
