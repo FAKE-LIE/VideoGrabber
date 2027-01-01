@@ -33,11 +33,21 @@ VideoGrabber 项目交接文档
 
 FAKE 分支
 
-- 最新分支 Commit："7b295c4c72ca356618ad5623274ae5e13176352b"
-- Commit 信息："更新 README.md"
-- 最新提交内容：README 增加了项目长期规划文档入口。
+- 最新分支 Commit："a50b60496fb17047acb4efd4e8c37e00e9384a10"
+- Commit 信息："更新 update-metadata.json"
+- 最新提交内容：修复根目录 "update-metadata.json" 到 versionName 2.3.5 / versionCode 17。
 - "docs/PROJECT_ROADMAP.md" 已存在，内容完整。
 - README 已包含项目长期规划入口。
+- 当前开放 PR 数量：0。
+
+根目录 update-metadata.json
+
+- versionName："2.3.5"，versionCode："17"。
+- 中英文发行说明与 "release-notes/2.3.5.json" 一致。
+- Git Blob SHA："ee1034a7ec8dc664dee70858852c010510fbea4f"。
+- 修复提交："a50b60496fb17047acb4efd4e8c37e00e9384a10"（"更新 update-metadata.json"）。
+
+注意：Release 附件中的 "update-metadata.json" 正文尚未逐字独立核验；不能仅凭根目录修复就认定 Release 附件已经同步。该核验仍属于待处理事项。
 
 正式 Release
 
@@ -50,6 +60,7 @@ FAKE 分支
   - "VideoGrabber-v2.3.5-arm64-v8a-zh-CN.apk"
   - "VideoGrabber-v2.3.5-armeabi-v7a-zh-CN.apk"
   - "update-metadata.json"
+- 当前核查结论：最新正式版仍是 v2.3.5；不能创建新版本，也不能移动或覆盖现有 Tag。
 
 正式 APK 信息
 
@@ -63,54 +74,53 @@ GitHub Actions
 
 最近检查到的运行记录：
 
-Run ID| 对应 Commit| 状态
-"53197968732"| "7b295c4"| 进行中
-"53197729539"| "a695599"| 进行中
-"53192798312"| "a61e0d1"| 成功
-"53184926873"| "931943d"| 成功
+Run 编号| Run ID| 对应 Commit| 状态
+#112| "53198560253"| "a50b604"| 成功（success）
+#111| "53198238543"| "4f3ec8e"| 成功（success）
+#110| "53197968732"| "7b295c4"| 已取消（cancelled）
+#109| "53197729539"| "a695599"| 成功（success）
+#108| "53192798312"| "a61e0d1"| 成功（success）
+#106| "53184926873"| "931943d"| 成功（success）
+#105| "53183859737"| "d5c79e2"| 已取消（cancelled）
 
 最新运行记录：
 
-https://github.com/FAKE-LIE/VideoGrabber/actions/runs/53197968732
+https://github.com/FAKE-LIE/VideoGrabber/actions/runs/53198560253
 
-注意：最新分支构建尚未完成。后续维护者必须重新检查 Actions，不能提前认定成功。
+- #112 是普通 push 构建，不是正式 Release。
+- #112 的测试、双架构 APK 构建、输出校验、签名证书校验和 Artifact 上传均成功。
+- #110、#105 是已取消的历史运行，不是正在运行的状态。
+- 不应把普通 push 构建描述为正式 Release。
 
-3. 当前需要优先处理的问题
+3. 当前状态、已完成修复与待处理问题
 
-P0：更新元数据与正式版本不一致
+P0：更新元数据与正式版本不一致（根目录修复已完成，Release 附件仍待核验）
 
-检查发现：
+已完成：
 
-- README 记录正式版本为 "v2.3.5" / "versionCode 17"。
-- GitHub 最新 Release 为 "v2.3.5"。
-- 但 "FAKE" 分支根目录 "update-metadata.json" 当前仍写着：
-  - "versionName: 2.3.4"
-  - "versionCode: 16"
-- 该文件中的发行说明和 APK 文件名也仍然指向 v2.3.4。
+- 根目录 "update-metadata.json" 已修复为 versionName 2.3.5 / versionCode 17。
+- 根目录文件的中英文发行说明与 "release-notes/2.3.5.json" 一致。
+- Git Blob SHA："ee1034a7ec8dc664dee70858852c010510fbea4f"。
+- 修复提交："a50b60496fb17047acb4efd4e8c37e00e9384a10"（"更新 update-metadata.json"）。
 
-这是目前明确发现的版本一致性问题。
+仍待处理：
 
-处理要求：
+- Release 附件中的 "update-metadata.json" 正文尚未逐字独立核验。
+- 需确认应用内更新实际读取的元数据地址和字段，以及 Release 附件是否同步。
+- 在未完成独立核验前，不得声称 Release 附件已经与 v2.3.5 同步。
+- 最新正式版仍为 v2.3.5；不得创建新版本，也不得移动或覆盖现有 Tag。
 
-1. 先检查 v2.3.5 Release 中的 "update-metadata.json"。
-2. 检查仓库根目录文件与 Release 附件是否一致。
-3. 检查应用内更新实际读取的元数据地址和字段。
-4. 确认正确修复方案后再修改。
-5. 修复前不得声称应用内更新元数据已经与 v2.3.5 同步。
+P1：项目健康检查（整体待执行）
 
-不得为了消除表面差异而直接猜测或覆盖元数据内容。
-
-P1：项目健康检查
-
-根据 "docs/PROJECT_ROADMAP.md" 执行：
+根据 "docs/PROJECT_ROADMAP.md" 执行。以下健康检查尚未整体完成；其中“最新 Actions 检查”已单独完成，根目录元数据也已完成修复，但不能据此把整个健康检查标记为完成。
 
 - [ ] 核对 README 与实际功能。
 - [ ] 核对版本号、版本代码和正式 Release。
-- [ ] 修复并验证 "update-metadata.json"。
+- [ ] 完整验证 "update-metadata.json"（根目录已修复，Release 附件正文仍待逐字独立核验）。
 - [ ] 核对 Tag 与 Release 对应关系。
-- [ ] 检查最新 Actions 构建结果。
+- [x] 检查最新 Actions 构建结果（已单独完成；#112 为普通 push 构建，不是正式 Release）。
 - [ ] 检查双架构 APK 和正式签名。
-- [ ] 检查未合并 PR 与遗留分支。
+- [ ] 检查未合并 PR 与遗留分支（当前开放 PR 数量为 0，但健康检查流程尚未整体完成）。
 - [ ] 检查正式发布资产与更新流程的一致性。
 
 P2：自动化发布流程审查
@@ -222,8 +232,9 @@ P3：安全机制审查
 
 元数据
 
-- 根目录 "update-metadata.json" 当前仍是 v2.3.4 / versionCode 16。
-- 必须优先检查和修复与 v2.3.5 正式版不一致的问题。
+- 根目录 "update-metadata.json" 已修复为 v2.3.5 / versionCode 17。
+- 修复提交为 "a50b60496fb17047acb4efd4e8c37e00e9384a10"。
+- Release 附件中的 "update-metadata.json" 正文尚未逐字独立核验，仍不能视为已经完成一致性确认。
 
 6. 重要历史与版本记录
 
@@ -271,14 +282,13 @@ v2.3.5| 平台 Cookie 页面名称简化等更新
 
 按以下顺序推进，一次只处理一个主要任务：
 
-1. 修复并验证 "update-metadata.json" 与 v2.3.5 正式版不一致的问题。
-2. 检查最新 GitHub Actions 构建结果。
-3. 完成项目健康检查。
-4. 整理检查报告。
-5. 经用户确认后处理其他问题。
-6. 审查自动化发布流程。
-7. 审查项目安全机制。
-8. 完善 ChatGPT、Claude 与 GitHub 的协作流程。
+1. 元数据根目录修复：已完成（提交 "a50b60496fb17047acb4efd4e8c37e00e9384a10"；Blob SHA "ee1034a7ec8dc664dee70858852c010510fbea4f"）。
+2. 最近 GitHub Actions 检查：已完成（#112 "53198560253" 成功；它是普通 push 构建，不是正式 Release；#110、#105 是已取消历史运行）。
+3. 项目健康检查：待执行。
+4. 整理检查报告：待执行。
+5. 后续发现的问题：先报告，等待用户批准再处理。
+
+以上检查完成后，再按文档原有计划继续自动化发布流程审查、安全机制审查和协作流程完善；不得跳过用户批准。
 
 具体目标和长期方向以 "docs/PROJECT_ROADMAP.md" (./docs/PROJECT_ROADMAP.md) 为准。
 
