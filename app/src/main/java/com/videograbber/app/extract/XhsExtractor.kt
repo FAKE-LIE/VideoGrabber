@@ -148,15 +148,15 @@ object XhsExtractor {
                                 sourceTag = "小红书实况",
                                 platformName = "小红书",
                                 userAgent = VideoExtractor.MOBILE_UA,
-                                fallbackUrl = if (
-                                    originalImageUrl.isNotBlank() &&
-                                    pageImageUrl.isNotBlank() &&
-                                    pageImageUrl != originalImageUrl
-                                ) {
-                                    pageImageUrl
+                                // Live-photo stills must stay watermark-free. The
+                                // page image is only a last-resort image, so never
+                                // attach it as a live still fallback.
+                                alternateUrl = if (originalImageUrl.isNotBlank()) {
+                                    "https://sns-img-qc.xhscdn.com/$fileId"
                                 } else {
                                     ""
                                 },
+                                fallbackUrl = "",
                                 motionPhotoVideoUrl = liveVideoUrl,
                             )
                         )

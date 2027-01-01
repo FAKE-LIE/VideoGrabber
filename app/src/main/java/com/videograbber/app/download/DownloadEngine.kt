@@ -199,6 +199,7 @@ object DownloadEngine {
                     val liveVideoCandidate = task.candidate.copy(
                         url = task.candidate.motionPhotoVideoUrl,
                         title = "${task.candidate.title}_video",
+                        alternateUrl = "",
                         fallbackUrl = "",
                         motionPhotoVideoUrl = "",
                     )
@@ -444,21 +445,45 @@ object DownloadEngine {
         onFallback: () -> Unit,
         onProgress: (downloaded: Long, total: Long, speed: Long) -> Unit,
     ): Boolean {
-        if (candidate.fallbackUrl.isBlank()) {
-            downloadDirect(candidate, ua, outputFile, cookieFallback, onProgress)
-            return false
-        }
+        var lastError: Exception? = null
         try {
             downloadDirect(candidate, ua, outputFile, cookieFallback, onProgress)
             return false
         } catch (ce: CancellationException) {
             throw ce
         } catch (primaryError: Exception) {
+            lastError = primaryError
+        }
+
+        // A no-watermark host fallback is not a user-visible degraded result.
+        if (candidate.alternateUrl.isNotBlank()) {
+            outputFile.delete()
+            try {
+                downloadDirect(
+                    candidate = candidate.copy(
+                        url = candidate.alternateUrl,
+                        alternateUrl = "",
+                    ),
+                    ua = ua,
+                    outputFile = outputFile,
+                    cookieFallback = cookieFallback,
+                    onProgress = onProgress,
+                )
+                return false
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (alternateError: Exception) {
+                lastError = alternateError
+            }
+        }
+
+        if (candidate.fallbackUrl.isNotBlank()) {
             outputFile.delete()
             onFallback()
             downloadDirect(
                 candidate = candidate.copy(
                     url = candidate.fallbackUrl,
+                    alternateUrl = "",
                     fallbackUrl = "",
                 ),
                 ua = ua,
@@ -468,6 +493,10 @@ object DownloadEngine {
             )
             return true
         }
+
+        throw lastError ?: LocalizedException(
+            text(R.string.download_error_not_complete)
+        )
     }
 
     private fun validateDownloadedFile(file: File) {

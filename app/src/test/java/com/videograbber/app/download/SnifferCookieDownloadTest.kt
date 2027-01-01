@@ -135,6 +135,49 @@ class SnifferCookieDownloadTest {
     }
 
     @Test
+    fun liveStillUsesAlternateOriginalBeforeWatermarkFallback() = runBlocking {
+        server = LocalServer { request ->
+            when (request.path) {
+                "/alternate.jpg" -> TestResponse(
+                    contentType = "image/jpeg",
+                    body = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()),
+                )
+                "/live.mp4" -> TestResponse(
+                    contentType = "video/mp4",
+                    body = ByteArray(128) { it.toByte() },
+                )
+                "/watermark.jpg" -> TestResponse(
+                    contentType = "image/jpeg",
+                    body = ByteArray(64) { it.toByte() },
+                )
+                else -> TestResponse(status = 403)
+            }
+        }
+
+        val result = runDownload(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/original.jpg"),
+                streamType = VideoStreamType.IMAGE_JPG,
+                useWebCookies = false,
+            ).copy(
+                alternateUrl = server.url("127.0.0.1", "/alternate.jpg"),
+                fallbackUrl = server.url("127.0.0.1", "/watermark.jpg"),
+                motionPhotoVideoUrl = server.url("127.0.0.1", "/live.mp4"),
+                userAgent = VideoExtractor.MOBILE_UA,
+            ),
+            fileName = "live.jpg",
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        assertFalse(result.usedFallback)
+        assertTrue(result.fileName.endsWith(".MP.jpg"))
+        assertEquals(
+            listOf("/original.jpg", "/alternate.jpg", "/live.mp4"),
+            server.requests.map { it.path },
+        )
+    }
+
+    @Test
     fun nonSnifferDownloadDoesNotSendWebCookie() = runBlocking {
         server = LocalServer { mediaResponse() }
         setCookie("127.0.0.1", "session=ignored-by-home")

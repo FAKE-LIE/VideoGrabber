@@ -188,6 +188,7 @@ data class VideoCandidate(
     val origin: String = "",
     val userAgent: String = "",
     val useWebCookies: Boolean = false,
+    val alternateUrl: String = "",
     val fallbackUrl: String = "",
     val motionPhotoVideoUrl: String = ""
 )
