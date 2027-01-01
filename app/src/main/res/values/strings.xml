@@ -412,6 +412,7 @@
     <string name="download_error_http">服务器返回 HTTP %1$d</string>
     <string name="download_error_empty_response">响应内容为空</string>
     <string name="download_error_empty_file">服务器返回了空文件</string>
+    <string name="download_error_html_response">服务器返回了 HTML 页面而不是媒体</string>
     <string name="download_error_hls_http">M3U8 获取失败 HTTP %1$d</string>
     <string name="download_error_hls_invalid">服务器返回的内容不是有效的 M3U8 播放列表</string>
     <string name="download_error_hls_encrypted">检测到加密 M3U8 流，不支持解密或绕过保护</string>
