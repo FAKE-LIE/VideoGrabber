@@ -55,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -77,10 +76,9 @@ import com.videograbber.app.ui.localizedQualityLabel
 import com.videograbber.app.ui.localizedSourceTag
 import com.videograbber.app.ui.localizedMediaTitle
 import com.videograbber.app.ui.localizedPlatformName
-import com.videograbber.app.ui.theme.AmberWarn
-import com.videograbber.app.ui.theme.CoralError
-import com.videograbber.app.ui.theme.CyanAccent
-import com.videograbber.app.ui.theme.Emerald
+import com.videograbber.app.ui.theme.AuroraCyan
+import com.videograbber.app.ui.theme.AuroraPink
+import com.videograbber.app.ui.theme.AuroraViolet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -131,12 +129,19 @@ fun HomeScreen(
                                 text = localizedPlatformName(state.detectedPlatform),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = if (state.detectedPlatform.contains("不支持")) CoralError else Emerald,
+                                color = if (state.detectedPlatform.contains("不支持")) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(
-                                        (if (state.detectedPlatform.contains("不支持")) CoralError else Emerald)
-                                            .copy(alpha = 0.14f)
+                                        (if (state.detectedPlatform.contains("不支持")) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        }).copy(alpha = 0.14f)
                                     )
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             )
@@ -333,7 +338,7 @@ fun HomeScreen(
                                     Text(
                                         text = infoParts.joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Emerald
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -369,12 +374,19 @@ fun HomeScreen(
                 if (result.tipMessage != null) {
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = AmberWarn.copy(alpha = 0.14f)),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
+                            ),
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Row(verticalAlignment = Alignment.Top) {
-                                    Icon(Icons.Rounded.Info, contentDescription = null, tint = AmberWarn, modifier = Modifier.size(18.dp))
+                                    Icon(
+                                        Icons.Rounded.Info,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = result.tipMessage.asString(),
@@ -470,10 +482,10 @@ fun HomeScreen(
                                 Text(
                                     text = localizedPlatformName(item.platformName),
                                     fontSize = 10.sp,
-                                    color = CyanAccent,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(4.dp))
-                                        .background(CyanAccent.copy(alpha = 0.14f))
+                                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f))
                                         .padding(horizontal = 5.dp, vertical = 1.dp)
                                 )
                             }
@@ -543,10 +555,10 @@ fun CandidateRowCard(
     onDownload: () -> Unit
 ) {
     val badgeColor = when (candidate.streamType.kind) {
-        MediaKind.GIF -> Color(0xFFF472B6)
-        MediaKind.IMAGE -> Color(0xFFA78BFA)
-        MediaKind.AUDIO -> AmberWarn
-        MediaKind.VIDEO -> CyanAccent
+        MediaKind.GIF -> AuroraPink
+        MediaKind.IMAGE -> AuroraViolet
+        MediaKind.AUDIO -> AuroraCyan
+        MediaKind.VIDEO -> MaterialTheme.colorScheme.primary
     }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -610,12 +622,17 @@ fun CandidateRowCard(
             Spacer(Modifier.width(10.dp))
             if (candidate.isEncrypted) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = CoralError, modifier = Modifier.size(16.dp))
+                    Icon(
+                        Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         stringResource(R.string.home_encrypted_stream),
                         fontSize = 12.sp,
-                        color = CoralError
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             } else {
