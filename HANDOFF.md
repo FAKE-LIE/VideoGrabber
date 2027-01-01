@@ -7,18 +7,19 @@
 
 - 仓库：`/root/workspace/VideoGrabber`
 - 当前分支：`FAKE`
-- 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`、`feature/glass-ui`、`feature/theme-center`、`feature/douyin-xhs`、`feature/donate`
-- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`、`59a8bdf Merge branch 'feature/glass-ui' into FAKE`、`88b6584 Merge branch 'feature/theme-center' into FAKE`、`c571728 Merge branch 'feature/douyin-xhs' into FAKE`、`5e053a6 Merge branch 'feature/donate' into FAKE`
+- 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`、`feature/glass-ui`、`feature/theme-center`、`feature/douyin-xhs`、`feature/donate`、`fix/platform-cookie-host`
+- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`、`59a8bdf Merge branch 'feature/glass-ui' into FAKE`、`88b6584 Merge branch 'feature/theme-center' into FAKE`、`c571728 Merge branch 'feature/douyin-xhs' into FAKE`、`5e053a6 Merge branch 'feature/donate' into FAKE`、`847f0f5 Merge branch 'fix/platform-cookie-host' into FAKE`
 - 远端分支：`origin/FAKE`
 - 当前正式版：`v2.3.2` / versionCode `14`
 - 正式发布 Tag：`v2.3.2`（annotated）→ `8220c75 release: prepare v2.3.2`
 - GitHub Release：`https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.3.2`（Latest）
 - 当前代码提交（Tag 指向）：`8220c75 release: prepare v2.3.2`
-- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui、theme-center、douyin-xhs、donate 已完成并合并；正式稳定版 v2.3.2 已发布**
+- 最新合并提交：`847f0f5 Merge branch 'fix/platform-cookie-host' into FAKE`
+- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui、theme-center、douyin-xhs、donate 已完成并合并；平台 Cookie 主机安全修复已合并；正式稳定版 v2.3.2 已发布**
 - 已按用户授权发布 `v2.3.2`：创建 annotated Tag、公开 GitHub Release、更新 README、release-notes、CHANGELOG 和第三方声明；未创建 PR，未改动旧 Tag/Release。
 - GitHub Actions 发布运行：`53161092041`（标签 `v2.3.2`，build + release 成功）。
 - 真机验收：`donate` 已由用户确认通过。
-- 当前全量单元测试：Debug 103 个、Release 103 个，全部通过，0 失败。
+- 当前全量单元测试：Debug 117 个、Release 117 个，全部通过，0 失败。
 - 正式 Release 资产：
   - `VideoGrabber-v2.3.2-arm64-v8a-zh-CN.apk`
     - 67,422,589 字节，SHA-256：`2983ba646d0e16221cc5a4ec342147f3846d3167a9ce8f80f76e93e6a7e52fce`
@@ -31,6 +32,16 @@
 - 包名：`com.videograbber.app`；版本：2.3.2 / 14（Debug 使用 `.debug` 包名后缀）。
 
 ## 已完成
+
+### 平台 Cookie 主机与重定向安全修复（已合并，未发布）
+
+- `0dfcdce fix: restrict platform cookies to official HTTPS hosts`，合并提交 `847f0f5`。
+- 小红书 Cookie 仅发送到 `xiaohongshu.com` 及其子域名；抖音 Cookie 仅发送到 `douyin.com`、`iesdouyin.com` 及其子域名。
+- 基于解析后的 URL host 严格匹配；Cookie 仅在 HTTPS 下发送；关闭自动重定向并手动逐跳处理，每跳重新校验，最多 8 次跳转。
+- `xhslink.com` 短链不携带 Cookie，跳转到 `xiaohongshu.com` 后才携带；HTTP 链接不携带 Cookie；两平台 Cookie 隔离。
+- 下载链路不读取平台 Cookie（继续使用独立的 GitHub/WebView Cookie 机制）；解析入口仍仅在对应平台提取器中传递。
+- 测试覆盖伪造域名、查询参数、跳转外站、HTTP、短链、平台隔离和外站服务器实际请求头不含 Cookie；Debug/Release 各 117 项通过。
+- 本次仅合并和测试，未创建新 Tag、未发布 Release、未修改 README。当前公开的 `v2.3.2` Release 仍对应此前的 `8220c75` 发布提交，不包含该安全修复。
 
 ### 步骤 1：持久化兼容基线
 
