@@ -12,42 +12,16 @@ class SettingsNavigationTest {
     }
 
     @Test
-    fun categoryBackReturnsHome() {
-        val route = SettingsRouteState(category = SettingsCategory.APPEARANCE)
+    fun detailBackReturnsHome() {
+        val route = SettingsRouteState(detail = SettingsDetail.DOWNLOAD)
         assertTrue(route.isFullScreen)
         assertEquals(SettingsRouteState.Home, route.back())
     }
 
     @Test
-    fun detailBackReturnsToItsCategory() {
-        val route = SettingsRouteState(
-            category = SettingsCategory.APPEARANCE,
-            detail = SettingsDetail.THEME
-        )
-        assertEquals(
-            SettingsRouteState(category = SettingsCategory.APPEARANCE),
-            route.back()
-        )
-    }
-
-    @Test
-    fun categoryWithoutDetailIsFullScreen() {
-        assertTrue(
-            SettingsRouteState(category = SettingsCategory.DOWNLOAD_EXTRACTION).isFullScreen
-        )
-    }
-
-    @Test
     fun routeDepthMatchesNavigationLevel() {
         assertEquals(0, SettingsRouteState.Home.depth)
-        assertEquals(1, SettingsRouteState(category = SettingsCategory.APPEARANCE).depth)
-        assertEquals(
-            2,
-            SettingsRouteState(
-                category = SettingsCategory.APPEARANCE,
-                detail = SettingsDetail.THEME
-            ).depth
-        )
+        assertEquals(1, SettingsRouteState(detail = SettingsDetail.DOWNLOAD).depth)
     }
 
     @Test
@@ -58,7 +32,7 @@ class SettingsNavigationTest {
         )
         assertEquals(
             SettingsTransitionDirection.BACKWARD,
-            settingsTransitionDirection(2, 1)
+            settingsTransitionDirection(1, 0)
         )
         assertEquals(
             SettingsTransitionDirection.NONE,

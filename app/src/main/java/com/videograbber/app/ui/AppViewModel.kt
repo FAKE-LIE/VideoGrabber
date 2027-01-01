@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.videograbber.app.ui.navigation.AppNavState
 import com.videograbber.app.ui.navigation.MainTab
-import com.videograbber.app.ui.screens.SettingsCategory
 import com.videograbber.app.ui.screens.SettingsDetail
 import com.videograbber.app.ui.screens.SettingsRouteState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,10 +30,6 @@ class AppViewModel(
 
     fun closeSniffer() {
         updateNav(_navState.value.closeSniffer())
-    }
-
-    fun openSettingsCategory(category: SettingsCategory) {
-        updateNav(_navState.value.openSettingsCategory(category))
     }
 
     fun openSettingsDetail(detail: SettingsDetail) {
@@ -64,13 +59,7 @@ class AppViewModel(
         savedStateHandle[KEY_TAB] = state.tab.name
         savedStateHandle[KEY_SHOW_SNIFFER] = state.showSniffer
 
-        val category = state.settingsRoute.category
         val detail = state.settingsRoute.detail
-        if (category == null) {
-            savedStateHandle.remove<String>(KEY_SETTINGS_CATEGORY)
-        } else {
-            savedStateHandle[KEY_SETTINGS_CATEGORY] = category.name
-        }
         if (detail == null) {
             savedStateHandle.remove<String>(KEY_SETTINGS_DETAIL)
         } else {
@@ -83,18 +72,12 @@ class AppViewModel(
             ?.let { runCatching { MainTab.valueOf(it) }.getOrNull() }
             ?: MainTab.HOME
         val showSniffer = savedStateHandle.get<Boolean>(KEY_SHOW_SNIFFER) ?: false
-        val category = savedStateHandle.get<String>(KEY_SETTINGS_CATEGORY)
-            ?.let { runCatching { SettingsCategory.valueOf(it) }.getOrNull() }
         val detail = savedStateHandle.get<String>(KEY_SETTINGS_DETAIL)
             ?.let { runCatching { SettingsDetail.valueOf(it) }.getOrNull() }
-        val route = when {
-            detail != null -> SettingsRouteState(
-                category = detail.category,
-                detail = detail,
-            )
-
-            category != null -> SettingsRouteState(category = category)
-            else -> SettingsRouteState.Home
+        val route = if (detail != null) {
+            SettingsRouteState(detail = detail)
+        } else {
+            SettingsRouteState.Home
         }
         return AppNavState(
             tab = tab,
@@ -106,7 +89,6 @@ class AppViewModel(
     private companion object {
         const val KEY_TAB = "app_nav_tab"
         const val KEY_SHOW_SNIFFER = "app_nav_show_sniffer"
-        const val KEY_SETTINGS_CATEGORY = "app_nav_settings_category"
         const val KEY_SETTINGS_DETAIL = "app_nav_settings_detail"
     }
 }

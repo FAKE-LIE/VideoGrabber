@@ -49,7 +49,6 @@ import com.videograbber.app.domain.model.AppLanguage
 import com.videograbber.app.domain.model.AppSettings
 import com.videograbber.app.domain.model.EngineMode
 import com.videograbber.app.domain.model.PreferredQuality
-import com.videograbber.app.domain.model.ThemeMode
 import com.videograbber.app.domain.model.XGifMode
 import com.videograbber.app.domain.model.YtDlpStatus
 import com.videograbber.app.data.update.AppUpdateDownloadState
@@ -60,47 +59,6 @@ import com.videograbber.app.i18n.asString
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-@Composable
-internal fun ThemeSettingsPage(
-    currentMode: ThemeMode,
-    onSelect: (ThemeMode) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        ThemeMode.entries.forEach { mode ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelect(mode) }
-                    .padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RadioButton(
-                    selected = currentMode == mode,
-                    onClick = null
-                )
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(
-                        text = stringResource(mode.labelRes),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Text(
-                        text = stringResource(mode.descRes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun LanguageSettingsPage(

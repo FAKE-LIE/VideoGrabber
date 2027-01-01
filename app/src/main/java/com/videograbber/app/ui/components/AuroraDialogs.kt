@@ -68,7 +68,7 @@ fun AuroraDialog(
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(28.dp),
                         )
                         Spacer(Modifier.size(AuroraSpacing.Small))

@@ -1,12 +1,15 @@
 package com.videograbber.app.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,17 +17,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,152 +37,335 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.videograbber.app.BuildConfig
 import com.videograbber.app.R
+import com.videograbber.app.domain.model.ThemeMode
+import com.videograbber.app.ui.components.AuroraListGroup
+import com.videograbber.app.ui.components.AuroraListRow
+import com.videograbber.app.ui.components.AuroraSectionLabel
+import com.videograbber.app.ui.designsystem.AuroraRadii
+import com.videograbber.app.ui.designsystem.AuroraPalette
+import com.videograbber.app.ui.designsystem.AuroraTypography
 
 @Composable
 fun SettingsScreen(
-    onOpenCategory: (SettingsCategory) -> Unit,
+    themeMode: ThemeMode,
+    onSelectTheme: (ThemeMode) -> Unit,
+    onOpenDetail: (SettingsDetail) -> Unit,
+    onOpenSniffer: () -> Unit,
     bottomContentPadding: Dp,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp,
-            top = 16.dp,
+            top = 8.dp,
             end = 16.dp,
             bottom = bottomContentPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    Icons.Rounded.Settings,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-                Column {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+            SettingsGroup(title = stringResource(R.string.settings_group_appearance)) {
+                AuroraListGroup {
+                    Column(
+                        modifier = Modifier.padding(
+                            horizontal = 12.dp,
+                            vertical = 12.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
+                                .forEach { mode ->
+                                    ThemePreviewCard(
+                                        mode = mode,
+                                        selected = mode == themeMode,
+                                        onClick = { onSelectTheme(mode) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                     )
-                    Text(
-                        text = stringResource(R.string.settings_subtitle),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    AuroraListRow(
+                        title = stringResource(R.string.settings_language_entry),
+                        icon = Icons.Rounded.Language,
+                        onClick = { onOpenDetail(SettingsDetail.LANGUAGE) },
                     )
                 }
             }
         }
 
         item {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Column {
-                    SettingsCategory.entries.forEachIndexed { index, category ->
-                        SettingsEntryRow(
-                            icon = category.icon(),
-                            title = stringResource(category.titleRes),
-                            summary = stringResource(category.summaryRes),
-                            onClick = { onOpenCategory(category) }
-                        )
-                        if (index != SettingsCategory.entries.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+            SettingsGroup(title = stringResource(R.string.settings_category_download)) {
+                AuroraListGroup {
+                    AuroraListRow(
+                        title = stringResource(R.string.settings_download_settings_title),
+                        icon = Icons.Rounded.Download,
+                        onClick = { onOpenDetail(SettingsDetail.DOWNLOAD) },
+                        showDivider = true,
+                    )
+                    AuroraListRow(
+                        title = stringResource(R.string.settings_extraction_settings_title),
+                        icon = Icons.Rounded.Tune,
+                        onClick = { onOpenDetail(SettingsDetail.EXTRACTION) },
+                    )
+                }
+            }
+        }
+
+        item {
+            SettingsGroup(title = stringResource(R.string.web_sniffer_title)) {
+                AuroraListGroup {
+                    AuroraListRow(
+                        title = stringResource(R.string.settings_web_sniffer_action),
+                        icon = Icons.Rounded.TravelExplore,
+                        onClick = onOpenSniffer,
+                    )
+                }
+            }
+        }
+
+        item {
+            SettingsGroup(title = stringResource(R.string.settings_category_cookie)) {
+                AuroraListGroup {
+                    AuroraListRow(
+                        title = stringResource(R.string.settings_cookie_entry),
+                        icon = Icons.Rounded.Cookie,
+                        onClick = { onOpenDetail(SettingsDetail.COOKIE) },
+                    )
+                }
+            }
+        }
+
+        item {
+            SettingsGroup(title = stringResource(R.string.settings_category_logs)) {
+                AuroraListGroup {
+                    AuroraListRow(
+                        title = stringResource(R.string.settings_logs_entry),
+                        icon = Icons.AutoMirrored.Rounded.Article,
+                        onClick = { onOpenDetail(SettingsDetail.LOGS) },
+                    )
+                }
+            }
+        }
+
+        item {
+            SettingsGroup(title = stringResource(R.string.settings_group_version)) {
+                AuroraListGroup {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppIconPreview()
+                        Spacer(Modifier.width(12.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = AuroraTypography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_about_version,
+                                    BuildConfig.VERSION_NAME,
+                                    BuildConfig.VERSION_CODE,
+                                ),
+                                style = AuroraTypography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                    )
+                    AuroraListRow(
+                        title = stringResource(R.string.update_check),
+                        icon = Icons.Rounded.SystemUpdate,
+                        onClick = { onOpenDetail(SettingsDetail.UPDATE) },
+                        showDivider = true,
+                    )
+                    AuroraListRow(
+                        title = stringResource(R.string.settings_about_short),
+                        icon = Icons.Rounded.Info,
+                        onClick = { onOpenDetail(SettingsDetail.ABOUT) },
+                    )
                 }
             }
         }
     }
 }
 
-private fun SettingsCategory.icon(): ImageVector = when (this) {
-    SettingsCategory.APPEARANCE -> Icons.Rounded.Palette
-    SettingsCategory.DOWNLOAD_EXTRACTION -> Icons.Rounded.Download
-    SettingsCategory.COOKIE -> Icons.Rounded.Cookie
-    SettingsCategory.LOGS -> Icons.AutoMirrored.Rounded.Article
-    SettingsCategory.ABOUT_UPDATE -> Icons.Rounded.Info
+@Composable
+private fun SettingsGroup(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AuroraSectionLabel(title = title)
+        content()
+    }
 }
 
 @Composable
-internal fun SettingsSection(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit
+private fun ThemePreviewCard(
+    mode: ThemeMode,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(AuroraRadii.Medium))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        ThemeMiniPreview(mode = mode)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Column(content = content)
+            Text(
+                text = stringResource(mode.labelRes),
+                style = AuroraTypography.labelMedium,
+                maxLines = 1,
+            )
+            if (selected) {
+                Spacer(Modifier.width(2.dp))
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = stringResource(R.string.theme_selected),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }
 
 @Composable
-internal fun SettingsEntryRow(
-    icon: ImageVector,
-    title: String,
-    summary: String,
-    onClick: () -> Unit
-) {
-    Row(
+private fun ThemeMiniPreview(mode: ThemeMode) {
+    val lightBackground = AuroraPalette.LightSurface
+    val darkBackground = AuroraPalette.DarkBackground
+    val lightContent = AuroraPalette.LightText
+    val darkContent = AuroraPalette.DarkText
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .height(68.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Row(
+            modifier = Modifier
+                .width(54.dp)
+                .height(68.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    when (mode) {
+                        ThemeMode.LIGHT -> lightBackground
+                        ThemeMode.DARK -> darkBackground
+                        ThemeMode.SYSTEM -> lightBackground
+                    }
+                ),
+        ) {
+            if (mode == ThemeMode.SYSTEM) {
+                MiniPhoneScreen(
+                    contentColor = lightContent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                )
+                MiniPhoneScreen(
+                    contentColor = darkContent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(darkBackground),
+                )
+            } else {
+                MiniPhoneScreen(
+                    contentColor = if (mode == ThemeMode.LIGHT) lightContent else darkContent,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
-        Spacer(Modifier.width(8.dp))
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+    }
+}
+
+@Composable
+private fun MiniPhoneScreen(
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.55f)
+                .height(5.dp)
+                .clip(CircleShape)
+                .background(contentColor.copy(alpha = 0.85f)),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.8f)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(contentColor.copy(alpha = 0.35f)),
+        )
+        Spacer(Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(18.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(contentColor.copy(alpha = 0.12f)),
+        )
+    }
+}
+
+@Composable
+private fun AppIconPreview() {
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = stringResource(R.string.app_name),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(2.dp),
         )
     }
 }

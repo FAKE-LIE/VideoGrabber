@@ -76,9 +76,6 @@ import com.videograbber.app.ui.localizedQualityLabel
 import com.videograbber.app.ui.localizedSourceTag
 import com.videograbber.app.ui.localizedMediaTitle
 import com.videograbber.app.ui.localizedPlatformName
-import com.videograbber.app.ui.designsystem.AuroraCyan
-import com.videograbber.app.ui.designsystem.AuroraPink
-import com.videograbber.app.ui.designsystem.AuroraViolet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -132,7 +129,7 @@ fun HomeScreen(
                                 color = if (state.detectedPlatform.contains("不支持")) {
                                     MaterialTheme.colorScheme.error
                                 } else {
-                                    MaterialTheme.colorScheme.primary
+                                    MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
@@ -140,7 +137,7 @@ fun HomeScreen(
                                         (if (state.detectedPlatform.contains("不支持")) {
                                             MaterialTheme.colorScheme.error
                                         } else {
-                                            MaterialTheme.colorScheme.primary
+                                            MaterialTheme.colorScheme.onSurfaceVariant
                                         }).copy(alpha = 0.14f)
                                     )
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
@@ -338,7 +335,7 @@ fun HomeScreen(
                                     Text(
                                         text = infoParts.joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -375,7 +372,7 @@ fun HomeScreen(
                     item {
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant
                             ),
                             shape = RoundedCornerShape(14.dp)
                         ) {
@@ -384,7 +381,7 @@ fun HomeScreen(
                                     Icon(
                                         Icons.Rounded.Info,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.secondary,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(8.dp))
@@ -482,10 +479,10 @@ fun HomeScreen(
                                 Text(
                                     text = localizedPlatformName(item.platformName),
                                     fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.secondary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(4.dp))
-                                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
                                         .padding(horizontal = 5.dp, vertical = 1.dp)
                                 )
                             }
@@ -554,12 +551,7 @@ fun CandidateRowCard(
     showThumb: Boolean = false,
     onDownload: () -> Unit
 ) {
-    val badgeColor = when (candidate.streamType.kind) {
-        MediaKind.GIF -> AuroraPink
-        MediaKind.IMAGE -> AuroraViolet
-        MediaKind.AUDIO -> AuroraCyan
-        MediaKind.VIDEO -> MaterialTheme.colorScheme.primary
-    }
+    val badgeColor = MaterialTheme.colorScheme.onSurfaceVariant
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(14.dp)

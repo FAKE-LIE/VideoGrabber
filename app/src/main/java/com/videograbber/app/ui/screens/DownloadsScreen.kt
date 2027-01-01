@@ -95,7 +95,7 @@ fun DownloadsScreen(
             Icon(
                 Icons.Rounded.FolderOpen,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(6.dp))

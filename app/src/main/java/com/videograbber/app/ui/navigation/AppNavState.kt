@@ -1,6 +1,5 @@
 package com.videograbber.app.ui.navigation
 
-import com.videograbber.app.ui.screens.SettingsCategory
 import com.videograbber.app.ui.screens.SettingsDetail
 import com.videograbber.app.ui.screens.SettingsRouteState
 
@@ -33,19 +32,10 @@ data class AppNavState(
 
     fun closeSniffer(): AppNavState = copy(showSniffer = false)
 
-    fun openSettingsCategory(category: SettingsCategory): AppNavState = AppNavState(
-        tab = MainTab.SETTINGS,
-        showSniffer = false,
-        settingsRoute = SettingsRouteState(category = category),
-    )
-
     fun openSettingsDetail(detail: SettingsDetail): AppNavState = copy(
         tab = MainTab.SETTINGS,
         showSniffer = false,
-        settingsRoute = SettingsRouteState(
-            category = detail.category,
-            detail = detail,
-        ),
+        settingsRoute = SettingsRouteState(detail = detail),
     )
 
     fun settingsBack(): AppNavState = copy(settingsRoute = settingsRoute.back())

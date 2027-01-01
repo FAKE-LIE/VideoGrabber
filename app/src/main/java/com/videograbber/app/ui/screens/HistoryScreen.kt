@@ -67,7 +67,7 @@ fun HistoryScreen(
                 Icon(
                     Icons.Rounded.History,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(Modifier.width(8.dp))
@@ -139,11 +139,11 @@ fun HistoryScreen(
                                 Text(
                                     text = localizedPlatformName(item.platformName),
                                     fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(4.dp))
                                         .background(
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                            MaterialTheme.colorScheme.surfaceVariant
                                         )
                                         .padding(horizontal = 5.dp, vertical = 1.dp)
                                 )

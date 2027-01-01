@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -103,7 +104,7 @@ private val SettingsScene.depth: Int
 private fun SettingsScene.stateKey(): String = when (this) {
     SettingsScene.Main -> "settings-main"
     is SettingsScene.Full ->
-        "settings-${route.category?.name}-${route.detail?.name ?: "list"}"
+        "settings-${route.detail?.name ?: "home"}"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -191,8 +192,8 @@ fun AppShell() {
             backProgress = 0f
             throw error
         }
-        backProgress = 0f
         appViewModel.back()
+        backProgress = 0f
     }
 
     val tabs = listOf(
@@ -211,6 +212,36 @@ fun AppShell() {
         SettingsScene.Full(settingsRoute)
     } else {
         SettingsScene.Main
+    }
+    val isSettingsFull = settingsScene is SettingsScene.Full
+    val isGestureRevealingBar = isSettingsFull && backProgress > 0f
+    val barVisibility = remember {
+        Animatable(if (isSettingsFull) 0f else 1f)
+    }
+    val barRevealDistance = with(density) {
+        (
+            AuroraBottomBarDefaults.Height +
+                AuroraBottomBarDefaults.BottomMargin +
+                navigationBarBottom
+            ).toPx()
+    }
+
+    LaunchedEffect(isSettingsFull, isGestureRevealingBar) {
+        if (!isGestureRevealingBar) {
+            barVisibility.animateTo(
+                targetValue = if (isSettingsFull) 0f else 1f,
+                animationSpec = tween(
+                    durationMillis = AuroraMotion.StandardMs,
+                    easing = AuroraMotion.StandardEasing,
+                ),
+            )
+        }
+    }
+
+    LaunchedEffect(backProgress, isSettingsFull) {
+        if (isSettingsFull && backProgress > 0f) {
+            barVisibility.snapTo(backProgress.coerceIn(0f, 1f))
+        }
     }
 
     VideoGrabberTheme(themeMode = state.settings.themeMode) {
@@ -297,7 +328,6 @@ fun AppShell() {
                             route = scene.route,
                             state = state,
                             onBack = appViewModel::settingsBack,
-                            onOpenDetail = appViewModel::openSettingsDetail,
                             onUpdateSettings = vm::updateSettings,
                             onSaveToken = vm::saveGitHubToken,
                             onDeleteToken = vm::deleteGitHubToken,
@@ -305,7 +335,6 @@ fun AppShell() {
                             onUpdateCookies = vm::updateGitHubCookies,
                             onDeleteCookies = vm::deleteGitHubCookies,
                             onUpdateYtDlp = vm::updateYtDlpEngine,
-                            onOpenSniffer = appViewModel::openSniffer,
                             updateState = updateState,
                             onCheckUpdate = updateVm::checkForUpdates,
                             onDownloadUpdate = updateVm::startDownload,
@@ -372,18 +401,6 @@ fun AppShell() {
                                     }
                                 )
                             },
-                            bottomBar = {
-                                FloatingCapsuleBottomBar(
-                                    tabs = tabs,
-                                    selectedIndex = navState.tab.ordinal,
-                                    onSelect = { index ->
-                                        appViewModel.selectTab(MainTab.entries[index])
-                                    },
-                                    activeDownloadCount = state.activeTasks.size,
-                                    hazeState = hazeState,
-                                    blurEnabled = useBackdropBlur,
-                                )
-                            }
                         ) { innerPadding ->
                             Box(
                                 modifier = Modifier
@@ -442,7 +459,14 @@ fun AppShell() {
                                         )
 
                                         MainTab.SETTINGS -> SettingsScreen(
-                                            onOpenCategory = appViewModel::openSettingsCategory,
+                                            themeMode = state.settings.themeMode,
+                                            onSelectTheme = { mode ->
+                                                vm.updateSettings(
+                                                    state.settings.copy(themeMode = mode)
+                                                )
+                                            },
+                                            onOpenDetail = appViewModel::openSettingsDetail,
+                                            onOpenSniffer = appViewModel::openSniffer,
                                             bottomContentPadding = bottomContentPadding,
                                         )
                                     }
@@ -451,6 +475,27 @@ fun AppShell() {
                         }
                     }
                 }
+            }
+
+            if (barVisibility.value > 0.001f) {
+                FloatingCapsuleBottomBar(
+                    tabs = tabs,
+                    selectedIndex = navState.tab.ordinal,
+                    onSelect = { index ->
+                        appViewModel.selectTab(MainTab.entries[index])
+                    },
+                    activeDownloadCount = state.activeTasks.size,
+                    hazeState = hazeState,
+                    blurEnabled = useBackdropBlur,
+                    enabled = !isSettingsFull,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .graphicsLayer {
+                            alpha = barVisibility.value.coerceIn(0f, 1f)
+                            translationY =
+                                (1f - barVisibility.value) * barRevealDistance
+                        },
+                )
             }
 
             SnackbarHost(

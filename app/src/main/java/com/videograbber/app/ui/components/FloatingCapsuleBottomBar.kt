@@ -1,9 +1,12 @@
 package com.videograbber.app.ui.components
 
-import androidx.compose.animation.animateColorAsState
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -21,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -30,13 +34,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +59,10 @@ import com.videograbber.app.ui.designsystem.AuroraSpacing
 import com.videograbber.app.ui.designsystem.AuroraTypography
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
 @Immutable
 data class AuroraNavTab(
@@ -71,6 +86,7 @@ fun FloatingCapsuleBottomBar(
     activeDownloadCount: Int,
     hazeState: HazeState,
     blurEnabled: Boolean,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -94,12 +110,21 @@ fun FloatingCapsuleBottomBar(
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize(),
             ) {
+                val density = LocalDensity.current
                 val tabWidth = maxWidth / tabs.size
-                val indicatorHeight = 52.dp
-                val baseIndicatorWidth = tabWidth - AuroraSpacing.Small
+                val tabWidthPx = with(density) { tabWidth.toPx() }
+                val inset = AuroraSpacing.XXSmall
+                val indicatorHeight =
+                    AuroraBottomBarDefaults.Height - inset * 2
+                val baseIndicatorWidth = tabWidth - inset * 2
+                val lastIndex = tabs.lastIndex
+                val flingThreshold = with(density) { 600.dp.toPx() }
+                val scope = rememberCoroutineScope()
                 val position = remember { Animatable(selectedIndex.toFloat()) }
                 val stretch = remember { Animatable(1f) }
                 var initialized by remember { mutableStateOf(false) }
+                var isDragging by remember { mutableStateOf(false) }
+                var dragPosition by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
 
                 LaunchedEffect(selectedIndex) {
                     if (!initialized) {
@@ -112,17 +137,19 @@ fun FloatingCapsuleBottomBar(
                             animationSpec = AuroraMotion.NavPosition,
                         )
                     }
-                    stretch.snapTo(1.16f)
+                    stretch.snapTo(1.12f)
                     stretch.animateTo(
                         targetValue = 1f,
                         animationSpec = AuroraMotion.NavStretch,
                     )
                 }
 
-                val currentWidth = baseIndicatorWidth * stretch.value
-                val center = tabWidth * (position.value + 0.5f)
+                val activePosition = if (isDragging) dragPosition else position.value
+                val activeStretch = if (isDragging) 1f else stretch.value
+                val currentWidth = baseIndicatorWidth * activeStretch
+                val center = tabWidth * (activePosition + 0.5f)
                 val left = center - currentWidth / 2
-                val top = (AuroraBottomBarDefaults.Height - indicatorHeight) / 2
+                val top = inset
 
                 Box(
                     modifier = Modifier
@@ -145,11 +172,77 @@ fun FloatingCapsuleBottomBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     tabs.forEachIndexed { index, tab ->
+                        val selectionFraction =
+                            (1f - abs(activePosition - index)).coerceIn(0f, 1f)
                         AuroraNavBarItem(
                             tab = tab,
                             selected = selectedIndex == index,
+                            selectionFraction = selectionFraction,
                             onClick = { onSelect(index) },
                             badgeCount = if (index == 1) activeDownloadCount else 0,
+                            enabled = enabled,
+                            dragEnabled = selectedIndex == index && enabled,
+                            onDragStart = {
+                                dragPosition = position.value
+                                isDragging = true
+                                scope.launch {
+                                    position.stop()
+                                    stretch.stop()
+                                    stretch.snapTo(1f)
+                                }
+                            },
+                            onDrag = { dragDeltaX ->
+                                dragPosition = (dragPosition + dragDeltaX / tabWidthPx)
+                                    .coerceIn(0f, lastIndex.toFloat())
+                            },
+                            onDragEnd = { velocityX ->
+                                val target = resolveNavDragTarget(
+                                    currentPosition = dragPosition,
+                                    velocityX = velocityX,
+                                    lastIndex = lastIndex,
+                                    flingThreshold = flingThreshold,
+                                )
+                                scope.launch {
+                                    position.snapTo(dragPosition)
+                                    isDragging = false
+                                    if (target == selectedIndex) {
+                                        launch {
+                                            position.animateTo(
+                                                targetValue = target.toFloat(),
+                                                animationSpec = AuroraMotion.NavPosition,
+                                            )
+                                        }
+                                        launch {
+                                            stretch.snapTo(1.12f)
+                                            stretch.animateTo(
+                                                targetValue = 1f,
+                                                animationSpec = AuroraMotion.NavStretch,
+                                            )
+                                        }
+                                    } else {
+                                        onSelect(target)
+                                    }
+                                }
+                            },
+                            onDragCancel = {
+                                scope.launch {
+                                    position.snapTo(dragPosition)
+                                    isDragging = false
+                                    launch {
+                                        position.animateTo(
+                                            targetValue = selectedIndex.toFloat(),
+                                            animationSpec = AuroraMotion.NavPosition,
+                                        )
+                                    }
+                                    launch {
+                                        stretch.snapTo(1.12f)
+                                        stretch.animateTo(
+                                            targetValue = 1f,
+                                            animationSpec = AuroraMotion.NavStretch,
+                                        )
+                                    }
+                                }
+                            },
                         )
                     }
                 }
@@ -162,43 +255,76 @@ fun FloatingCapsuleBottomBar(
 private fun RowScope.AuroraNavBarItem(
     tab: AuroraNavTab,
     selected: Boolean,
+    selectionFraction: Float,
     onClick: () -> Unit,
     badgeCount: Int,
+    enabled: Boolean,
+    dragEnabled: Boolean,
+    onDragStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragEnd: (Float) -> Unit,
+    onDragCancel: () -> Unit,
 ) {
-    val iconColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = tween(
-            durationMillis = AuroraMotion.StandardMs,
-            easing = AuroraMotion.StandardEasing,
-        ),
-        label = "navIconColor",
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val iconScale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = AuroraMotion.NavPress,
+        label = "navIconPress",
     )
-    val labelColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = tween(
-            durationMillis = AuroraMotion.StandardMs,
-            easing = AuroraMotion.StandardEasing,
-        ),
-        label = "navLabelColor",
+    val iconColor = lerp(
+        MaterialTheme.colorScheme.onSurfaceVariant,
+        MaterialTheme.colorScheme.primary,
+        selectionFraction,
     )
+    val labelColor = iconColor
+
+    val dragModifier = if (dragEnabled) {
+        Modifier
+            .systemGestureExclusion()
+            .pointerInput(selected, dragEnabled) {
+                val velocityTracker = VelocityTracker()
+                detectHorizontalDragGestures(
+                    onDragStart = { startOffset ->
+                        velocityTracker.resetTracking()
+                        velocityTracker.addPosition(
+                            SystemClock.uptimeMillis(),
+                            startOffset,
+                        )
+                        onDragStart()
+                    },
+                    onDragEnd = {
+                        onDragEnd(velocityTracker.calculateVelocity().x)
+                    },
+                    onDragCancel = onDragCancel,
+                    onHorizontalDrag = { change, dragAmount ->
+                        velocityTracker.addPosition(
+                            change.uptimeMillis,
+                            change.position,
+                        )
+                        change.consume()
+                        onDrag(dragAmount)
+                    },
+                )
+            }
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
+            .clip(AuroraPillShape)
             .selectable(
                 selected = selected,
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
                 onClick = onClick,
                 role = Role.Tab,
-            ),
+            )
+            .then(dragModifier),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -213,7 +339,12 @@ private fun RowScope.AuroraNavBarItem(
                         imageVector = tab.icon,
                         contentDescription = null,
                         tint = iconColor,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier
+                            .size(24.dp)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            },
                     )
                 }
             } else {
@@ -221,7 +352,12 @@ private fun RowScope.AuroraNavBarItem(
                     imageVector = tab.icon,
                     contentDescription = null,
                     tint = iconColor,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier
+                        .size(24.dp)
+                        .graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        },
                 )
             }
             Spacer(Modifier.size(AuroraSpacing.XXSmall))
@@ -236,5 +372,20 @@ private fun RowScope.AuroraNavBarItem(
                 modifier = Modifier.padding(horizontal = AuroraSpacing.XXSmall),
             )
         }
+    }
+}
+
+internal fun resolveNavDragTarget(
+    currentPosition: Float,
+    velocityX: Float,
+    lastIndex: Int,
+    flingThreshold: Float,
+): Int {
+    if (lastIndex <= 0) return 0
+    val position = currentPosition.coerceIn(0f, lastIndex.toFloat())
+    return when {
+        velocityX > flingThreshold -> minOf(lastIndex, floor(position).toInt() + 1)
+        velocityX < -flingThreshold -> maxOf(0, ceil(position).toInt() - 1)
+        else -> position.roundToInt().coerceIn(0, lastIndex)
     }
 }

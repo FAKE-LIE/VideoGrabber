@@ -18,84 +18,77 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.videograbber.app.domain.model.ThemeMode
 
-// Aurora icon palette. The icon gradient keeps the original #4F6BFF stop;
-// light-mode interactive primary uses the slightly darker #4360F0.
-val AuroraCyan = Color(0xFF22B8F0)
-val AuroraBlue = Color(0xFF4F6BFF)
-val AuroraViolet = Color(0xFF8B5CF6)
-val AuroraPink = Color(0xFFEC4899)
-private val AuroraLightPrimary = Color(0xFF4360F0)
-private val AuroraLightBackground = Color(0xFFF7F8FC)
-private val AuroraDarkBackground = Color(0xFF0E1016)
+// Neutral surfaces with a single blue interaction accent. The launcher icon
+// keeps its original gradient; UI surfaces intentionally do not use it.
 
 private val AppDarkColors = darkColorScheme(
-    primary = AuroraViolet,
-    onPrimary = Color(0xFF0B0E16),
-    primaryContainer = Color(0xFF36216A),
-    onPrimaryContainer = Color(0xFFE9E1FF),
-    secondary = AuroraCyan,
-    onSecondary = Color(0xFF0B0E16),
-    secondaryContainer = Color(0xFF0B3446),
-    onSecondaryContainer = Color(0xFFB8EEFF),
-    tertiary = AuroraBlue,
-    onTertiary = Color(0xFF0B0E16),
-    tertiaryContainer = Color(0xFF243084),
-    onTertiaryContainer = Color(0xFFDDE3FF),
-    error = AuroraPink,
-    onError = Color(0xFF0B0E16),
-    errorContainer = Color(0xFF4A0D2E),
-    onErrorContainer = Color(0xFFFFD4E6),
-    background = AuroraDarkBackground,
-    onBackground = Color(0xFFF3F6FC),
-    surface = Color(0xFF151A24),
-    onSurface = Color(0xFFF3F6FC),
-    surfaceVariant = Color(0xFF1E2534),
-    onSurfaceVariant = Color(0xFFAEB9D0),
-    outline = Color(0xFF3A4661),
-    surfaceContainerLowest = Color(0xFF080A0F),
-    surfaceContainerLow = Color(0xFF10141C),
-    surfaceContainer = Color(0xFF151A24),
-    surfaceContainerHigh = Color(0xFF1E2534),
-    surfaceContainerHighest = Color(0xFF293245),
-    surfaceDim = Color(0xFF0E1016),
-    surfaceBright = Color(0xFF303A50),
-    inverseSurface = Color(0xFFF3F6FC),
-    inverseOnSurface = Color(0xFF151A24)
+    primary = AuroraPalette.DarkAccent,
+    onPrimary = AuroraPalette.DarkBackground,
+    primaryContainer = Color(0xFF1F3A5F),
+    onPrimaryContainer = Color(0xFFD5E8FF),
+    secondary = Color(0xFFC8C5CC),
+    onSecondary = AuroraPalette.DarkBackground,
+    secondaryContainer = AuroraPalette.DarkInner,
+    onSecondaryContainer = AuroraPalette.DarkText,
+    tertiary = Color(0xFFC9C6CE),
+    onTertiary = AuroraPalette.DarkBackground,
+    tertiaryContainer = AuroraPalette.DarkInner,
+    onTertiaryContainer = AuroraPalette.DarkText,
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    background = AuroraPalette.DarkBackground,
+    onBackground = AuroraPalette.DarkText,
+    surface = AuroraPalette.DarkSurface,
+    onSurface = AuroraPalette.DarkText,
+    surfaceVariant = AuroraPalette.DarkInner,
+    onSurfaceVariant = AuroraPalette.DarkTextSecondary,
+    outline = Color(0xFF4A484F),
+    surfaceContainerLowest = Color(0xFF0E0D11),
+    surfaceContainerLow = Color(0xFF19181D),
+    surfaceContainer = AuroraPalette.DarkSurface,
+    surfaceContainerHigh = AuroraPalette.DarkInner,
+    surfaceContainerHighest = Color(0xFF35343A),
+    surfaceDim = AuroraPalette.DarkBackground,
+    surfaceBright = Color(0xFF3A383F),
+    inverseSurface = AuroraPalette.DarkText,
+    inverseOnSurface = AuroraPalette.DarkInner
 )
 
 private val AppLightColors = lightColorScheme(
-    primary = AuroraLightPrimary,
+    primary = AuroraPalette.LightAccent,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE3E8FF),
-    onPrimaryContainer = Color(0xFF15215D),
-    secondary = AuroraCyan,
-    onSecondary = Color(0xFF052A37),
-    secondaryContainer = Color(0xFFD9F5FF),
-    onSecondaryContainer = Color(0xFF063B4C),
-    tertiary = AuroraViolet,
-    onTertiary = Color(0xFF0B0E16),
-    tertiaryContainer = Color(0xFFEDE7FF),
-    onTertiaryContainer = Color(0xFF3D1D79),
-    error = AuroraPink,
-    onError = Color(0xFF32051B),
-    errorContainer = Color(0xFFFCE0EF),
-    onErrorContainer = Color(0xFF7A1247),
-    background = AuroraLightBackground,
-    onBackground = Color(0xFF121728),
-    surface = Color.White,
-    onSurface = Color(0xFF121728),
-    surfaceVariant = Color(0xFFEEF2FA),
-    onSurfaceVariant = Color(0xFF4E5A73),
-    outline = Color(0xFFC8D2E6),
+    primaryContainer = Color(0xFFD5E8FF),
+    onPrimaryContainer = Color(0xFF00325E),
+    secondary = Color(0xFF5E5D64),
+    onSecondary = Color.White,
+    secondaryContainer = AuroraPalette.LightInner,
+    onSecondaryContainer = AuroraPalette.LightText,
+    tertiary = Color(0xFF6B6A70),
+    onTertiary = Color.White,
+    tertiaryContainer = AuroraPalette.LightInner,
+    onTertiaryContainer = AuroraPalette.LightText,
+    error = Color(0xFFB3261E),
+    onError = Color.White,
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
+    background = AuroraPalette.LightBackground,
+    onBackground = AuroraPalette.LightText,
+    surface = AuroraPalette.LightSurface,
+    onSurface = AuroraPalette.LightText,
+    surfaceVariant = AuroraPalette.LightInner,
+    onSurfaceVariant = AuroraPalette.LightTextSecondary,
+    outline = Color(0xFFD5D1D7),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFAFCFF),
-    surfaceContainer = Color(0xFFF1F4FA),
-    surfaceContainerHigh = Color(0xFFE7ECF6),
-    surfaceContainerHighest = Color(0xFFDCE3F0),
-    surfaceDim = Color(0xFFE5EAF4),
+    surfaceContainerLow = AuroraPalette.LightSurface,
+    surfaceContainer = AuroraPalette.LightSurface,
+    surfaceContainerHigh = Color(0xFFF4F1F5),
+    surfaceContainerHighest = AuroraPalette.LightInner,
+    surfaceDim = Color(0xFFE4E0E5),
     surfaceBright = Color.White,
-    inverseSurface = Color(0xFF1B2030),
-    inverseOnSurface = AuroraLightBackground
+    inverseSurface = Color(0xFF2B2A2F),
+    inverseOnSurface = AuroraPalette.DarkText
 )
 
 @Immutable
@@ -108,20 +101,19 @@ data class GlassColors(
 )
 
 private val AppLightGlassColors = GlassColors(
-    // Haze recommends an opaque base beneath the blurred content. The white
-    // tint is what gives the floating bar its frosted appearance.
-    backgroundColor = AppLightColors.surface,
-    tintColor = Color.White.copy(alpha = 0.58f),
-    borderColor = AppLightColors.outline.copy(alpha = 0.68f),
-    fallbackColor = AuroraLightBackground.copy(alpha = 0.92f),
-    shadowColor = AuroraDarkBackground.copy(alpha = 0.16f),
+    // The bar is one surface step lighter than the page. No visible outline.
+    backgroundColor = AuroraPalette.LightSurface,
+    tintColor = Color.White.copy(alpha = 0.35f),
+    borderColor = Color.Transparent,
+    fallbackColor = AuroraPalette.LightSurface.copy(alpha = 0.96f),
+    shadowColor = AuroraPalette.DarkBackground.copy(alpha = 0.12f),
 )
 
 private val AppDarkGlassColors = GlassColors(
-    backgroundColor = AppDarkColors.surface,
-    tintColor = AuroraDarkBackground.copy(alpha = 0.50f),
-    borderColor = Color.White.copy(alpha = 0.16f),
-    fallbackColor = AppDarkColors.surface.copy(alpha = 0.92f),
+    backgroundColor = AuroraPalette.DarkSurface,
+    tintColor = Color.White.copy(alpha = 0.04f),
+    borderColor = Color.Transparent,
+    fallbackColor = AuroraPalette.DarkSurface.copy(alpha = 0.96f),
     shadowColor = Color.Black.copy(alpha = 0.45f),
 )
 

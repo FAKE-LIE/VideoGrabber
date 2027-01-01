@@ -72,7 +72,7 @@ fun AuroraSectionLabel(
     Text(
         text = title,
         style = AuroraTypography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(horizontal = AuroraSpacing.XSmall),
     )
 }

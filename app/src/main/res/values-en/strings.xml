@@ -69,6 +69,7 @@
     <string name="theme_mode_dark_desc">Dark background with light text</string>
     <string name="theme_mode_system">System</string>
     <string name="theme_mode_system_desc">Automatically follow the Android system theme</string>
+    <string name="theme_selected">Selected</string>
 
     <string name="download_status_queued">Queued</string>
     <string name="download_status_downloading">Downloading</string>
@@ -81,6 +82,9 @@
 
     <string name="settings_title">Settings</string>
     <string name="settings_subtitle">Manage app settings by category</string>
+    <string name="settings_group_appearance">Appearance</string>
+    <string name="settings_group_version">Version info</string>
+    <string name="settings_about_short">About</string>
     <string name="settings_category_appearance">Appearance &amp; Theme</string>
     <string name="settings_category_appearance_summary">Theme mode and app language</string>
     <string name="settings_category_download">Download &amp; Extraction</string>
@@ -102,6 +106,7 @@
     <string name="settings_extraction_settings_title">Extraction Settings</string>
     <string name="settings_extraction_summary">Engine strategy, quality, GIF and yt-dlp updates</string>
     <string name="settings_web_sniffer_entry">Web Sniffer</string>
+    <string name="settings_web_sniffer_action">Open Web Sniffer</string>
     <string name="settings_web_sniffer_summary">Open the built-in web media sniffer</string>
     <string name="settings_cookie_section">Cookie</string>
     <string name="settings_cookie_entry">Cookie Management and Sync</string>

@@ -1,6 +1,5 @@
 package com.videograbber.app.ui.navigation
 
-import com.videograbber.app.ui.screens.SettingsCategory
 import com.videograbber.app.ui.screens.SettingsDetail
 import com.videograbber.app.ui.screens.SettingsRouteState
 import org.junit.Assert.assertEquals
@@ -15,10 +14,7 @@ class AppNavStateTest {
         val state = AppNavState(
             tab = MainTab.SETTINGS,
             showSniffer = true,
-            settingsRoute = SettingsRouteState(
-                category = SettingsCategory.APPEARANCE,
-                detail = SettingsDetail.THEME
-            )
+            settingsRoute = SettingsRouteState(detail = SettingsDetail.DOWNLOAD)
         )
 
         val result = state.selectTab(MainTab.DOWNLOADS)
@@ -44,16 +40,12 @@ class AppNavStateTest {
     }
 
     @Test
-    fun settingsBackPopsDetailThenCategoryThenHome() {
-        val detail = AppNavState().openSettingsDetail(SettingsDetail.THEME)
+    fun settingsBackPopsDetailThenHome() {
+        val detail = AppNavState().openSettingsDetail(SettingsDetail.DOWNLOAD)
         assertTrue(detail.canHandleBack)
-        assertEquals(SettingsDetail.THEME, detail.settingsRoute.detail)
+        assertEquals(SettingsDetail.DOWNLOAD, detail.settingsRoute.detail)
 
-        val category = detail.back()
-        assertEquals(SettingsCategory.APPEARANCE, category.settingsRoute.category)
-        assertEquals(null, category.settingsRoute.detail)
-
-        val home = category.back()
+        val home = detail.back()
         assertEquals(SettingsRouteState.Home, home.settingsRoute)
         assertFalse(home.canHandleBack)
     }

@@ -8,10 +8,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+object AuroraPalette {
+    val LightAccent = Color(0xFF0673DB)
+    val LightBackground = Color(0xFFEEEBEF)
+    val LightSurface = Color(0xFFFBF8FC)
+    val LightInner = Color(0xFFEFECF0)
+    val LightText = Color(0xFF1A1A1D)
+    val LightTextSecondary = Color(0xFF626168)
+
+    val DarkAccent = Color(0xFFA8C5FF)
+    val DarkBackground = Color(0xFF141318)
+    val DarkSurface = Color(0xFF222126)
+    val DarkInner = Color(0xFF2B2A2F)
+    val DarkText = Color(0xFFF2F0F3)
+    val DarkTextSecondary = Color(0xFFA7A5AC)
+}
 
 object AuroraSpacing {
     val None = 0.dp
@@ -35,6 +52,7 @@ object AuroraRadii {
 
 val AuroraCardShape: Shape = RoundedCornerShape(AuroraRadii.ExtraLarge)
 val AuroraInnerShape: Shape = RoundedCornerShape(AuroraRadii.Large)
+val AuroraIconContainerShape: Shape = RoundedCornerShape(AuroraRadii.Small)
 val AuroraDialogShape: Shape = RoundedCornerShape(AuroraRadii.Dialog)
 val AuroraPillShape: Shape = CircleShape
 
@@ -59,6 +77,10 @@ object AuroraMotion {
     val NavStretch: SpringSpec<Float> = spring(
         dampingRatio = 0.52f,
         stiffness = 260f,
+    )
+    val NavPress: SpringSpec<Float> = spring(
+        dampingRatio = 0.62f,
+        stiffness = 720f,
     )
 }
 
