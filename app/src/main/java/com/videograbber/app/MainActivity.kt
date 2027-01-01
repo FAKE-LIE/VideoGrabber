@@ -70,6 +70,8 @@ import com.videograbber.app.ui.screens.DownloadsScreen
 import com.videograbber.app.ui.screens.HistoryScreen
 import com.videograbber.app.ui.screens.HomeScreen
 import com.videograbber.app.ui.screens.SettingsScreen
+import com.videograbber.app.ui.screens.SettingsFullScreenHost
+import com.videograbber.app.ui.screens.SettingsRouteState
 import com.videograbber.app.ui.screens.SnifferScreen
 import com.videograbber.app.ui.theme.VideoGrabberTheme
 import com.videograbber.app.i18n.AppLanguageManager
@@ -103,7 +105,7 @@ class MainActivity : ComponentActivity() {
             val useBackdropBlur = rememberBackdropBlurAvailable()
             var currentTab by rememberSaveable { mutableIntStateOf(0) }
             var showSniffer by rememberSaveable { mutableStateOf(false) }
-            var settingsDialogVisible by remember { mutableStateOf(false) }
+            var settingsRoute by rememberSaveable { mutableStateOf(SettingsRouteState.Home) }
             var appliedLanguage by remember { mutableStateOf(state.settings.language) }
             val density = LocalDensity.current
             val layoutDirection = LocalLayoutDirection.current
@@ -142,6 +144,7 @@ class MainActivity : ComponentActivity() {
                     vm.updateInput(text)
                     currentTab = 0
                     showSniffer = false
+                    settingsRoute = SettingsRouteState.Home
                     vm.parseCurrentInput()
                     incomingSharedText = null
                 }
@@ -159,17 +162,36 @@ class MainActivity : ComponentActivity() {
             )
 
             VideoGrabberTheme(themeMode = state.settings.themeMode) {
+                if (currentTab == 3 && !showSniffer && settingsRoute.isFullScreen) {
+                    SettingsFullScreenHost(
+                        route = settingsRoute,
+                        state = state,
+                        snackbarHostState = snackbarHostState,
+                        onBack = { settingsRoute = settingsRoute.back() },
+                        onOpenDetail = { detail ->
+                            settingsRoute = settingsRoute.copy(detail = detail)
+                        },
+                        onUpdateSettings = vm::updateSettings,
+                        onSaveToken = vm::saveGitHubToken,
+                        onDeleteToken = vm::deleteGitHubToken,
+                        onTestCookieConnection = vm::testGitHubCookieConnection,
+                        onUpdateCookies = vm::updateGitHubCookies,
+                        onDeleteCookies = vm::deleteGitHubCookies,
+                        onUpdateYtDlp = vm::updateYtDlpEngine,
+                        onOpenSniffer = {
+                            settingsRoute = SettingsRouteState.Home
+                            currentTab = 0
+                            showSniffer = true
+                        }
+                    )
+                } else {
                 Scaffold(
                     modifier = Modifier
                         .fillMaxSize()
                         .imePadding(),
                     containerColor = MaterialTheme.colorScheme.background,
                     snackbarHost = {
-                        // Settings dialogs host the Snackbar in their own window
-                        // so it cannot be covered by the dialog window.
-                        if (!settingsDialogVisible) {
-                            SnackbarHost(snackbarHostState)
-                        }
+                        SnackbarHost(snackbarHostState)
                     },
                     topBar = {
                         TopAppBar(
@@ -220,6 +242,7 @@ class MainActivity : ComponentActivity() {
                                 if (!showSniffer) {
                                     IconButton(
                                         onClick = {
+                                            settingsRoute = SettingsRouteState.Home
                                             currentTab = 0
                                             showSniffer = true
                                         }
@@ -257,6 +280,7 @@ class MainActivity : ComponentActivity() {
                             tabs = tabs,
                             selectedIndex = currentTab,
                             onSelect = { idx ->
+                                settingsRoute = SettingsRouteState.Home
                                 currentTab = idx
                                 showSniffer = false
                             },
@@ -324,21 +348,8 @@ class MainActivity : ComponentActivity() {
                                 )
 
                                 else -> SettingsScreen(
-                                    state = state,
-                                    onUpdateSettings = vm::updateSettings,
-                                    onSaveToken = vm::saveGitHubToken,
-                                    onDeleteToken = vm::deleteGitHubToken,
-                                    onTestCookieConnection = vm::testGitHubCookieConnection,
-                                    onUpdateCookies = vm::updateGitHubCookies,
-                                    onDeleteCookies = vm::deleteGitHubCookies,
-                                    onUpdateYtDlp = vm::updateYtDlpEngine,
-                                    onOpenSniffer = {
-                                        currentTab = 0
-                                        showSniffer = true
-                                    },
-                                    snackbarHostState = snackbarHostState,
-                                    onSettingsDialogVisibilityChanged = {
-                                        settingsDialogVisible = it
+                                    onOpenCategory = { category ->
+                                        settingsRoute = SettingsRouteState(category = category)
                                     },
                                     bottomContentPadding = bottomContentPadding,
                                 )
@@ -346,6 +357,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
             }
         }
     }

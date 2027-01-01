@@ -81,6 +81,16 @@
 
     <string name="settings_title">Settings</string>
     <string name="settings_subtitle">Manage app settings by category</string>
+    <string name="settings_category_appearance">Appearance &amp; Theme</string>
+    <string name="settings_category_appearance_summary">Theme mode and app language</string>
+    <string name="settings_category_download">Download &amp; Extraction</string>
+    <string name="settings_category_download_summary">Download options, extraction engine, quality and web sniffer</string>
+    <string name="settings_category_cookie">Cookie &amp; Sync</string>
+    <string name="settings_category_cookie_summary">GitHub token, encrypted cookie storage and sync</string>
+    <string name="settings_category_logs">Logs &amp; Diagnostics</string>
+    <string name="settings_category_logs_summary">Runtime logs and local diagnostic records</string>
+    <string name="settings_category_about">About &amp; Updates</string>
+    <string name="settings_category_about_summary">Version, license, notices and updates</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme_entry">Theme Mode</string>
     <string name="settings_download_section">Download</string>
@@ -104,6 +114,7 @@
     <string name="settings_about_entry">Version and Notices</string>
     <string name="settings_about_summary">Version %1$s (%2$d) · Repository, license and disclaimer</string>
     <string name="settings_about_title">About</string>
+    <string name="settings_about_detail_title">App Information &amp; Notices</string>
     <string name="settings_about_version">Version %1$s (%2$d)</string>
     <string name="settings_about_repo">Repository: github.com/FAKE-LIE/VideoGrabber</string>
     <string name="settings_about_license">License: GPL-3.0 (includes yt-dlp and FFmpeg)</string>

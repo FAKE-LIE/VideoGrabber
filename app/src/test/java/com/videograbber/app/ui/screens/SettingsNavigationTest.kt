@@ -1,0 +1,39 @@
+package com.videograbber.app.ui.screens
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettingsNavigationTest {
+
+    @Test
+    fun homeBackStaysHome() {
+        assertEquals(SettingsRouteState.Home, SettingsRouteState.Home.back())
+    }
+
+    @Test
+    fun categoryBackReturnsHome() {
+        val route = SettingsRouteState(category = SettingsCategory.APPEARANCE)
+        assertTrue(route.isFullScreen)
+        assertEquals(SettingsRouteState.Home, route.back())
+    }
+
+    @Test
+    fun detailBackReturnsToItsCategory() {
+        val route = SettingsRouteState(
+            category = SettingsCategory.APPEARANCE,
+            detail = SettingsDetail.THEME
+        )
+        assertEquals(
+            SettingsRouteState(category = SettingsCategory.APPEARANCE),
+            route.back()
+        )
+    }
+
+    @Test
+    fun categoryWithoutDetailIsFullScreen() {
+        assertTrue(
+            SettingsRouteState(category = SettingsCategory.DOWNLOAD_EXTRACTION).isFullScreen
+        )
+    }
+}

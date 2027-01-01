@@ -81,6 +81,16 @@
 
     <string name="settings_title">设置</string>
     <string name="settings_subtitle">按功能分类管理应用设置</string>
+    <string name="settings_category_appearance">外观与主题</string>
+    <string name="settings_category_appearance_summary">主题模式与界面语言</string>
+    <string name="settings_category_download">下载与解析</string>
+    <string name="settings_category_download_summary">下载设置、解析引擎、画质与网页嗅探</string>
+    <string name="settings_category_cookie">Cookie 与同步</string>
+    <string name="settings_category_cookie_summary">GitHub Token、Cookie 加密保存与同步</string>
+    <string name="settings_category_logs">日志与诊断</string>
+    <string name="settings_category_logs_summary">运行日志与本地诊断记录</string>
+    <string name="settings_category_about">关于与更新</string>
+    <string name="settings_category_about_summary">版本信息、许可、声明与更新</string>
     <string name="settings_appearance">外观设置</string>
     <string name="settings_theme_entry">主题模式</string>
     <string name="settings_download_section">下载设置</string>
@@ -104,6 +114,7 @@
     <string name="settings_about_entry">版本信息与声明</string>
     <string name="settings_about_summary">版本 %1$s (%2$d) · 仓库、协议与免责声明</string>
     <string name="settings_about_title">关于应用</string>
+    <string name="settings_about_detail_title">应用信息与许可</string>
     <string name="settings_about_version">版本 %1$s (%2$d)</string>
     <string name="settings_about_repo">开源仓库：github.com/FAKE-LIE/VideoGrabber</string>
     <string name="settings_about_license">开源协议：GPL-3.0（集成 yt-dlp + FFmpeg）</string>
