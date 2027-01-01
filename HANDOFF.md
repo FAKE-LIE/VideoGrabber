@@ -6,14 +6,15 @@
 ## 当前状态
 
 - 仓库：`/root/workspace/VideoGrabber`
-- 当前分支：`feature/donate`（从 `FAKE` 的 `92d89da` 创建；尚未合并）
-- 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`、`feature/glass-ui`、`feature/theme-center`、`feature/douyin-xhs`
-- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`、`59a8bdf Merge branch 'feature/glass-ui' into FAKE`、`88b6584 Merge branch 'feature/theme-center' into FAKE`、`c571728 Merge branch 'feature/douyin-xhs' into FAKE`
-- 远端分支：基线 `origin/FAKE`；当前功能分支 `origin/feature/donate`
-- 分支基线：当前 `feature/donate` 基于 `FAKE` 的 `92d89da`（历史合并基线 `b9d5744`，未打 Tag、未发版）
-- 当前代码提交：`d31edd2 feat: add donation support page and original PNG save`
-- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui、theme-center、douyin-xhs 已完成并合并到 FAKE；donate 已在 feature/donate 实现，等待用户确认**
-- 此前功能已合并到 `FAKE`；本次 `donate` 尚未合并。未创建 PR、未打 Tag、未发版；本次未改 README，README 保留此前用户要求的免责声明更新。
+- 当前分支：`FAKE`
+- 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`、`feature/glass-ui`、`feature/theme-center`、`feature/douyin-xhs`、`feature/donate`
+- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`、`59a8bdf Merge branch 'feature/glass-ui' into FAKE`、`88b6584 Merge branch 'feature/theme-center' into FAKE`、`c571728 Merge branch 'feature/douyin-xhs' into FAKE`、`5e053a6 Merge branch 'feature/donate' into FAKE`
+- 远端分支：`origin/FAKE`
+- 分支基线：`92d89da`（`feature/donate` 的基线；历史合并基线 `b9d5744`，未打 Tag、未发版）
+- 当前代码提交：`5e053a6 Merge branch 'feature/donate' into FAKE`
+- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback、glass-ui、theme-center、douyin-xhs、donate 已完成并合并到 FAKE**
+- 已按用户要求合并到 `FAKE`；未创建 PR、未打 Tag、未发版；本次未改 README，README 保留此前用户要求的免责声明更新。
+- 真机验收：`donate` 已由用户确认通过。
 - 当前全量单元测试：Debug 103 个、Release 103 个，全部通过，0 失败。
 - 当前已交付 APK：
   - `VideoGrabber-v2.3.1-donate-debug-arm64-v8a.apk`
@@ -199,7 +200,7 @@
 
 ## 排队任务（一次只做一个）
 
-任务状态：第 1–4 项已完成并合并；第 5 项 `donate` 已实现，等待用户测试确认；不开始下一项。
+任务状态：第 1–5 项均已完成并合并；不开始下一项。
 
 1. **[已完成] v2.3.0 Release 说明**
    - 已按确认稿更新 v2.3.0 Release 正文，中文在前、English 在后。
@@ -218,8 +219,8 @@
    - 实况静帧回归：16 张均未再下载到 1080×608 带水印页图；尺寸为 14 张 1920×1080、1 张 3840×2160、1 张 2560×1440。
    - 设置里可提前填小红书/抖音 Cookie，使用独立加密存储，不写日志、不进入普通设置 JSON。
 
-5. **[待用户确认] donate（最后）**
-   - 已在 `feature/donate` 实现，代码提交 `d31edd2`；尚未合并到 FAKE。
+5. **[已完成] donate（最后）**
+   - 已合并到 FAKE，合并提交 `5e053a6`；真机验收已由用户确认通过。
    - 设置页新增“支持 → 支持作者”入口，进入独立全屏赞赏页。
    - assets 中保存用户提供的赞赏码原始 PNG；完整展示，不裁剪、不改色、不压缩、不重绘。
    - “保存到相册”直接写入原始 PNG 字节；MediaStore 文件名 `VideoGrabber-donate-qr.png`。
