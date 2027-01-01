@@ -9,15 +9,16 @@
 - 当前分支：`refactor/ui-v3`
 - 远端分支：`origin/refactor/ui-v3`（已推送；之后每完成一步推送一次）
 - 分支基线：`b9d5744`（PR #5 `feature/new-look` 合并后，未打 Tag、未发版）
-- 当前代码提交：`3647dfa feat: migrate web sniffer layout`
-- 当前进度：**步骤 1–8 已完成；步骤 9 待开始**
+- 当前代码提交：`56c2133 chore: clean up legacy refactor code`
+- 当前进度：**步骤 1–9 已完成，最终交付后停止**
 - 已推送同名分支、未创建 PR、未合并、未打 Tag；README 已按用户要求更新免责声明，其它内容未改。
-- 当前全量单元测试：**62 个，0 失败**。
-- 最近已交付 APK（步骤 4 的 rev5；步骤 5–9 完成后重新构建最终 APK）：
-  - `VideoGrabber-v2.3.1-ui-v3-step4-rev5-debug-arm64-v8a.apk`
-    - SHA-256：`354b83160a70a40996aa21428547bc773efae152f4ec8cf4ab8bf84b2c529f79`
-  - `VideoGrabber-v2.3.1-ui-v3-step4-rev5-debug-armeabi-v7a.apk`
-    - SHA-256：`f28fa8f7ac3a65ce79d698fa8e82c1e635f33492febea36c2454c783b633bd59`
+- 当前全量单元测试：Debug 60 个、Release 60 个，全部通过，0 失败。
+- 最终已交付 APK：
+  - `VideoGrabber-v2.3.1-ui-v3-step9-final-debug-arm64-v8a.apk`
+    - SHA-256：`7cc658497677a6ccb09201a0af009d702380a639bd1760e471cf835df23b4975`
+  - `VideoGrabber-v2.3.1-ui-v3-step9-final-debug-armeabi-v7a.apk`
+    - SHA-256：`4f71c236a10a2575aca0c709d27818e60df6a0f704e3bc051130697444d530fe`
+- 最终测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-v2.3.1-ui-v3-step9-final-测试清单.md`
 - 包名：`com.videograbber.app.debug`；版本：2.3.1 / 13。
 
 ## 已完成
@@ -104,6 +105,23 @@
 - 嗅探结果底部面板使用圆角、背景与胶囊筛选；捕捉列表继续使用统一候选卡片。
 - 保留 WebView 生命周期、嗅探拦截、下载、清空捕捉列表和底部数量按钮等原有行为。
 
+### 步骤 9：清理、最终验证与交付
+
+- `56c2133 chore: clean up legacy refactor code`
+- 删除已失效的 `SettingsRouteState.depth`、`SettingsTransitionDirection`、`settingsTransitionDirection`，并删除对应 2 个测试。
+- 删除未使用的 `ui-tooling-preview` 依赖、未使用的 `FastMs`/`StandardMs` 动画令牌；将 `.kotlin/` 加入忽略。
+- 未发现重复的旧 UI 页面；`MainViewModel` 仍是当前唯一的主业务状态协调器，本次未做 ViewModel 拆分或性能优化。
+- 最终测试：
+  - Debug：60 个，通过 60，失败 0。
+  - Release：60 个，通过 60，失败 0。
+  - 当前分支完整 Release 连续 5 次：每次 60/60 通过。
+  - `DownloadCancellationCleanupTest` 单独运行：当前分支 Release 20/20 通过，`origin/FAKE` Release 20/20 通过。
+- 测试数量相对 `464bcf0` 的 62 个变为 60 个：
+  - 新增：无。
+  - 删除 `SettingsNavigationTest.routeDepthMatchesNavigationLevel`（覆盖已删除的 `SettingsRouteState.depth`）。
+  - 删除 `SettingsNavigationTest.transitionDirectionFollowsDepthChanges`（覆盖已删除的 `SettingsTransitionDirection`/`settingsTransitionDirection`）。
+- 已构建并交付第 9 步最终 Debug APK（arm64-v8a、armeabi-v7a）。
+
 ## 当前已确认的视觉规则
 
 - 浅色：背景 `#EEEBEF`、卡片 `#FBF8FC`、内层块 `#EFECF0`、强调色 `#0673DB`。
@@ -115,11 +133,9 @@
 - 底栏：任意位置拖动、选中块中心 1:1 跟手、松手才吸附、系统返回排除仅限底栏、无 ripple、按压只轻微缩放图标、选中块贴合胶囊、表面比页面浅一档、无明显描边。
 - 页面切换：无整页横移；渐变与选中块同步；约 250–300ms；背景不闪；大标题不同时叠在一起；快速切换从当前状态继续。
 
-## 剩余步骤（原计划）
+## 剩余步骤
 
-1. 清理旧主 ViewModel、旧页面/旧组件/未用依赖；清理遗留资源；Debug/Release 全量测试、交付 APK 和最终测试清单。
-
-最终测试清单必须包含：从 `feature/new-look` 的 Debug 版覆盖安装，历史、设置、Cookie、已下载文件均不丢失。
+无。第 1–9 步已完成并交付；不合并、不打 Tag、不发版，交付后停止。
 
 ## 排队任务（现在不做）
 
@@ -181,11 +197,12 @@
 
 ## 已知问题/待清理
 
-- 主标签页当前全部保持组合以保留状态；步骤 9 需复查组合/内存开销和预览副作用覆盖范围。
+- 主标签页当前仍全部保持组合以保留状态；本次按“不做性能优化”未改动组合/内存策略。
 - 步骤 2 只建立了模型、设置/历史/完成下载仓库和 AppContainer；解析、下载、更新实现仍在旧包，后续迁移。
 - `domain/model` 中的部分标签仍引用 `@StringRes` / `UiText`，最终需把 UI 映射收回 UI 层。
-- `SettingsNavigation` 里的 `SettingsTransitionDirection`/深度过渡辅助函数已不再用于页面横移，后续清理时删除并更新测试。
 - 底栏拖动起手仍有约 100ms、仅在距离较远时触发的追赶；未进入页面的历史滚动/文本状态保留由“所有主标签页保持组合”实现，最终清理时需重新评估。
+- `MainViewModel` 仍是当前唯一主业务状态协调器，未做 ViewModel 拆分/性能优化。
+- `DownloadCancellationCleanupTest` 曾有一次 Release 全量运行在 `withTimeout(5_000) { job.cancelAndJoin() }` 超时（`DownloadCancellationCleanupTest.kt:70`），之后当前分支单独 20/20、`origin/FAKE` 单独 20/20、当前分支完整 Release 5 次 × 60/60 均未复现；未改测试、超时、重试或下载取消逻辑，暂记录为偶发超时。
 - 未实现功能、未开始步骤均不包含在当前 APK 中。
 
 ## 构建与测试方法
@@ -212,7 +229,7 @@ APK 输出：
 - 不修改 README（唯一例外：用户明确要求替换免责声明的这一次）；不改包名和签名；不升级依赖；不打 Tag、不发版、不合并 refactor 分支（未要求时）。
 - 每步可编译、单独提交；原有测试全过，新逻辑补测试。
 - 每完成一步提交并推送到 `origin/refactor/ui-v3`；只推送，不合并到 `FAKE`、不打 Tag、不发版。
-- 第 1–4 步已确认，正在连续执行第 5–9 步；不合并、不打 Tag，最终交付 Debug APK 和测试清单后停止。
+- 第 1–9 步已完成；不合并、不打 Tag、不发版，最终交付 Debug APK 和测试清单后停止。
 - 9 步和最终数据兼容测试必须按用户确认的计划执行。
 - 只做已要求的功能，不加入参考视频里的无关功能。
 - “平台 Cookie”与抖音/小红书功能开始前必须先做真实链接可行性验证并等确认；先查许可证。
