@@ -136,13 +136,15 @@ object LogStore {
         """(?i)([?&][^=&#\s]*(?:token|auth|key|sig|password|passwd|secret|cookie|credential|policy)[^=&#\s]*=)[^&#\s]+"""
     )
     private val bearerRegex = Regex("""(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{8,}""")
+    private val githubTokenRegex = Regex("""\b(?:ghp_|github_pat_)[A-Za-z0-9_]+""")
 
     // 用 lambda 拼接替换结果，避免 $ 引用写错导致崩溃
-    private fun redact(input: String, marker: String): String {
+    internal fun redact(input: String, marker: String): String {
         var value = userInfoRegex.replace(input) { it.groupValues[1] + "$marker@" }
         value = secretParamRegex.replace(value) { it.groupValues[1] + marker }
         value = secretHeaderRegex.replace(value) { it.groupValues[1] + it.groupValues[2] + marker }
         value = bearerRegex.replace(value) { it.groupValues[1] + marker }
+        value = githubTokenRegex.replace(value, marker)
         return value
     }
 }
