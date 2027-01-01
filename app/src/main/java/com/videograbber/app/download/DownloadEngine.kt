@@ -14,6 +14,7 @@ import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.videograbber.app.R
 import com.videograbber.app.data.DownloadStatus
 import com.videograbber.app.data.DownloadTask
@@ -553,7 +554,11 @@ object DownloadEngine {
             }
             sourceFile.copyTo(dest, overwrite = true)
             MediaScannerConnection.scanFile(context, arrayOf(dest.absolutePath), arrayOf(mimeType), null)
-            Uri.fromFile(dest) to dest.absolutePath
+            FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                dest
+            ) to dest.absolutePath
         }
     }
 

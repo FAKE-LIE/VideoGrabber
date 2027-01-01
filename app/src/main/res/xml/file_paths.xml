@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <external-path name="movies" path="Movies/" />
-    <external-files-path name="ext_files" path="." />
-    <cache-path name="cache" path="." />
+    <external-path name="movies" path="Movies/原视频助手/" />
+    <external-path name="pictures" path="Pictures/原视频助手/" />
+    <external-path name="music" path="Music/原视频助手/" />
+    <cache-path name="updates" path="updates/" />
 </paths>
