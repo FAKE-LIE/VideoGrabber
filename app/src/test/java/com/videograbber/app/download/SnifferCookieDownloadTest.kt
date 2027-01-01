@@ -3,6 +3,7 @@ package com.videograbber.app.download
 import android.content.Context
 import android.webkit.CookieManager
 import androidx.test.core.app.ApplicationProvider
+import com.videograbber.app.data.LogStore
 import com.videograbber.app.domain.model.DownloadStatus
 import com.videograbber.app.domain.model.DownloadTask
 import com.videograbber.app.domain.model.VideoCandidate
@@ -248,6 +249,442 @@ class SnifferCookieDownloadTest {
         assertFalse(segment.cookie.contains("site=localhost"))
     }
 
+    @Test
+    fun sameNameSavedCookieWinsAndIsNotWrittenBackToWebView() = runBlocking {
+        server = LocalServer { request ->
+            if (request.path == "/video.mp4" &&
+                request.cookie.contains("session=saved")
+            ) {
+                mediaResponse(
+                    headers = mapOf(
+                        "Set-Cookie" to "session=response; Path=/"
+                    )
+                )
+            } else {
+                TestResponse(status = 403)
+            }
+        }
+        setCookie("127.0.0.1", "session=webview")
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/video.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = true,
+            ),
+            fileName = "saved-wins.mp4",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "127.0.0.1",
+                    name = "session",
+                    value = "saved",
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        val requests = server.requests.filter { it.path == "/video.mp4" }
+        assertEquals(2, requests.size)
+        assertTrue(requests[0].cookie.contains("session=webview"))
+        assertTrue(requests[1].cookie.contains("session=saved"))
+        assertFalse(requests[1].cookie.contains("session=webview"))
+
+        val webViewCookie = cookieManager.getCookie(
+            "http://127.0.0.1:${server.port}"
+        ).orEmpty()
+        assertTrue(webViewCookie.contains("session=webview"))
+        assertFalse(webViewCookie.contains("session=response"))
+    }
+
+    @Test
+    fun fallbackStopsAfterOneRetryOnPersistent403() = runBlocking {
+        server = LocalServer { TestResponse(status = 403) }
+        setCookie("127.0.0.1", "session=webview")
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/video.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = true,
+            ),
+            fileName = "persistent-403.mp4",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "127.0.0.1",
+                    name = "session",
+                    value = "saved",
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.FAILED, result.status)
+        assertEquals(2, server.requests.count { it.path == "/video.mp4" })
+    }
+
+    @Test
+    fun fallbackRetriesAfter401() = runBlocking {
+        server = LocalServer { request ->
+            if (request.path == "/video.mp4" &&
+                request.cookie.contains("session=saved")
+            ) {
+                mediaResponse()
+            } else {
+                TestResponse(status = 401)
+            }
+        }
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/video.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = false,
+            ),
+            fileName = "fallback-after-401.mp4",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "127.0.0.1",
+                    name = "session",
+                    value = "saved",
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        assertEquals(2, server.requests.count { it.path == "/video.mp4" })
+    }
+
+    @Test
+    fun homeDownloadUsesSavedCookieOnlyAfter403() = runBlocking {
+        server = LocalServer { request ->
+            if (request.path == "/video.mp4" &&
+                request.cookie.contains("session=saved")
+            ) {
+                mediaResponse()
+            } else {
+                TestResponse(status = 403)
+            }
+        }
+        setCookie("127.0.0.1", "session=webview")
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/video.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = false,
+            ),
+            fileName = "home-saved.mp4",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "127.0.0.1",
+                    name = "session",
+                    value = "saved",
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        val requests = server.requests.filter { it.path == "/video.mp4" }
+        assertEquals(2, requests.size)
+        assertTrue(requests[0].cookie.isEmpty())
+        assertTrue(requests[1].cookie.contains("session=saved"))
+    }
+
+    @Test
+    fun fallbackRetriesAfterHtmlMediaResponse() = runBlocking {
+        server = LocalServer { request ->
+            if (request.path == "/video.mp4" &&
+                request.cookie.contains("session=saved")
+            ) {
+                mediaResponse()
+            } else {
+                TestResponse(
+                    contentType = "text/html",
+                    body = "<html><body>login</body></html>".toByteArray(),
+                )
+            }
+        }
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/video.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = false,
+            ),
+            fileName = "html-fallback.mp4",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "127.0.0.1",
+                    name = "session",
+                    value = "saved",
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        assertEquals(2, server.requests.count { it.path == "/video.mp4" })
+    }
+
+    @Test
+    fun fallbackRetriesAfterLoginRedirect() = runBlocking {
+        server = LocalServer { request ->
+            when (request.path) {
+                "/start.mp4" -> if (request.cookie.contains("session=saved")) {
+                    mediaResponse()
+                } else {
+                    TestResponse(
+                        status = 302,
+                        headers = mapOf(
+                            "Location" to server.url("127.0.0.1", "/login")
+                        ),
+                    )
+                }
+
+                "/login" -> TestResponse(
+                    contentType = "text/html",
+                    body = "<html><body>login</body></html>".toByteArray(),
+                )
+
+                else -> TestResponse(status = 404)
+            }
+        }
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/start.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = false,
+            ),
+            fileName = "login-redirect.mp4",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "127.0.0.1",
+                    name = "session",
+                    value = "saved",
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        assertEquals(2, server.requests.count { it.path == "/start.mp4" })
+        assertEquals(1, server.requests.count { it.path == "/login" })
+    }
+
+    @Test
+    fun fallbackRematchesCookieOnRedirectTargetDomain() = runBlocking {
+        server = LocalServer { request ->
+            when {
+                request.path == "/redirect.mp4" &&
+                    request.host.startsWith("127.0.0.1") -> TestResponse(
+                    status = 302,
+                    headers = mapOf(
+                        "Location" to server.url("localhost", "/protected.mp4")
+                    ),
+                )
+
+                request.path == "/protected.mp4" &&
+                    request.cookie.contains("session=saved") -> mediaResponse()
+
+                else -> TestResponse(status = 403)
+            }
+        }
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/redirect.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = false,
+            ),
+            fileName = "redirect-target-cookie.mp4",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "localhost",
+                    name = "session",
+                    value = "saved",
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        val protectedRequests = server.requests.filter {
+            it.path == "/protected.mp4"
+        }
+        assertEquals(2, protectedRequests.size)
+        assertTrue(protectedRequests[0].cookie.isEmpty())
+        assertTrue(protectedRequests[1].cookie.contains("session=saved"))
+    }
+
+    @Test
+    fun hlsPlaylistFallbackUsesSavedCookieForSegments() = runBlocking {
+        server = LocalServer { request ->
+            if (request.cookie.contains("session=saved")) {
+                when (request.path) {
+                    "/hls/master.m3u8" -> TestResponse(
+                        contentType = "application/vnd.apple.mpegurl",
+                        body = mediaPlaylist().toByteArray(),
+                    )
+
+                    "/hls/seg0.ts" -> mediaResponse(contentType = "video/mp2t")
+                    else -> TestResponse(status = 404)
+                }
+            } else {
+                TestResponse(status = 403)
+            }
+        }
+        setCookie("127.0.0.1", "session=webview")
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/hls/master.m3u8"),
+                streamType = VideoStreamType.HLS_M3U8,
+                useWebCookies = true,
+            ),
+            fileName = "hls-playlist-fallback.ts",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "127.0.0.1",
+                    name = "session",
+                    value = "saved",
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        val playlists = server.requests.filter {
+            it.path == "/hls/master.m3u8"
+        }
+        val segments = server.requests.filter { it.path == "/hls/seg0.ts" }
+        assertEquals(2, playlists.size)
+        assertTrue(playlists[0].cookie.contains("session=webview"))
+        assertTrue(playlists[1].cookie.contains("session=saved"))
+        assertEquals(1, segments.size)
+        assertTrue(segments.single().cookie.contains("session=saved"))
+    }
+
+    @Test
+    fun hlsSegmentFallbackRetriesOnlyTheFailedSegment() = runBlocking {
+        server = LocalServer { request ->
+            when (request.path) {
+                "/hls/master.m3u8" -> TestResponse(
+                    contentType = "application/vnd.apple.mpegurl",
+                    body = mediaPlaylist().toByteArray(),
+                )
+
+                "/hls/seg0.ts" -> if (request.cookie.contains("session=saved")) {
+                    mediaResponse(contentType = "video/mp2t")
+                } else {
+                    TestResponse(status = 403)
+                }
+
+                else -> TestResponse(status = 404)
+            }
+        }
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/hls/master.m3u8"),
+                streamType = VideoStreamType.HLS_M3U8,
+                useWebCookies = false,
+            ),
+            fileName = "hls-segment-fallback.ts",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "127.0.0.1",
+                    name = "session",
+                    value = "saved",
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        assertEquals(
+            1,
+            server.requests.count { it.path == "/hls/master.m3u8" },
+        )
+        assertEquals(2, server.requests.count { it.path == "/hls/seg0.ts" })
+    }
+
+    @Test
+    fun networkFailureDoesNotTriggerCookieFallback() = runBlocking {
+        server = LocalServer { TestResponse(dropConnection = true) }
+        setCookie("127.0.0.1", "session=webview")
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/video.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = true,
+            ),
+            fileName = "network-error.mp4",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "127.0.0.1",
+                    name = "session",
+                    value = "saved",
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.FAILED, result.status)
+        assertEquals(1, server.requests.count { it.path == "/video.mp4" })
+    }
+
+    @Test
+    fun fallbackDoesNotRetryWhenNoSavedCookieMatches() = runBlocking {
+        server = LocalServer { TestResponse(status = 403) }
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/video.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = false,
+            ),
+            fileName = "no-matching-saved-cookie.mp4",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "example.test",
+                    name = "session",
+                    value = "saved",
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.FAILED, result.status)
+        assertEquals(1, server.requests.count { it.path == "/video.mp4" })
+    }
+
+    @Test
+    fun fallbackDoesNotWriteCookieValueToRuntimeLogs() = runBlocking {
+        val secret = "cookie-secret-9284"
+        server = LocalServer { request ->
+            if (request.cookie.contains("session=$secret")) {
+                mediaResponse()
+            } else {
+                TestResponse(status = 403)
+            }
+        }
+
+        val result = runDownloadWithFallback(
+            candidate = candidate(
+                url = server.url("127.0.0.1", "/video.mp4"),
+                streamType = VideoStreamType.MP4,
+                useWebCookies = false,
+            ),
+            fileName = "no-cookie-log.mp4",
+            savedCookieFile = cookieFile(
+                cookieLine(
+                    domain = "127.0.0.1",
+                    name = "session",
+                    value = secret,
+                )
+            ),
+        )
+
+        assertEquals(DownloadStatus.COMPLETED, result.status)
+        val logText = LogStore.getAll(context)
+            .joinToString("\n") { it.formatted() }
+        assertFalse(logText.contains(secret))
+    }
+
     private fun setCookie(host: String, value: String) {
         cookieManager.setCookie(
             "http://$host:${server.port}",
@@ -269,6 +706,43 @@ class SnifferCookieDownloadTest {
         hlsConcurrency = 2,
         onUpdate = {},
     )
+
+    private suspend fun runDownloadWithFallback(
+        candidate: VideoCandidate,
+        fileName: String,
+        savedCookieFile: ByteArray?,
+    ): DownloadTask = DownloadEngine.runDownloadInternal(
+        context = context,
+        task = DownloadTask(
+            candidate = candidate,
+            fileName = fileName,
+        ),
+        useDesktopUa = false,
+        hlsConcurrency = 2,
+        onUpdate = {},
+        cookieFallback = CookieFallbackSession(context) { savedCookieFile },
+    )
+
+    private fun cookieLine(
+        domain: String,
+        name: String,
+        value: String,
+        includeSubdomains: Boolean = false,
+        path: String = "/",
+        secure: Boolean = false,
+        expiresAtSeconds: Long = 0L,
+    ): String = listOf(
+        domain,
+        if (includeSubdomains) "TRUE" else "FALSE",
+        path,
+        if (secure) "TRUE" else "FALSE",
+        expiresAtSeconds.toString(),
+        name,
+        value,
+    ).joinToString("\t")
+
+    private fun cookieFile(vararg lines: String): ByteArray =
+        (lines.joinToString("\n") + "\n").toByteArray()
 
     private fun candidate(
         url: String,
@@ -296,9 +770,11 @@ class SnifferCookieDownloadTest {
 
     private fun mediaResponse(
         contentType: String = "video/mp4",
+        headers: Map<String, String> = emptyMap(),
     ): TestResponse = TestResponse(
         contentType = contentType,
         body = ByteArray(1024) { it.toByte() },
+        headers = headers,
     )
 
     private data class TestResponse(
@@ -306,6 +782,7 @@ class SnifferCookieDownloadTest {
         val contentType: String = "application/octet-stream",
         val body: ByteArray = ByteArray(0),
         val headers: Map<String, String> = emptyMap(),
+        val dropConnection: Boolean = false,
     )
 
     private data class RecordedRequest(
@@ -384,6 +861,7 @@ class SnifferCookieDownloadTest {
                 requests += request
                 val response = runCatching { handler(request) }
                     .getOrElse { TestResponse(status = 500) }
+                if (response.dropConnection) return
 
                 val reason = when (response.status) {
                     200 -> "OK"

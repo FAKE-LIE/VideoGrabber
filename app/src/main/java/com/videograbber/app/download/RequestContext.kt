@@ -15,9 +15,7 @@ object RequestContext {
 
     private object WebCookieJar : CookieJar {
         override fun loadForRequest(url: HttpUrl): List<Cookie> {
-            val raw = runCatching { CookieManager.getInstance().getCookie(url.toString()) }
-                .getOrNull() ?: return emptyList()
-            return raw.split(";").mapNotNull { Cookie.parse(url, it.trim()) }
+            return webCookies(url)
         }
 
         override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
@@ -28,12 +26,66 @@ object RequestContext {
         }
     }
 
+    /**
+     * Fallback attempt: merge WebView cookies with settings cookies by name.
+     * Same-name settings cookies win. It deliberately does not write response
+     * cookies back to WebView.
+     */
+    private class FallbackCookieJar(
+        private val includeWebCookies: Boolean,
+        private val savedCookies: List<SavedCookie>,
+    ) : CookieJar {
+        override fun loadForRequest(url: HttpUrl): List<Cookie> {
+            val now = System.currentTimeMillis()
+            val merged = linkedMapOf<String, Cookie>()
+            if (includeWebCookies) {
+                webCookies(url).forEach { merged[it.name] = it }
+            }
+
+            // Broad matches are applied first; more specific matches win.
+            savedCookies
+                .filter { it.matches(url, now) }
+                .sortedWith(
+                    compareBy<SavedCookie> { if (it.includeSubdomains) 0 else 1 }
+                        .thenBy { it.domain.trimStart('.').length }
+                        .thenBy { it.path.length }
+                )
+                .forEach { saved ->
+                    saved.toCookie(url)?.let { merged[it.name] = it }
+                }
+            return merged.values.toList()
+        }
+
+        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+            // The fallback uses the saved file and must not mutate WebView.
+        }
+    }
+
     private val cookieClient: OkHttpClient by lazy {
         VideoExtractor.httpClient.newBuilder().cookieJar(WebCookieJar).build()
     }
 
     fun client(candidate: VideoCandidate): OkHttpClient =
         if (candidate.useWebCookies) cookieClient else VideoExtractor.httpClient
+
+    internal fun client(
+        candidate: VideoCandidate,
+        savedCookies: List<SavedCookie>,
+    ): OkHttpClient {
+        val jar = FallbackCookieJar(
+            includeWebCookies = candidate.useWebCookies,
+            savedCookies = savedCookies,
+        )
+        return VideoExtractor.httpClient.newBuilder()
+            .cookieJar(jar)
+            .build()
+    }
+
+    private fun webCookies(url: HttpUrl): List<Cookie> {
+        val raw = runCatching { CookieManager.getInstance().getCookie(url.toString()) }
+            .getOrNull() ?: return emptyList()
+        return raw.split(";").mapNotNull { Cookie.parse(url, it.trim()) }
+    }
 
     fun request(url: String, candidate: VideoCandidate, defaultUa: String): Request {
         val builder = Request.Builder()

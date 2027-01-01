@@ -36,6 +36,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Response
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -90,6 +92,22 @@ object DownloadEngine {
         useDesktopUa: Boolean,
         hlsConcurrency: Int,
         onUpdate: (DownloadTask) -> Unit
+    ): DownloadTask = runDownloadInternal(
+        context = context,
+        task = task,
+        useDesktopUa = useDesktopUa,
+        hlsConcurrency = hlsConcurrency,
+        onUpdate = onUpdate,
+        cookieFallback = CookieFallbackSession(context),
+    )
+
+    internal suspend fun runDownloadInternal(
+        context: Context,
+        task: DownloadTask,
+        useDesktopUa: Boolean,
+        hlsConcurrency: Int,
+        onUpdate: (DownloadTask) -> Unit,
+        cookieFallback: CookieFallbackSession,
     ): DownloadTask = withContext(Dispatchers.IO) {
         val ua = if (useDesktopUa) VideoExtractor.DESKTOP_UA else VideoExtractor.MOBILE_UA
         val tempDir = File(context.cacheDir, "dl_${task.id}").apply { mkdirs() }
@@ -148,6 +166,7 @@ object DownloadEngine {
                         candidate = task.candidate,
                         ua = ua,
                         outputFile = mp4File,
+                        cookieFallback = cookieFallback,
                         onProgress = { bytes, total, speed ->
                             onUpdate(
                                 working.copy(
@@ -183,6 +202,7 @@ object DownloadEngine {
                         concurrency = hlsConcurrency,
                         tempDir = tempDir,
                         outputFile = tempFile,
+                        cookieFallback = cookieFallback,
                         onProgress = { doneSeg, totalSeg, bytes, speed, status ->
                             onUpdate(
                                 working.copy(
@@ -203,6 +223,7 @@ object DownloadEngine {
                         candidate = task.candidate,
                         ua = ua,
                         outputFile = tempFile,
+                        cookieFallback = cookieFallback,
                         onProgress = { bytes, total, speed ->
                             onUpdate(
                                 working.copy(
@@ -280,11 +301,24 @@ object DownloadEngine {
         candidate: VideoCandidate,
         ua: String,
         outputFile: File,
+        cookieFallback: CookieFallbackSession,
         onProgress: (downloaded: Long, total: Long, speed: Long) -> Unit
     ): Long = withContext(Dispatchers.IO) {
-        val req = RequestContext.request(candidate.url, candidate, ua)
-
-        withCancellableCall(RequestContext.client(candidate).newCall(req)) { resp ->
+        executeWithCookieFallback(
+            cookieFallback = cookieFallback,
+            candidate = candidate,
+            requestUrl = candidate.url,
+            ua = ua,
+        ) { resp, isRetry ->
+            if (resp.code == 401 || resp.code == 403) {
+                throwCookieFallback(
+                    failure = LocalizedException(
+                        text(R.string.download_error_http, resp.code)
+                    ),
+                    response = resp,
+                    isRetry = isRetry,
+                )
+            }
             if (!resp.isSuccessful) {
                 throw LocalizedException(
                     text(R.string.download_error_http, resp.code)
@@ -293,6 +327,15 @@ object DownloadEngine {
             val body = resp.body ?: throw LocalizedException(
                 text(R.string.download_error_empty_response)
             )
+            if (isHtmlResponse(resp)) {
+                throwCookieFallback(
+                    failure = LocalizedException(
+                        text(R.string.download_error_html_response)
+                    ),
+                    response = resp,
+                    isRetry = isRetry,
+                )
+            }
             val total = body.contentLength().takeIf { it > 0 } ?: candidate.contentLength
             val input = body.byteStream()
             val downloaded = FileOutputStream(outputFile).use { out ->
@@ -301,7 +344,20 @@ object DownloadEngine {
                 var downloadedBytes = 0L
                 var lastTs = System.currentTimeMillis()
                 var lastBytes = 0L
+                var firstChunk = true
                 while (input.read(buf).also { read = it } != -1) {
+                    if (firstChunk) {
+                        firstChunk = false
+                        if (looksLikeHtmlBytes(buf, read)) {
+                            throwCookieFallback(
+                                failure = LocalizedException(
+                                    text(R.string.download_error_html_response)
+                                ),
+                                response = resp,
+                                isRetry = isRetry,
+                            )
+                        }
+                    }
                     ensureActive()
                     out.write(buf, 0, read)
                     downloadedBytes += read
@@ -330,24 +386,53 @@ object DownloadEngine {
         concurrency: Int,
         tempDir: File,
         outputFile: File,
+        cookieFallback: CookieFallbackSession,
         onProgress: (doneSeg: Int, totalSeg: Int, bytes: Long, speed: Long, status: DownloadStatus) -> Unit,
         visited: Set<String> = emptySet(),
         depth: Int = 0
     ): Long = coroutineScope {
-        val req = RequestContext.request(candidate.url, candidate, ua)
-        val playlistBody = withCancellableCall(RequestContext.client(candidate).newCall(req)) { resp ->
+        val playlistBody = executeWithCookieFallback(
+            cookieFallback = cookieFallback,
+            candidate = candidate,
+            requestUrl = candidate.url,
+            ua = ua,
+        ) { resp, isRetry ->
+            if (resp.code == 401 || resp.code == 403) {
+                throwCookieFallback(
+                    failure = LocalizedException(
+                        text(R.string.download_error_hls_http, resp.code)
+                    ),
+                    response = resp,
+                    isRetry = isRetry,
+                )
+            }
             if (!resp.isSuccessful) {
                 throw LocalizedException(
                     text(R.string.download_error_hls_http, resp.code)
                 )
             }
-            resp.body?.string().orEmpty()
-        }
-
-        if (!playlistBody.trimStart().startsWith("#EXTM3U")) {
-            throw LocalizedException(
-                text(R.string.download_error_hls_invalid)
-            )
+            val body = resp.body?.string().orEmpty()
+            val html = isHtmlResponse(resp) || looksLikeHtmlText(body)
+            if (!body.trimStart().startsWith("#EXTM3U")) {
+                val failure = LocalizedException(
+                    text(
+                        if (html) {
+                            R.string.download_error_html_response
+                        } else {
+                            R.string.download_error_hls_invalid
+                        }
+                    )
+                )
+                if (html) {
+                    throwCookieFallback(
+                        failure = failure,
+                        response = resp,
+                        isRetry = isRetry,
+                    )
+                }
+                throw failure
+            }
+            body
         }
 
         val lines = playlistBody.lines().map { it.trim() }.filter { it.isNotBlank() }
@@ -381,6 +466,7 @@ object DownloadEngine {
                 concurrency = concurrency,
                 tempDir = tempDir,
                 outputFile = outputFile,
+                cookieFallback = cookieFallback,
                 onProgress = onProgress,
                 visited = visited + candidate.url,
                 depth = depth + 1
@@ -419,8 +505,25 @@ object DownloadEngine {
                     var lastErr: Exception? = null
                     for (attempt in 0 until 2) {
                         try {
-                            val sReq = RequestContext.request(segUrl, candidate, ua)
-                            withCancellableCall(RequestContext.client(candidate).newCall(sReq)) { resp ->
+                            val bytes = executeWithCookieFallback(
+                                cookieFallback = cookieFallback,
+                                candidate = candidate,
+                                requestUrl = segUrl,
+                                ua = ua,
+                            ) { resp, isRetry ->
+                                if (resp.code == 401 || resp.code == 403) {
+                                    throwCookieFallback(
+                                        failure = LocalizedException(
+                                            text(
+                                                R.string.download_error_segment_http,
+                                                idx,
+                                                resp.code
+                                            )
+                                        ),
+                                        response = resp,
+                                        isRetry = isRetry,
+                                    )
+                                }
                                 if (!resp.isSuccessful) {
                                     throw LocalizedException(
                                         text(
@@ -428,6 +531,15 @@ object DownloadEngine {
                                             idx,
                                             resp.code
                                         )
+                                    )
+                                }
+                                if (isHtmlResponse(resp)) {
+                                    throwCookieFallback(
+                                        failure = LocalizedException(
+                                            text(R.string.download_error_html_response)
+                                        ),
+                                        response = resp,
+                                        isRetry = isRetry,
                                     )
                                 }
                                 val bytes = resp.body?.bytes() ?: ByteArray(0)
@@ -439,19 +551,32 @@ object DownloadEngine {
                                         )
                                     )
                                 }
-                                segFile.writeBytes(bytes)
-                                val b = totalBytes.addAndGet(bytes.size.toLong())
-                                val d = doneCount.incrementAndGet()
-                                val elapsed = ((System.currentTimeMillis() - startMs) / 1000.0).coerceAtLeast(0.1)
-                                val speed = (b / elapsed).toLong()
-                                onProgress(d, totalSeg, b, speed, DownloadStatus.DOWNLOADING)
+                                if (looksLikeHtmlBytes(bytes, bytes.size)) {
+                                    throwCookieFallback(
+                                        failure = LocalizedException(
+                                            text(R.string.download_error_html_response)
+                                        ),
+                                        response = resp,
+                                        isRetry = isRetry,
+                                    )
+                                }
+                                bytes
                             }
+                            segFile.writeBytes(bytes)
+                            val b = totalBytes.addAndGet(bytes.size.toLong())
+                            val d = doneCount.incrementAndGet()
+                            val elapsed = ((System.currentTimeMillis() - startMs) / 1000.0).coerceAtLeast(0.1)
+                            val speed = (b / elapsed).toLong()
+                            onProgress(d, totalSeg, b, speed, DownloadStatus.DOWNLOADING)
                             lastErr = null
                             break
                         } catch (ce: CancellationException) {
                             throw ce
                         } catch (e: Exception) {
                             lastErr = e
+                            // Do not run the outer network retry again after
+                            // the one allowed cookie-fallback attempt.
+                            if (cookieFallback.active) break
                         }
                     }
                     if (lastErr != null) throw lastErr
@@ -484,6 +609,101 @@ object DownloadEngine {
         }
         mergedSize
     }
+
+    private suspend fun <T> executeWithCookieFallback(
+        cookieFallback: CookieFallbackSession,
+        candidate: VideoCandidate,
+        requestUrl: String,
+        ua: String,
+        block: (Response, Boolean) -> T,
+    ): T {
+        if (!cookieFallback.active) {
+            val primaryRequest = RequestContext.request(requestUrl, candidate, ua)
+            try {
+                return withCancellableCall(
+                    RequestContext.client(candidate).newCall(primaryRequest)
+                ) { response ->
+                    block(response, false)
+                }
+            } catch (signal: CookieFallbackSignal) {
+                val fallbackUrls = signal.responseUrls.mapNotNull { it.toHttpUrlOrNull() }
+                val now = System.currentTimeMillis()
+                val canRetry = fallbackUrls.isNotEmpty() &&
+                    cookieFallback.all().any { saved ->
+                        fallbackUrls.any { saved.matches(it, now) }
+                    }
+                if (!canRetry) throw signal.failure
+                cookieFallback.activate()
+            }
+        }
+
+        val fallbackRequest = RequestContext.request(requestUrl, candidate, ua)
+        return withCancellableCall(
+            RequestContext.client(candidate, cookieFallback.all()).newCall(fallbackRequest)
+        ) { response ->
+            block(response, true)
+        }
+    }
+
+    private fun throwCookieFallback(
+        failure: Exception,
+        response: Response,
+        isRetry: Boolean,
+    ): Nothing {
+        if (isRetry) throw failure
+        throw CookieFallbackSignal(
+            failure = failure,
+            responseUrls = responseUrlChain(response),
+        )
+    }
+
+    private fun responseUrlChain(response: Response): List<String> {
+        val urls = ArrayList<String>()
+        var current: Response? = response
+        while (current != null) {
+            urls += current.request.url.toString()
+            current = current.priorResponse
+        }
+        return urls
+    }
+
+    private fun isHtmlResponse(response: Response): Boolean {
+        val type = response.body?.contentType()
+        val mediaType = type?.type?.lowercase(Locale.US)
+        val subtype = type?.subtype?.lowercase(Locale.US)
+        return (mediaType == "text" && subtype == "html") ||
+            (mediaType == "application" && subtype == "xhtml+xml")
+    }
+
+    private fun looksLikeHtmlText(text: String): Boolean {
+        val sample = text.trimStart()
+            .take(512)
+            .lowercase(Locale.US)
+        return sample.startsWith("<!doctype html") ||
+            sample.startsWith("<html") ||
+            sample.startsWith("<head") ||
+            sample.startsWith("<body")
+    }
+
+    private fun looksLikeHtmlBytes(bytes: ByteArray, length: Int): Boolean {
+        if (length <= 0) return false
+        val sampleLength = minOf(length, bytes.size, 512)
+        val sample = String(
+            bytes,
+            0,
+            sampleLength,
+            Charsets.ISO_8859_1,
+        ).trimStart().lowercase(Locale.US)
+        return sample.startsWith("<!doctype html") ||
+            sample.startsWith("<html") ||
+            sample.startsWith("<head") ||
+            sample.startsWith("<body")
+    }
+
+    private class CookieFallbackSignal(
+        val failure: Exception,
+        val responseUrls: List<String>,
+    ) : Exception(failure)
 
     private fun saveToMediaStore(
         context: Context,

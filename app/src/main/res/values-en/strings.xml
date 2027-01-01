@@ -420,6 +420,7 @@
     <string name="download_error_http">Server returned HTTP %1$d</string>
     <string name="download_error_empty_response">Response body is empty</string>
     <string name="download_error_empty_file">Server returned an empty file</string>
+    <string name="download_error_html_response">Server returned an HTML page instead of media</string>
     <string name="download_error_hls_http">Failed to fetch M3U8, HTTP %1$d</string>
     <string name="download_error_hls_invalid">Server did not return a valid M3U8 playlist</string>
     <string name="download_error_hls_encrypted">Encrypted M3U8 stream detected. Decryption and bypass are not supported.</string>
