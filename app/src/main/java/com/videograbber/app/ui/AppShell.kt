@@ -454,6 +454,9 @@ fun AppShell() {
                                                         onRetry = vm::retryDownload,
                                                         onDeleteCompleted = vm::deleteCompleted,
                                                         onShowToast = vm::showToast,
+                                                        onGoHome = {
+                                                            appViewModel.selectTab(MainTab.HOME)
+                                                        },
                                                         bottomContentPadding = bottomContentPadding,
                                                     )
 
@@ -465,6 +468,9 @@ fun AppShell() {
                                                             appViewModel.selectTab(MainTab.HOME)
                                                         },
                                                         onClearHistory = vm::clearHistory,
+                                                        onGoHome = {
+                                                            appViewModel.selectTab(MainTab.HOME)
+                                                        },
                                                         bottomContentPadding = bottomContentPadding,
                                                     )
 

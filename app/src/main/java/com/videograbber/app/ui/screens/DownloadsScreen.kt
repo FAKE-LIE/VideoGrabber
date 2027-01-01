@@ -60,10 +60,10 @@ import com.videograbber.app.ui.MainUiState
 import com.videograbber.app.ui.components.AuroraButtonStyle
 import com.videograbber.app.ui.components.AuroraCard
 import com.videograbber.app.ui.components.AuroraConfirmDialog
-import com.videograbber.app.ui.components.AuroraEmptyState
-import com.videograbber.app.ui.components.AuroraFilterPill
-import com.videograbber.app.ui.components.AuroraFilterRow
+import com.videograbber.app.ui.components.AuroraEqualFilterRow
+import com.videograbber.app.ui.components.AuroraPageEmptyState
 import com.videograbber.app.ui.components.AuroraPillButton
+import com.videograbber.app.ui.components.AuroraSegmentedControl
 import com.videograbber.app.ui.designsystem.AuroraIconContainerShape
 import com.videograbber.app.ui.designsystem.AuroraRadii
 import com.videograbber.app.ui.designsystem.AuroraSpacing
@@ -79,6 +79,7 @@ fun DownloadsScreen(
     onRetry: (DownloadTask) -> Unit,
     onDeleteCompleted: (DownloadTask, Boolean) -> Unit,
     onShowToast: (UiText) -> Unit,
+    onGoHome: () -> Unit,
     bottomContentPadding: Dp,
 ) {
     val context = LocalContext.current
@@ -87,46 +88,49 @@ fun DownloadsScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         StoragePathCard()
-        AuroraFilterRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AuroraSpacing.Large, vertical = AuroraSpacing.Small),
-        ) {
-            AuroraFilterPill(
-                text = stringResource(
+        AuroraSegmentedControl(
+            labels = listOf(
+                stringResource(
                     R.string.download_tab_active,
                     state.activeTasks.size,
                 ),
-                selected = subTab == 0,
-                onClick = { subTab = 0 },
-            )
-            AuroraFilterPill(
-                text = stringResource(
+                stringResource(
                     R.string.download_tab_completed,
                     state.completedTasks.size,
                 ),
-                selected = subTab == 1,
-                onClick = { subTab = 1 },
-            )
-        }
+            ),
+            selectedIndex = subTab,
+            onSelect = { subTab = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AuroraSpacing.Large, vertical = AuroraSpacing.Small),
+        )
 
-        if (subTab == 0) {
-            ActiveDownloads(
-                state = state,
-                onRetry = onRetry,
-                onCancel = onCancel,
-                bottomContentPadding = bottomContentPadding,
-            )
-        } else {
-            CompletedDownloads(
-                state = state,
-                completedFilter = completedFilter,
-                onFilterChange = { completedFilter = it },
-                onDeleteCompleted = onDeleteCompleted,
-                onShowToast = onShowToast,
-                context = context,
-                bottomContentPadding = bottomContentPadding,
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            if (subTab == 0) {
+                ActiveDownloads(
+                    state = state,
+                    onRetry = onRetry,
+                    onCancel = onCancel,
+                    onGoHome = onGoHome,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            } else {
+                CompletedDownloads(
+                    state = state,
+                    completedFilter = completedFilter,
+                    onFilterChange = { completedFilter = it },
+                    onDeleteCompleted = onDeleteCompleted,
+                    onShowToast = onShowToast,
+                    context = context,
+                    onGoHome = onGoHome,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            }
         }
     }
 }
@@ -140,7 +144,7 @@ private fun StoragePathCard() {
             .padding(horizontal = AuroraSpacing.Large)
             .padding(top = AuroraSpacing.Small),
     ) {
-        Row(verticalAlignment = Alignment.Top) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
                     .size(38.dp)
@@ -156,11 +160,20 @@ private fun StoragePathCard() {
                 )
             }
             Spacer(Modifier.width(AuroraSpacing.Medium))
-            Text(
-                text = stringResource(R.string.download_storage_paths),
-                style = AuroraTypography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column {
+                Text(
+                    text = stringResource(
+                        R.string.download_storage_location,
+                        stringResource(R.string.app_name),
+                    ),
+                    style = AuroraTypography.titleSmall,
+                )
+                Text(
+                    text = stringResource(R.string.download_storage_types),
+                    style = AuroraTypography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -170,34 +183,47 @@ private fun ActiveDownloads(
     state: MainUiState,
     onRetry: (DownloadTask) -> Unit,
     onCancel: (String) -> Unit,
+    onGoHome: () -> Unit,
     bottomContentPadding: Dp,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = AuroraSpacing.Large,
-            top = AuroraSpacing.Small,
-            end = AuroraSpacing.Large,
-            bottom = bottomContentPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (state.activeTasks.isEmpty()) {
-            item {
-                AuroraCard {
-                    AuroraEmptyState(
-                        title = stringResource(R.string.download_empty_active),
-                        icon = Icons.Rounded.FolderOpen,
-                    )
-                }
-            }
-        }
-        items(state.activeTasks, key = { it.id }) { task ->
-            ActiveDownloadCard(
-                task = task,
-                onRetry = { onRetry(task) },
-                onCancel = { onCancel(task.id) },
+    if (state.activeTasks.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = AuroraSpacing.Large,
+                    top = AuroraSpacing.Small,
+                    end = AuroraSpacing.Large,
+                    bottom = bottomContentPadding,
+                )
+        ) {
+            AuroraPageEmptyState(
+                title = stringResource(R.string.download_empty_active),
+                description = stringResource(R.string.download_empty_active_desc),
+                icon = Icons.Rounded.FolderOpen,
+                actionLabel = stringResource(R.string.empty_go_home_parse),
+                onAction = onGoHome,
+                modifier = Modifier.fillMaxSize(),
             )
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = AuroraSpacing.Large,
+                top = AuroraSpacing.Small,
+                end = AuroraSpacing.Large,
+                bottom = bottomContentPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(state.activeTasks, key = { it.id }) { task ->
+                ActiveDownloadCard(
+                    task = task,
+                    onRetry = { onRetry(task) },
+                    onCancel = { onCancel(task.id) },
+                )
+            }
         }
     }
 }
@@ -328,6 +354,7 @@ private fun CompletedDownloads(
     onDeleteCompleted: (DownloadTask, Boolean) -> Unit,
     onShowToast: (UiText) -> Unit,
     context: Context,
+    onGoHome: () -> Unit,
     bottomContentPadding: Dp,
 ) {
     val filteredCompleted = when (completedFilter) {
@@ -346,53 +373,77 @@ private fun CompletedDownloads(
 
         else -> state.completedTasks
     }
+    val filterLabels = listOf(
+        stringResource(R.string.download_filter_all),
+        stringResource(R.string.media_kind_video),
+        stringResource(R.string.download_filter_images_gif),
+        stringResource(R.string.media_kind_audio),
+    )
     var pendingDelete by remember { mutableStateOf<DownloadTask?>(null) }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = AuroraSpacing.Large,
-            top = AuroraSpacing.XSmall,
-            end = AuroraSpacing.Large,
-            bottom = bottomContentPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            AuroraFilterRow(modifier = Modifier.fillMaxWidth()) {
-                listOf(
-                    stringResource(R.string.download_filter_all),
-                    stringResource(R.string.media_kind_video),
-                    stringResource(R.string.download_filter_images_gif),
-                    stringResource(R.string.media_kind_audio),
-                ).forEachIndexed { idx, label ->
-                    AuroraFilterPill(
-                        text = label,
-                        selected = completedFilter == idx,
-                        onClick = { onFilterChange(idx) },
-                    )
-                }
-            }
-        }
-
-        if (filteredCompleted.isEmpty()) {
-            item {
-                AuroraCard {
-                    AuroraEmptyState(
-                        title = stringResource(R.string.download_empty_completed),
-                        icon = Icons.Rounded.FolderOpen,
-                    )
-                }
-            }
-        }
-
-        items(filteredCompleted, key = { it.id }) { task ->
-            CompletedDownloadCard(
-                task = task,
-                onDelete = { pendingDelete = it },
-                onShowToast = onShowToast,
-                context = context,
+    if (filteredCompleted.isEmpty()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            AuroraEqualFilterRow(
+                labels = filterLabels,
+                selectedIndex = completedFilter,
+                onSelect = onFilterChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = AuroraSpacing.Large,
+                        top = AuroraSpacing.XSmall,
+                        end = AuroraSpacing.Large,
+                        bottom = AuroraSpacing.Small,
+                    ),
             )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(
+                        start = AuroraSpacing.Large,
+                        top = AuroraSpacing.XSmall,
+                        end = AuroraSpacing.Large,
+                        bottom = bottomContentPadding,
+                    )
+            ) {
+                AuroraPageEmptyState(
+                    title = stringResource(R.string.download_empty_completed),
+                    description = stringResource(R.string.download_empty_completed_desc),
+                    icon = Icons.Rounded.FolderOpen,
+                    actionLabel = stringResource(R.string.empty_go_home_parse),
+                    onAction = onGoHome,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = AuroraSpacing.Large,
+                top = AuroraSpacing.XSmall,
+                end = AuroraSpacing.Large,
+                bottom = bottomContentPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                AuroraEqualFilterRow(
+                    labels = filterLabels,
+                    selectedIndex = completedFilter,
+                    onSelect = onFilterChange,
+                )
+            }
+
+            items(filteredCompleted, key = { it.id }) { task ->
+                CompletedDownloadCard(
+                    task = task,
+                    onDelete = { pendingDelete = it },
+                    onShowToast = onShowToast,
+                    context = context,
+                )
+            }
         }
     }
 

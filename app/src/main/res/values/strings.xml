@@ -248,24 +248,28 @@
     <string name="platform_image_gif">图片/动图</string>
     <string name="platform_webpage">通用网页</string>
 
-    <string name="download_storage_paths">视频：Movies/原视频助手 · 图/GIF：Pictures/原视频助手 · 音频：Music/原视频助手</string>
-    <string name="download_tab_active">进行中 (%1$d)</string>
-    <string name="download_tab_completed">已完成 (%1$d)</string>
+    <string name="download_storage_location">保存位置 · %1$s</string>
+    <string name="download_storage_types">视频 Movies · 图片 Pictures · 音频 Music</string>
+    <string name="download_tab_active">进行中 %1$d</string>
+    <string name="download_tab_completed">已完成 %1$d</string>
     <string name="download_empty_active">当前没有正在进行的下载任务</string>
+    <string name="download_empty_active_desc">解析或嗅探后的下载任务会出现在这里</string>
     <string name="download_failed_detail">失败：%1$s</string>
     <string name="download_status_merging_default">正在合并音视频…</string>
     <string name="download_status_converting_default">正在本地转换为真 GIF…</string>
     <string name="download_segment_progress">第 %1$d/%2$d 片</string>
     <string name="download_filter_all">全部</string>
     <string name="download_filter_images_gif">图/GIF</string>
-    <string name="download_empty_completed">这里还没有已保存的媒体\n去「首页」或「网页嗅探」试试吧</string>
+    <string name="download_empty_completed">还没有已保存的媒体</string>
+    <string name="download_empty_completed_desc">解析或嗅探到的内容会出现在这里</string>
+    <string name="empty_go_home_parse">去首页解析</string>
     <string name="download_open_failed">无法打开，请到系统相册或文件管理查看</string>
     <string name="download_share_file">分享文件</string>
     <string name="download_share_failed">分享失败：文件可能已被移动或删除</string>
 
     <string name="history_title">历史记录</string>
     <string name="history_section_label">解析记录</string>
-    <string name="history_subtitle">点击记录可重新解析</string>
+    <string name="history_subtitle">解析过的链接会记在这里，点击可重新解析</string>
     <string name="history_empty">暂无解析历史</string>
     <string name="history_resource_line">资源：%1$d · %2$s</string>
 
