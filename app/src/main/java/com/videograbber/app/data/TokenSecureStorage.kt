@@ -28,23 +28,29 @@ import javax.crypto.spec.GCMParameterSpec
  * Token plaintext is never stored in SharedPreferences or DataStore.
  * No Token or encryption key is written to logs.
  */
-class TokenSecureStorage(context: Context) {
+class TokenSecureStorage(
+    context: Context,
+    private val keyAlias: String = KEY_ALIAS,
+    tokenFileName: String = TOKEN_FILE_NAME,
+    tempFileName: String = TEMP_FILE_NAME,
+    backupFileName: String = BACKUP_FILE_NAME,
+) {
 
     private val appContext = context.applicationContext
 
     private val tokenFile = File(
         appContext.noBackupFilesDir,
-        TOKEN_FILE_NAME
+        tokenFileName
     )
 
     private val tempFile = File(
         appContext.noBackupFilesDir,
-        TEMP_FILE_NAME
+        tempFileName
     )
 
     private val backupFile = File(
         appContext.noBackupFilesDir,
-        BACKUP_FILE_NAME
+        backupFileName
     )
 
     @Synchronized
@@ -153,8 +159,8 @@ class TokenSecureStorage(context: Context) {
 
         val keyStore = getKeyStore()
 
-        if (keyStore.containsAlias(KEY_ALIAS)) {
-            keyStore.deleteEntry(KEY_ALIAS)
+        if (keyStore.containsAlias(keyAlias)) {
+            keyStore.deleteEntry(keyAlias)
         }
     }
 
@@ -448,7 +454,7 @@ class TokenSecureStorage(context: Context) {
 
         val keyStore = getKeyStore()
 
-        val existingKey = keyStore.getKey(KEY_ALIAS, null)
+        val existingKey = keyStore.getKey(keyAlias, null)
 
         if (existingKey is SecretKey) {
             return existingKey
@@ -460,7 +466,7 @@ class TokenSecureStorage(context: Context) {
         )
 
         val spec = KeyGenParameterSpec.Builder(
-            KEY_ALIAS,
+            keyAlias,
             KeyProperties.PURPOSE_ENCRYPT or
                 KeyProperties.PURPOSE_DECRYPT
         )
@@ -481,7 +487,7 @@ class TokenSecureStorage(context: Context) {
     private fun getExistingKey(): SecretKey {
 
         return getKeyStore().getKey(
-            KEY_ALIAS,
+            keyAlias,
             null
         ) as? SecretKey
             ?: throw GeneralSecurityException(

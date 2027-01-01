@@ -4,6 +4,7 @@ import com.videograbber.app.domain.model.ExtractResult
 import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.domain.model.VideoStreamType
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLDecoder
 
@@ -12,7 +13,7 @@ import java.net.URLDecoder
  * 若分享页触发验证或风控，返回 null 以自动交由 yt-dlp 或内置网页嗅探器处理。
  */
 object DouyinExtractor {
-    private val idRegex = Regex("""/(?:video|note)/(\d{15,22})""")
+    private val idRegex = Regex("""/(?:video|note|slides)/(\d{15,22})""")
     private val routerDataRegex = Regex(
         """window\._ROUTER_DATA\s*=\s*(\{.+?\})\s*</script>""",
         setOf(RegexOption.DOT_MATCHES_ALL)
@@ -27,13 +28,19 @@ object DouyinExtractor {
         return lower.contains("douyin.com") || lower.contains("iesdouyin.com")
     }
 
-    fun extract(rawUrl: String): ExtractResult? {
+    fun extract(
+        rawUrl: String,
+        cookieHeader: String = "",
+    ): ExtractResult? {
         val mobileUa = VideoExtractor.MOBILE_UA
         // 1. 解析短链跳转获取真实 item ID
         val resolvedUrl = runCatching {
             val req = Request.Builder()
                 .url(rawUrl)
                 .header("User-Agent", mobileUa)
+                .apply {
+                    if (cookieHeader.isNotBlank()) header("Cookie", cookieHeader)
+                }
                 .build()
             VideoExtractor.httpClient.newCall(req).execute().use { resp ->
                 resp.request.url.toString()
@@ -41,13 +48,17 @@ object DouyinExtractor {
         }.getOrDefault(rawUrl)
 
         val itemId = idRegex.find(resolvedUrl)?.groupValues?.get(1) ?: return null
-        val shareUrl = "https://www.iesdouyin.com/share/video/$itemId/"
+        val sharePath = if (resolvedUrl.contains("/note/")) "note" else "video"
+        val shareUrl = "https://www.iesdouyin.com/share/$sharePath/$itemId/"
 
         val html = runCatching {
             val req = Request.Builder()
                 .url(shareUrl)
                 .header("User-Agent", mobileUa)
                 .header("Accept-Language", "zh-CN,zh;q=0.9")
+                .apply {
+                    if (cookieHeader.isNotBlank()) header("Cookie", cookieHeader)
+                }
                 .build()
             VideoExtractor.httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) "" else resp.body?.string().orEmpty()
@@ -76,33 +87,61 @@ object DouyinExtractor {
         val candidates = mutableListOf<VideoCandidate>()
         var coverUrl = ""
 
-        // 图文笔记
+        // 图文笔记（含图集与实况图）
         val images = itemObj.optJSONArray("images")
-        if (images != null && images.length() > 0) {
+        val hasImages = images != null && images.length() > 0
+        if (hasImages) {
             for (i in 0 until images.length()) {
                 val img = images.optJSONObject(i) ?: continue
                 val urlList = img.optJSONArray("url_list") ?: continue
                 val imgUrl = (0 until urlList.length()).mapNotNull { urlList.optString(it).takeIf { u -> u.startsWith("http") } }
                     .firstOrNull() ?: continue
+                val fallbackUrl = firstHttpUrl(img.optJSONArray("download_url_list"))
                 if (coverUrl.isBlank()) coverUrl = imgUrl
-                candidates.add(
-                    VideoCandidate(
-                        url = imgUrl,
-                        title = "${title}_图${i + 1}",
-                        qualityLabel = "高清原图 #${i + 1}",
-                        streamType = if (imgUrl.contains(".webp", true)) VideoStreamType.IMAGE_WEBP else VideoStreamType.IMAGE_JPG,
-                        referer = "https://www.douyin.com/",
-                        coverUrl = imgUrl,
-                        sourceTag = "抖音图文",
-                        platformName = "抖音"
+                val liveVideoUrl = findPlayUrl(img.optJSONObject("video"))
+                val streamType = if (imgUrl.contains(".webp", true)) {
+                    VideoStreamType.IMAGE_WEBP
+                } else {
+                    VideoStreamType.IMAGE_JPG
+                }
+                if (liveVideoUrl.isNotBlank()) {
+                    candidates.add(
+                        VideoCandidate(
+                            url = imgUrl,
+                            title = "${title}_实况${i + 1}",
+                            qualityLabel = "实况照片（Motion Photo，未验证）",
+                            streamType = streamType,
+                            referer = "https://www.douyin.com/",
+                            coverUrl = imgUrl,
+                            sourceTag = "抖音实况（未验证）",
+                            platformName = "抖音",
+                            userAgent = mobileUa,
+                            fallbackUrl = if (fallbackUrl.isNotBlank() && fallbackUrl != imgUrl) fallbackUrl else "",
+                            motionPhotoVideoUrl = liveVideoUrl,
+                        )
                     )
-                )
+                } else {
+                    candidates.add(
+                        VideoCandidate(
+                            url = imgUrl,
+                            title = "${title}_图${i + 1}",
+                            qualityLabel = "高清原图 #${i + 1}",
+                            streamType = streamType,
+                            referer = "https://www.douyin.com/",
+                            coverUrl = imgUrl,
+                            sourceTag = "抖音图文",
+                            platformName = "抖音",
+                            userAgent = mobileUa,
+                            fallbackUrl = if (fallbackUrl.isNotBlank() && fallbackUrl != imgUrl) fallbackUrl else "",
+                        )
+                    )
+                }
             }
         }
 
-        // 视频流
+        // 视频流（纯视频作品；图集/实况的顶层 video 常常只是背景音乐）
         val video = itemObj.optJSONObject("video")
-        if (video != null) {
+        if (video != null && !hasImages) {
             val coverArr = video.optJSONObject("cover")?.optJSONArray("url_list")
             if (coverUrl.isBlank() && coverArr != null && coverArr.length() > 0) {
                 coverUrl = coverArr.optString(0)
@@ -141,6 +180,28 @@ object DouyinExtractor {
             coverUrl = coverUrl,
             candidates = candidates
         )
+    }
+
+    private fun firstHttpUrl(array: JSONArray?): String {
+        if (array == null) return ""
+        for (i in 0 until array.length()) {
+            val value = array.optString(i).trim()
+            if (value.startsWith("http")) return value
+        }
+        return ""
+    }
+
+    private fun findPlayUrl(video: JSONObject?): String {
+        if (video == null) return ""
+        val keys = listOf("play_addr", "play_addr_h264", "download_addr")
+        for (key in keys) {
+            val obj = video.optJSONObject(key) ?: continue
+            val raw = firstHttpUrl(obj.optJSONArray("url_list"))
+            if (raw.isNotBlank()) {
+                return raw.replace("playwm", "play")
+            }
+        }
+        return ""
     }
 
     private fun findAwemeDetail(node: Any?): JSONObject? {

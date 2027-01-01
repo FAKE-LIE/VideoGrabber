@@ -12,6 +12,7 @@ enum class SettingsDetail(
     DOWNLOAD(R.string.settings_download_settings_title),
     EXTRACTION(R.string.settings_extraction_settings_title),
     COOKIE(R.string.settings_cookie_title),
+    PLATFORM_COOKIES(R.string.platform_cookie_title),
     LOGS(R.string.settings_logs_entry),
     UPDATE(R.string.settings_update_title),
     ABOUT(R.string.settings_about_detail_title)

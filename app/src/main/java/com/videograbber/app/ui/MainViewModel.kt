@@ -19,7 +19,9 @@ import com.videograbber.app.domain.model.DownloadTask
 import com.videograbber.app.domain.model.ExtractResult
 import com.videograbber.app.data.GitHubCookieRepository
 import com.videograbber.app.data.LogStore
+import com.videograbber.app.data.PlatformCookieStore
 import com.videograbber.app.domain.model.ParseHistoryItem
+import com.videograbber.app.domain.model.PlatformCookieSite
 import com.videograbber.app.data.TokenSecureStorage
 import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.domain.model.YtDlpStatus
@@ -67,7 +69,10 @@ data class MainUiState(
     val cookieBusy: Boolean = false,
     val cookieConnectionMessage: UiText =
         text(R.string.cookie_status_untested),
-    val cookieLastUpdatedAt: Long? = null
+    val cookieLastUpdatedAt: Long? = null,
+    val xhsCookieSaved: Boolean = false,
+    val douyinCookieSaved: Boolean = false,
+    val platformCookieBusy: Boolean = false
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -85,13 +90,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val cookieRepository = GitHubCookieRepository(app)
 
+    private val platformCookieStore = PlatformCookieStore(app)
+
     private val _uiState = MutableStateFlow(
         MainUiState(
             history = historyRepository.loadHistory(),
             completedTasks = completedDownloadsRepository.loadCompleted(),
             settings = settingsRepository.loadSettings(),
             cookieTokenSaved = tokenStorage.hasToken(),
-            cookieSaved = cookieStorage.hasCookies()
+            cookieSaved = cookieStorage.hasCookies(),
+            xhsCookieSaved = runCatching {
+                platformCookieStore.hasCookie(PlatformCookieSite.XHS)
+            }.getOrDefault(false),
+            douyinCookieSaved = runCatching {
+                platformCookieStore.hasCookie(PlatformCookieSite.DOUYIN)
+            }.getOrDefault(false),
         )
     )
 
@@ -512,13 +525,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
 
             try {
+                val platformCookies = withContext(Dispatchers.IO) {
+                    val xhs = runCatching {
+                        platformCookieStore.readCookie(PlatformCookieSite.XHS)
+                    }.getOrNull().orEmpty()
+                    val douyin = runCatching {
+                        platformCookieStore.readCookie(PlatformCookieSite.DOUYIN)
+                    }.getOrNull().orEmpty()
+                    xhs to douyin
+                }
                 val result = VideoExtractor.extract(
                     context = getApplication(),
                     rawInput = raw,
                     useDesktopUa = settings.useDesktopUserAgent,
                     engineMode = settings.engineMode,
                     preferredQuality = settings.preferredQuality,
-                    xGifMode = settings.xGifMode
+                    xGifMode = settings.xGifMode,
+                    xhsCookie = platformCookies.first,
+                    douyinCookie = platformCookies.second,
                 )
 
                 if (YtDlpEngine.isInitialized()) {
@@ -850,7 +874,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             progressPercent = -1f,
             speedBytesPerSec = 0L,
             statusDetail = UiText.Raw(""),
-            errorMessage = UiText.Raw("")
+            errorMessage = UiText.Raw(""),
+            usedFallback = false,
+            livePhotoSplit = false,
+            secondaryFileName = "",
+            secondarySavedUri = "",
+            secondarySavedPath = "",
+            secondaryMimeType = "",
         )
 
         log(
@@ -892,13 +922,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteCompleted(task: DownloadTask, deleteFile: Boolean) {
-        if (deleteFile && task.savedUri.isNotBlank()) {
-            runCatching {
-                getApplication<Application>().contentResolver.delete(
-                    Uri.parse(task.savedUri),
-                    null,
-                    null
-                )
+        if (deleteFile) {
+            if (task.savedUri.isNotBlank()) {
+                runCatching {
+                    getApplication<Application>().contentResolver.delete(
+                        Uri.parse(task.savedUri),
+                        null,
+                        null
+                    )
+                }
+            }
+            if (task.secondarySavedUri.isNotBlank()) {
+                runCatching {
+                    getApplication<Application>().contentResolver.delete(
+                        Uri.parse(task.secondarySavedUri),
+                        null,
+                        null
+                    )
+                }
             }
         }
 
@@ -929,6 +970,60 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         _toast.tryEmit(text(R.string.history_cleared))
+    }
+
+    fun savePlatformCookie(site: PlatformCookieSite, rawCookie: String) {
+        if (_uiState.value.platformCookieBusy) return
+        val trimmed = rawCookie.trim()
+        if (trimmed.isEmpty()) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(platformCookieBusy = true) }
+            try {
+                withContext(Dispatchers.IO) {
+                    platformCookieStore.saveCookie(site, trimmed)
+                }
+                _uiState.update { state ->
+                    state.copy(
+                        platformCookieBusy = false,
+                        xhsCookieSaved = if (site == PlatformCookieSite.XHS) true else state.xhsCookieSaved,
+                        douyinCookieSaved = if (site == PlatformCookieSite.DOUYIN) true else state.douyinCookieSaved,
+                    )
+                }
+                _toast.tryEmit(text(R.string.platform_cookie_saved))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _uiState.update { it.copy(platformCookieBusy = false) }
+                _toast.tryEmit(text(R.string.platform_cookie_save_failed))
+            }
+        }
+    }
+
+    fun deletePlatformCookie(site: PlatformCookieSite) {
+        if (_uiState.value.platformCookieBusy) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(platformCookieBusy = true) }
+            try {
+                withContext(Dispatchers.IO) {
+                    platformCookieStore.deleteCookie(site)
+                }
+                _uiState.update { state ->
+                    state.copy(
+                        platformCookieBusy = false,
+                        xhsCookieSaved = if (site == PlatformCookieSite.XHS) false else state.xhsCookieSaved,
+                        douyinCookieSaved = if (site == PlatformCookieSite.DOUYIN) false else state.douyinCookieSaved,
+                    )
+                }
+                _toast.tryEmit(text(R.string.platform_cookie_deleted))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _uiState.update { it.copy(platformCookieBusy = false) }
+                _toast.tryEmit(text(R.string.platform_cookie_delete_failed))
+            }
+        }
     }
 
     fun updateSettings(settings: AppSettings) {
@@ -997,7 +1092,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
 
                         _toast.tryEmit(
-                            text(R.string.download_saved, result.fileName)
+                            when {
+                                result.livePhotoSplit -> text(R.string.download_saved_live_split)
+                                result.usedFallback -> text(
+                                    R.string.download_saved_fallback,
+                                    result.fileName
+                                )
+                                else -> text(R.string.download_saved, result.fileName)
+                            }
                         )
                     }
 

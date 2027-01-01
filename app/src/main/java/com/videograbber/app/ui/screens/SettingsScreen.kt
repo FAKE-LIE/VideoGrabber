@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -203,6 +204,12 @@ fun SettingsScreen(
                         title = stringResource(R.string.settings_cookie_entry),
                         icon = Icons.Rounded.Cookie,
                         onClick = { onOpenDetail(SettingsDetail.COOKIE) },
+                        showDivider = true,
+                    )
+                    AuroraListRow(
+                        title = stringResource(R.string.platform_cookie_entry),
+                        icon = Icons.Rounded.Key,
+                        onClick = { onOpenDetail(SettingsDetail.PLATFORM_COOKIES) },
                     )
                 }
             }

@@ -61,6 +61,12 @@ class AppStorage(context: Context) {
                             totalBytes = o.optLong("totalBytes", -1L),
                             savedUri = o.optString("savedUri"),
                             savedPath = o.optString("savedPath"),
+                            usedFallback = o.optBoolean("usedFallback", false),
+                            livePhotoSplit = o.optBoolean("livePhotoSplit", false),
+                            secondaryFileName = o.optString("secondaryFileName"),
+                            secondarySavedUri = o.optString("secondarySavedUri"),
+                            secondarySavedPath = o.optString("secondarySavedPath"),
+                            secondaryMimeType = o.optString("secondaryMimeType"),
                             createdAt = o.optLong("createdAt"),
                             finishedAt = o.optLong("finishedAt")
                         )
@@ -80,6 +86,12 @@ class AppStorage(context: Context) {
                 put("totalBytes", t.totalBytes)
                 put("savedUri", t.savedUri)
                 put("savedPath", t.savedPath)
+                put("usedFallback", t.usedFallback)
+                put("livePhotoSplit", t.livePhotoSplit)
+                put("secondaryFileName", t.secondaryFileName)
+                put("secondarySavedUri", t.secondarySavedUri)
+                put("secondarySavedPath", t.secondarySavedPath)
+                put("secondaryMimeType", t.secondaryMimeType)
                 put("createdAt", t.createdAt)
                 put("finishedAt", t.finishedAt)
                 put("candidate", JSONObject().apply {
