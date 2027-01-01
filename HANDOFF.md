@@ -9,16 +9,16 @@
 - 当前分支：`refactor/ui-v3`
 - 远端分支：`origin/refactor/ui-v3`（已推送；之后每完成一步推送一次）
 - 分支基线：`b9d5744`（PR #5 `feature/new-look` 合并后，未打 Tag、未发版）
-- 当前代码提交：`56c2133 chore: clean up legacy refactor code`
-- 当前进度：**步骤 1–9 已完成，最终交付后停止**
+- 当前代码提交：`55c47f4 feat: refine download and history empty states`
+- 当前进度：**步骤 1–9 已完成；下载/历史空状态已按设计图修订**
 - 已推送同名分支、未创建 PR、未合并、未打 Tag；README 已按用户要求更新免责声明，其它内容未改。
 - 当前全量单元测试：Debug 60 个、Release 60 个，全部通过，0 失败。
 - 最终已交付 APK：
-  - `VideoGrabber-v2.3.1-ui-v3-step9-final-debug-arm64-v8a.apk`
-    - SHA-256：`7cc658497677a6ccb09201a0af009d702380a639bd1760e471cf835df23b4975`
-  - `VideoGrabber-v2.3.1-ui-v3-step9-final-debug-armeabi-v7a.apk`
-    - SHA-256：`4f71c236a10a2575aca0c709d27818e60df6a0f704e3bc051130697444d530fe`
-- 最终测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-v2.3.1-ui-v3-step9-final-测试清单.md`
+  - `VideoGrabber-v2.3.1-ui-v3-step9-refine-debug-arm64-v8a.apk`
+    - SHA-256：`d6c0f86780c0bc2c2e93b37ae2425cc4a7cae38e23911373e1fbda0b192314cd`
+  - `VideoGrabber-v2.3.1-ui-v3-step9-refine-debug-armeabi-v7a.apk`
+    - SHA-256：`4c51bb5a5c6680f6d720e79f97d1ad95c049ee101fd334dc846711fadbf4b309`
+- 最终测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-v2.3.1-ui-v3-step9-refine-测试清单.md`
 - 包名：`com.videograbber.app.debug`；版本：2.3.1 / 13。
 
 ## 已完成
@@ -121,6 +121,18 @@
   - 删除 `SettingsNavigationTest.routeDepthMatchesNavigationLevel`（覆盖已删除的 `SettingsRouteState.depth`）。
   - 删除 `SettingsNavigationTest.transitionDirectionFollowsDepthChanges`（覆盖已删除的 `SettingsTransitionDirection`/`settingsTransitionDirection`）。
 - 已构建并交付第 9 步最终 Debug APK（arm64-v8a、armeabi-v7a）。
+
+### 后续设计修订：下载/历史空状态
+
+- `55c47f4 feat: refine download and history empty states`
+- 空状态卡片原先未铺满的原因：`AuroraCard`/`AuroraEmptyState` 没有 `fillMaxWidth`，在 `LazyColumn` 的 item 中按内容宽度包裹，没有跟随页面宽度。
+- 新增共享空状态卡片：卡片铺满页面宽度、占满剩余高度，底部预留底栏空间；圆形主题色图标底、标题 18sp、说明 14sp、下方胶囊按钮“去首页解析”。
+- 下载页“进行中/已完成”改为等宽分段控件；保留数量显示。
+- 已完成页“全部/视频/图/GIF/音频”改为四个等宽次级筛选；选中态沿用主题强调色。
+- 保存位置卡片改为两行：保存位置 · 原视频助手；视频 Movies · 图片 Pictures · 音频 Music。
+- 历史空状态说明改为“解析过的链接会记在这里，点击可重新解析”。
+- 空状态按钮通过 AppShell 回调切换到首页；没有改底栏、图标、非空列表和其它页面。
+- 本次修改后 Debug/Release 单元测试仍为 60/60 通过；已重新构建并交付 refine Debug APK。
 
 ## 当前已确认的视觉规则
 
