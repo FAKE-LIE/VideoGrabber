@@ -194,6 +194,8 @@
     <string name="settings_cookie_security">Token and cookies are encrypted and stored locally. Never share your token or cookies.txt with anyone.</string>
 
     <string name="home_title">Paste a link to save original-quality media</string>
+    <string name="home_section_link">Parse link</string>
+    <string name="home_section_result">Result</string>
     <string name="home_platform_x">X video/GIF/image</string>
     <string name="home_platform_youtube">YouTube</string>
     <string name="home_platform_tiktok">TikTok</string>

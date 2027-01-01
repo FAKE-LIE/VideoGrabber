@@ -193,6 +193,8 @@
     <string name="settings_cookie_security">Token 和 Cookie 会在本机加密保存。请勿将 Token 或 cookies.txt 分享给他人。</string>
 
     <string name="home_title">粘贴链接，一键保存原画媒体</string>
+    <string name="home_section_link">解析链接</string>
+    <string name="home_section_result">解析结果</string>
     <string name="home_platform_x">X 视频/GIF/原图</string>
     <string name="home_platform_youtube">YouTube</string>
     <string name="home_platform_tiktok">TikTok</string>

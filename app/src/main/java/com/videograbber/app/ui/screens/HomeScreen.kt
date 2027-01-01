@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,13 +35,8 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TravelExplore
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,25 +52,33 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.videograbber.app.R
 import com.videograbber.app.domain.model.MediaKind
 import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.extract.VideoExtractor
 import com.videograbber.app.i18n.asString
-import com.videograbber.app.ui.components.LocalPagePreviewMode
 import com.videograbber.app.ui.MainUiState
-import com.videograbber.app.ui.localizedQualityLabel
-import com.videograbber.app.ui.localizedSourceTag
+import com.videograbber.app.ui.components.AuroraButtonStyle
+import com.videograbber.app.ui.components.AuroraCard
+import com.videograbber.app.ui.components.AuroraListGroup
+import com.videograbber.app.ui.components.AuroraListRow
+import com.videograbber.app.ui.components.AuroraPillButton
+import com.videograbber.app.ui.components.AuroraSectionLabel
+import com.videograbber.app.ui.components.LocalPagePreviewMode
+import com.videograbber.app.ui.designsystem.AuroraInnerShape
+import com.videograbber.app.ui.designsystem.AuroraRadii
+import com.videograbber.app.ui.designsystem.AuroraSpacing
+import com.videograbber.app.ui.designsystem.AuroraTypography
 import com.videograbber.app.ui.localizedMediaTitle
 import com.videograbber.app.ui.localizedPlatformName
+import com.videograbber.app.ui.localizedQualityLabel
+import com.videograbber.app.ui.localizedSourceTag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -98,61 +100,57 @@ fun HomeScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp,
-            top = 16.dp,
-            end = 16.dp,
+            start = AuroraSpacing.Large,
+            top = AuroraSpacing.Small,
+            end = AuroraSpacing.Large,
             bottom = bottomContentPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        // 顶部引导与输入卡片
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.home_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (state.detectedPlatform.isNotBlank()) {
+            AuroraSectionLabel(stringResource(R.string.home_section_link))
+        }
+
+        item {
+            AuroraCard {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(AuroraSpacing.Medium),
+                ) {
+                    if (state.detectedPlatform.isNotBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            val unsupported = state.detectedPlatform.contains("不支持")
                             Text(
                                 text = localizedPlatformName(state.detectedPlatform),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (state.detectedPlatform.contains("不支持")) {
+                                style = AuroraTypography.labelSmall,
+                                color = if (unsupported) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(AuroraRadii.ExtraSmall))
                                     .background(
-                                        (if (state.detectedPlatform.contains("不支持")) {
-                                            MaterialTheme.colorScheme.error
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        }).copy(alpha = 0.14f)
+                                        (
+                                            if (unsupported) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                            ).copy(alpha = 0.14f)
                                     )
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .padding(horizontal = AuroraSpacing.Small, vertical = 3.dp),
                             )
                         }
                     }
 
-                    Spacer(Modifier.height(8.dp))
-                    // 支持平台徽章栏
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         listOf(
                             stringResource(R.string.home_platform_x),
@@ -165,17 +163,16 @@ fun HomeScreen(
                         ).forEach { tag ->
                             Text(
                                 text = tag,
-                                fontSize = 10.sp,
+                                style = AuroraTypography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(AuroraRadii.ExtraSmall))
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = state.inputUrl,
                         onValueChange = onInputChange,
@@ -183,362 +180,295 @@ fun HomeScreen(
                         minLines = 2,
                         maxLines = 4,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = AuroraInnerShape,
                     )
-                    Spacer(Modifier.height(10.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(AuroraSpacing.Small),
                     ) {
-                        OutlinedButton(
+                        AuroraPillButton(
+                            text = stringResource(R.string.home_paste_clipboard),
                             onClick = {
                                 val text = clipboard.getText()?.text.orEmpty()
                                 if (text.isNotBlank()) onInputChange(text)
                             },
+                            style = AuroraButtonStyle.Secondary,
+                            icon = Icons.Rounded.ContentPaste,
+                            minHeight = 44.dp,
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 8.dp)
-                        ) {
-                            Icon(Icons.Rounded.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(stringResource(R.string.home_paste_clipboard), fontSize = 13.sp)
-                        }
-                        OutlinedButton(
+                        )
+                        AuroraPillButton(
+                            text = stringResource(R.string.action_clear),
                             onClick = onClear,
+                            style = AuroraButtonStyle.Secondary,
+                            icon = Icons.Rounded.Clear,
+                            minHeight = 44.dp,
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 8.dp)
-                        ) {
-                            Icon(Icons.Rounded.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(stringResource(R.string.action_clear), fontSize = 13.sp)
-                        }
+                        )
                     }
 
-                    Spacer(Modifier.height(10.dp))
-                    Button(
+                    AuroraPillButton(
+                        text = if (state.isExtracting) {
+                            stringResource(R.string.home_parse_loading)
+                        } else {
+                            stringResource(R.string.home_parse_button)
+                        },
                         onClick = onParse,
                         enabled = !state.isExtracting,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        if (state.isExtracting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.home_parse_loading))
-                        } else {
-                            Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                stringResource(R.string.home_parse_button),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp
-                            )
-                        }
-                    }
+                        loading = state.isExtracting,
+                        style = AuroraButtonStyle.Primary,
+                        icon = if (state.isExtracting) null else Icons.Rounded.Search,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
 
-        // 解析结果区域
         val result = state.extractResult
         if (result != null) {
+            item {
+                AuroraSectionLabel(stringResource(R.string.home_section_result))
+            }
+
             if (result.errorMessage != null) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                        shape = RoundedCornerShape(16.dp)
+                    AuroraCard(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentPadding = PaddingValues(14.dp),
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(
-                                text = stringResource(R.string.home_parse_failed),
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                        Text(
+                            text = stringResource(R.string.home_parse_failed),
+                            style = AuroraTypography.titleSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        Spacer(Modifier.height(AuroraSpacing.XSmall))
+                        Text(
+                            text = result.errorMessage.asString(),
+                            style = AuroraTypography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        if (!result.sourceUrl.contains("channels.weixin.qq.com", true) &&
+                            !result.sourceUrl.contains("weixin.qq.com/sph/", true)
+                        ) {
+                            Spacer(Modifier.height(AuroraSpacing.Small))
+                            AuroraPillButton(
+                                text = stringResource(R.string.home_open_in_sniffer),
+                                onClick = { onOpenSniffer(result.sourceUrl) },
+                                style = AuroraButtonStyle.Secondary,
+                                icon = Icons.Rounded.TravelExplore,
+                                minHeight = 40.dp,
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = result.errorMessage.asString(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            if (!result.sourceUrl.contains("channels.weixin.qq.com", true) &&
-                                !result.sourceUrl.contains("weixin.qq.com/sph/", true)
-                            ) {
-                                Spacer(Modifier.height(8.dp))
-                                OutlinedButton(onClick = { onOpenSniffer(result.sourceUrl) }) {
-                                    Icon(Icons.Rounded.TravelExplore, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(stringResource(R.string.home_open_in_sniffer))
-                                }
-                            }
                         }
                     }
                 }
             } else {
-                // 媒体信息头卡片
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                NetworkThumbnail(
-                                    url = result.coverUrl,
-                                    kind = result.candidates.firstOrNull()?.streamType?.kind ?: MediaKind.VIDEO,
-                                    modifier = Modifier
-                                        .size(width = 96.dp, height = 68.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                    AuroraCard(contentPadding = PaddingValues(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            NetworkThumbnail(
+                                url = result.coverUrl,
+                                kind = result.candidates.firstOrNull()?.streamType?.kind
+                                    ?: MediaKind.VIDEO,
+                                modifier = Modifier
+                                    .size(width = 104.dp, height = 72.dp)
+                                    .clip(RoundedCornerShape(AuroraRadii.Medium))
+                            )
+                            Spacer(Modifier.width(AuroraSpacing.Medium))
+                            Column(modifier = Modifier.weight(1f)) {
+                                val fallbackTitle = stringResource(R.string.home_recognized_media)
+                                val displayPageTitle = localizedMediaTitle(
+                                    result.pageTitle.ifBlank { fallbackTitle }
                                 )
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    val fallbackTitle = stringResource(R.string.home_recognized_media)
-                                    val displayPageTitle = localizedMediaTitle(
-                                        result.pageTitle.ifBlank { fallbackTitle }
-                                    )
+                                Text(
+                                    text = displayPageTitle,
+                                    style = AuroraTypography.titleMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (result.authorName.isNotBlank()) {
+                                    Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = displayPageTitle,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (result.authorName.isNotBlank()) {
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = result.authorName,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                    val platformName = localizedPlatformName(result.platformName)
-                                    val resourceCountLabel = pluralStringResource(
-                                        R.plurals.home_resource_count,
-                                        result.candidates.size,
-                                        result.candidates.size
-                                    )
-                                    val infoParts = buildList {
-                                        if (result.platformName.isNotBlank()) add(platformName)
-                                        add(resourceCountLabel)
-                                        if (result.durationSec > 0) add(DownloadEngine.formatDuration(result.durationSec))
-                                    }
-                                    Text(
-                                        text = infoParts.joinToString(" · "),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = result.authorName,
+                                        style = AuroraTypography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
+                                Spacer(Modifier.height(AuroraSpacing.XSmall))
+                                val platformName = localizedPlatformName(result.platformName)
+                                val resourceCountLabel = pluralStringResource(
+                                    R.plurals.home_resource_count,
+                                    result.candidates.size,
+                                    result.candidates.size
+                                )
+                                val infoParts = buildList {
+                                    if (result.platformName.isNotBlank()) add(platformName)
+                                    add(resourceCountLabel)
+                                    if (result.durationSec > 0) {
+                                        add(DownloadEngine.formatDuration(result.durationSec))
+                                    }
+                                }
+                                Text(
+                                    text = infoParts.joinToString(" · "),
+                                    style = AuroraTypography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
+                        }
 
-                            // 如果存在多个图片/GIF（例如 X 多图推文），提供一键批量保存按钮
-                            val imageOrGifList = result.candidates.filter {
-                                it.streamType.kind == MediaKind.IMAGE || it.streamType.kind == MediaKind.GIF
-                            }
-                            if (imageOrGifList.size > 1) {
-                                Spacer(Modifier.height(10.dp))
-                                OutlinedButton(
-                                    onClick = { onDownloadAll(imageOrGifList) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(vertical = 8.dp)
-                                ) {
-                                    Icon(Icons.Rounded.DownloadForOffline, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        stringResource(
-                                            R.string.home_download_all_images_gif,
-                                            imageOrGifList.size
-                                        ),
-                                        fontSize = 13.sp
-                                    )
-                                }
-                            }
+                        val imageOrGifList = result.candidates.filter {
+                            it.streamType.kind == MediaKind.IMAGE ||
+                                it.streamType.kind == MediaKind.GIF
+                        }
+                        if (imageOrGifList.size > 1) {
+                            Spacer(Modifier.height(AuroraSpacing.Small))
+                            AuroraPillButton(
+                                text = stringResource(
+                                    R.string.home_download_all_images_gif,
+                                    imageOrGifList.size
+                                ),
+                                onClick = { onDownloadAll(imageOrGifList) },
+                                style = AuroraButtonStyle.Secondary,
+                                icon = Icons.Rounded.DownloadForOffline,
+                                minHeight = 40.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
 
-                // 提示信息
                 if (result.tipMessage != null) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            ),
-                            shape = RoundedCornerShape(14.dp)
+                        AuroraCard(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentPadding = PaddingValues(14.dp),
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Row(verticalAlignment = Alignment.Top) {
-                                    Icon(
-                                        Icons.Rounded.Info,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = result.tipMessage.asString(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                if (result.candidates.isEmpty()) {
-                                    Spacer(Modifier.height(10.dp))
-                                    Button(onClick = { onOpenSniffer(result.sourceUrl) }) {
-                                        Icon(Icons.Rounded.TravelExplore, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(stringResource(R.string.home_open_sniffer_capture))
-                                    }
-                                }
+                            Row(verticalAlignment = Alignment.Top) {
+                                Icon(
+                                    Icons.Rounded.Info,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(AuroraSpacing.Small))
+                                Text(
+                                    text = result.tipMessage.asString(),
+                                    style = AuroraTypography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            if (result.candidates.isEmpty()) {
+                                Spacer(Modifier.height(AuroraSpacing.Small))
+                                AuroraPillButton(
+                                    text = stringResource(R.string.home_open_sniffer_capture),
+                                    onClick = { onOpenSniffer(result.sourceUrl) },
+                                    style = AuroraButtonStyle.Primary,
+                                    icon = Icons.Rounded.TravelExplore,
+                                    minHeight = 40.dp,
+                                )
                             }
                         }
                     }
                 }
 
-                // 资源候选列表
                 items(result.candidates, key = { it.id }) { candidate ->
                     CandidateRowCard(
                         candidate = candidate,
-                        showThumb = candidate.streamType.kind == MediaKind.IMAGE || candidate.streamType.kind == MediaKind.GIF,
-                        onDownload = { onDownload(candidate) }
+                        showThumb = candidate.streamType.kind == MediaKind.IMAGE ||
+                            candidate.streamType.kind == MediaKind.GIF,
+                        onDownload = { onDownload(candidate) },
                     )
                 }
 
                 if (result.candidates.isNotEmpty()) {
                     item {
-                        TextButton(
+                        AuroraPillButton(
+                            text = stringResource(R.string.home_try_sniffer_more),
                             onClick = { onOpenSniffer(result.sourceUrl) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Rounded.TravelExplore, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                stringResource(R.string.home_try_sniffer_more),
-                                fontSize = 12.sp
-                            )
-                        }
+                            style = AuroraButtonStyle.Secondary,
+                            icon = Icons.Rounded.TravelExplore,
+                            minHeight = 40.dp,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
         }
 
-        // 解析历史
         if (state.history.isNotEmpty()) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            stringResource(R.string.home_recent_parses),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    AuroraSectionLabel(
+                        title = stringResource(R.string.home_recent_parses),
+                        modifier = Modifier.weight(1f),
+                    )
                     TextButton(onClick = onClearHistory) {
                         Text(
-                            stringResource(R.string.action_clear),
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = stringResource(R.string.action_clear),
+                            style = AuroraTypography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
-            items(state.history.take(8), key = { it.url }) { item ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.clickable {
-                        onInputChange(item.url)
-                        onParse()
-                    }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (item.platformName.isNotBlank()) {
-                                Text(
-                                    text = localizedPlatformName(item.platformName),
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                                )
-                            }
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = pluralStringResource(
-                                R.plurals.home_recent_url_line,
-                                item.count,
-                                item.url,
-                                item.count
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+            item {
+                AuroraListGroup {
+                    val recent = state.history.take(8)
+                    recent.forEachIndexed { index, item ->
+                        val platform = localizedPlatformName(item.platformName)
+                        val urlLine = pluralStringResource(
+                            R.plurals.home_recent_url_line,
+                            item.count,
+                            item.url,
+                            item.count
+                        )
+                        AuroraListRow(
+                            title = item.title,
+                            summary = if (platform.isNotBlank()) {
+                                "$platform · $urlLine"
+                            } else {
+                                urlLine
+                            },
+                            icon = Icons.Rounded.History,
+                            onClick = {
+                                onInputChange(item.url)
+                                onParse()
+                            },
+                            showDivider = index != recent.lastIndex,
                         )
                     }
                 }
             }
         }
 
-        // 小贴士
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            AuroraSectionLabel(stringResource(R.string.home_usage_title))
+        }
+        item {
+            AuroraCard(contentPadding = PaddingValues(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AuroraSpacing.XSmall)) {
                     Text(
-                        stringResource(R.string.home_usage_title),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
+                        text = stringResource(R.string.home_usage_1),
+                        style = AuroraTypography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        stringResource(R.string.home_usage_1),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = stringResource(R.string.home_usage_2),
+                        style = AuroraTypography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        stringResource(R.string.home_usage_2),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        stringResource(R.string.home_usage_3),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = stringResource(R.string.home_usage_3),
+                        style = AuroraTypography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -550,19 +480,14 @@ fun HomeScreen(
 fun CandidateRowCard(
     candidate: VideoCandidate,
     showThumb: Boolean = false,
-    onDownload: () -> Unit
+    onDownload: () -> Unit,
 ) {
     val badgeColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(14.dp)
-    ) {
+    AuroraCard(contentPadding = PaddingValues(12.dp)) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             if (showThumb && candidate.coverUrl.startsWith("http")) {
                 NetworkThumbnail(
@@ -570,31 +495,30 @@ fun CandidateRowCard(
                     kind = candidate.streamType.kind,
                     modifier = Modifier
                         .size(56.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(AuroraRadii.Medium)),
                 )
                 Spacer(Modifier.width(10.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         text = localizedQualityLabel(candidate.qualityLabel),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = AuroraTypography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     Text(
                         text = stringResource(candidate.streamType.labelRes),
-                        fontSize = 10.sp,
+                        style = AuroraTypography.labelSmall,
                         color = badgeColor,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(AuroraRadii.ExtraSmall))
                             .background(badgeColor.copy(alpha = 0.14f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
                 Spacer(Modifier.height(3.dp))
@@ -606,10 +530,10 @@ fun CandidateRowCard(
                 }.joinToString(" · ")
                 Text(
                     text = meta,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = AuroraTypography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.width(10.dp))
@@ -619,32 +543,27 @@ fun CandidateRowCard(
                         Icons.Rounded.Lock,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         stringResource(R.string.home_encrypted_stream),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.error
+                        style = AuroraTypography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             } else {
-                Button(
+                AuroraPillButton(
+                    text = if (candidate.convertToGif) {
+                        stringResource(R.string.home_convert)
+                    } else {
+                        stringResource(R.string.home_download)
+                    },
                     onClick = onDownload,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = if (candidate.convertToGif) {
-                            stringResource(R.string.home_convert)
-                        } else {
-                            stringResource(R.string.home_download)
-                        },
-                        fontSize = 13.sp
-                    )
-                }
+                    style = AuroraButtonStyle.Primary,
+                    icon = Icons.Rounded.Download,
+                    minHeight = 40.dp,
+                )
             }
         }
     }
@@ -679,7 +598,7 @@ fun NetworkThumbnail(
 
     Box(
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         val bmp = bitmap
         if (bmp != null) {
@@ -687,7 +606,7 @@ fun NetworkThumbnail(
                 bitmap = bmp.asImageBitmap(),
                 contentDescription = stringResource(R.string.home_media_preview),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
             val icon = when (kind) {
@@ -700,7 +619,7 @@ fun NetworkThumbnail(
                 icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(28.dp),
             )
         }
     }

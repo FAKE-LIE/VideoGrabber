@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.videograbber.app.ui.designsystem.AuroraCardShape
 import com.videograbber.app.ui.designsystem.AuroraPillShape
@@ -129,6 +130,7 @@ fun AuroraPillButton(
     style: AuroraButtonStyle = AuroraButtonStyle.Primary,
     icon: ImageVector? = null,
     loading: Boolean = false,
+    minHeight: Dp = 48.dp,
 ) {
     val content: @Composable RowScope.() -> Unit = {
         if (loading) {
@@ -149,7 +151,7 @@ fun AuroraPillButton(
         Text(text = text, style = AuroraTypography.labelLarge)
     }
 
-    val buttonModifier = modifier.defaultMinSize(minHeight = 48.dp)
+    val buttonModifier = modifier.defaultMinSize(minHeight = minHeight)
 
     when (style) {
         AuroraButtonStyle.Primary -> Button(
