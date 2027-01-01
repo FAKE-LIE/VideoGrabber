@@ -10,6 +10,7 @@ import com.videograbber.app.R
 fun platformUiText(raw: String): UiText = when (raw) {
     "B站" -> text(R.string.platform_bilibili)
     "抖音" -> text(R.string.platform_douyin)
+    "小红书" -> text(R.string.platform_xiaohongshu)
     "微信视频号" -> text(R.string.platform_wechat_channels)
     "微信视频号（不支持）" -> text(R.string.platform_wechat_channels_unsupported)
     "M3U8 流" -> text(R.string.platform_m3u8)

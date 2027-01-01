@@ -187,7 +187,10 @@ data class VideoCandidate(
     // 请求上下文：只保存非敏感信息，Cookie 不落盘
     val origin: String = "",
     val userAgent: String = "",
-    val useWebCookies: Boolean = false
+    val useWebCookies: Boolean = false,
+    val alternateUrl: String = "",
+    val fallbackUrl: String = "",
+    val motionPhotoVideoUrl: String = ""
 )
 
 data class ExtractResult(
@@ -228,6 +231,12 @@ data class DownloadTask(
     val segmentTotal: Int = 0,
     val savedUri: String = "",
     val savedPath: String = "",
+    val usedFallback: Boolean = false,
+    val livePhotoSplit: Boolean = false,
+    val secondaryFileName: String = "",
+    val secondarySavedUri: String = "",
+    val secondarySavedPath: String = "",
+    val secondaryMimeType: String = "",
     val errorMessage: UiText = UiText.Raw(""),
     val createdAt: Long = System.currentTimeMillis(),
     val finishedAt: Long = 0L
@@ -240,6 +249,13 @@ data class DownloadTask(
             totalBytes > 0 -> (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
             else -> 0f
         }
+}
+
+enum class PlatformCookieSite(
+    @StringRes val labelRes: Int
+) {
+    XHS(com.videograbber.app.R.string.platform_cookie_xhs),
+    DOUYIN(com.videograbber.app.R.string.platform_cookie_douyin)
 }
 
 data class AppSettings(

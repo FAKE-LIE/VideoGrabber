@@ -77,6 +77,7 @@ object VideoExtractor {
             lower.contains("youtube.com") || lower.contains("youtu.be") -> "YouTube"
             lower.contains("tiktok.com") -> "TikTok"
             DouyinExtractor.isDouyinUrl(url) -> "抖音"
+            XhsExtractor.isXhsUrl(url) -> "小红书"
             lower.contains("bilibili.com") || lower.contains("b23.tv") -> "B站"
             lower.contains("instagram.com") -> "Instagram"
             lower.contains("reddit.com") || lower.contains("v.redd.it") -> "Reddit"
@@ -119,7 +120,9 @@ object VideoExtractor {
         useDesktopUa: Boolean = true,
         engineMode: EngineMode = EngineMode.AUTO,
         preferredQuality: PreferredQuality = PreferredQuality.BEST,
-        xGifMode: XGifMode = XGifMode.BOTH
+        xGifMode: XGifMode = XGifMode.BOTH,
+        xhsCookie: String = "",
+        douyinCookie: String = "",
     ): ExtractResult = withContext(Dispatchers.IO) {
         val url = extractFirstUrl(rawInput)
             ?: return@withContext ExtractResult(
@@ -215,9 +218,21 @@ object VideoExtractor {
                 }
             }
 
-            // 5. 抖音公开分享链接（先轻量解析，失败自动交由 yt-dlp）
+            // 5. 小红书公开分享链接（专用移动页解析）
+            if (XhsExtractor.isXhsUrl(url)) {
+                val xhsRes = XhsExtractor.extract(url, xhsCookie)
+                if (xhsRes != null && xhsRes.candidates.isNotEmpty()) return@withContext xhsRes
+                return@withContext ExtractResult(
+                    sourceUrl = url,
+                    pageTitle = "小红书笔记",
+                    platformName = "小红书",
+                    tipMessage = text(R.string.video_tip_xiaohongshu_unavailable)
+                )
+            }
+
+            // 6. 抖音公开分享链接（先轻量解析，失败自动交由 yt-dlp）
             if (DouyinExtractor.isDouyinUrl(url)) {
-                val dyRes = DouyinExtractor.extract(url)
+                val dyRes = DouyinExtractor.extract(url, douyinCookie)
                 if (dyRes != null && dyRes.candidates.isNotEmpty()) return@withContext dyRes
                 if (engineMode != EngineMode.NATIVE) {
                     val ytRes = YtDlpEngine.extractInfo(context, url, "抖音", preferredQuality)
@@ -231,7 +246,7 @@ object VideoExtractor {
                 )
             }
 
-            // 6. B站公开视频（含 b23.tv 短链）
+            // 7. B站公开视频（含 b23.tv 短链）
             if (url.contains("bilibili.com", true) || url.contains("b23.tv", true)) {
                 val biliRes = extractBilibiliPublic(url, ua)
                 if (biliRes != null && biliRes.candidates.isNotEmpty()) return@withContext biliRes
@@ -242,7 +257,7 @@ object VideoExtractor {
                 if (biliRes != null) return@withContext biliRes
             }
 
-            // 7. 通用网页 HTML 提取
+            // 8. 通用网页 HTML 提取
             val htmlRes = extractFromHtml(url, ua, platform)
             if (htmlRes.candidates.isNotEmpty()) return@withContext htmlRes
 

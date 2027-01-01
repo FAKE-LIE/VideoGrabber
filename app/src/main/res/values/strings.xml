@@ -289,6 +289,7 @@
 
     <string name="platform_bilibili">B站</string>
     <string name="platform_douyin">抖音</string>
+    <string name="platform_xiaohongshu">小红书</string>
     <string name="platform_wechat_channels">微信视频号</string>
     <string name="platform_wechat_channels_unsupported">微信视频号（不支持）</string>
     <string name="platform_m3u8">M3U8 流</string>
@@ -571,4 +572,33 @@
     <string name="title_x_post_media">X 推文媒体</string>
     <string name="title_douyin_post">抖音作品</string>
     <string name="title_generated_media">媒体_%1$s</string>
+    <string name="platform_cookie_entry">平台 Cookie</string>
+    <string name="platform_cookie_title">小红书 / 抖音 Cookie</string>
+    <string name="platform_cookie_desc">提前填写后只用于对应平台的页面解析；不填也能使用。Cookie 只保存在本机加密存储，不写入日志。</string>
+    <string name="platform_cookie_xhs">小红书 Cookie</string>
+    <string name="platform_cookie_douyin">抖音 Cookie</string>
+    <string name="platform_cookie_saved_status">已保存，可用于解析</string>
+    <string name="platform_cookie_not_saved">未填写；不填也能尝试公开链接</string>
+    <string name="platform_cookie_field_label">Cookie 请求头</string>
+    <string name="platform_cookie_placeholder">粘贴浏览器里的 Cookie 值</string>
+    <string name="platform_cookie_save">保存</string>
+    <string name="platform_cookie_delete">删除</string>
+    <string name="platform_cookie_saved">平台 Cookie 已保存</string>
+    <string name="platform_cookie_deleted">平台 Cookie 已删除</string>
+    <string name="platform_cookie_save_failed">平台 Cookie 保存失败</string>
+    <string name="platform_cookie_delete_failed">平台 Cookie 删除失败</string>
+    <string name="video_tip_xiaohongshu_unavailable">小红书解析失败，请检查链接或填写 Cookie</string>
+    <string name="quality_xhs_original_video">原画视频（无水印）</string>
+    <string name="quality_xhs_video">原画视频</string>
+    <string name="quality_live_photo">实况照片（Motion Photo）</string>
+    <string name="source_xhs_image">小红书原图</string>
+    <string name="source_xhs_video">小红书原视频</string>
+    <string name="source_xhs_live">小红书实况</string>
+    <string name="source_douyin_live">抖音实况</string>
+    <string name="download_detail_motion_photo">正在合成实况照片…</string>
+    <string name="download_detail_fallback">原文件获取失败，尝试带水印版本…</string>
+    <string name="download_saved_fallback">原文件失败，已回退带水印版本：%1$s</string>
+    <string name="download_saved_live_split">实况合成失败，已分别保存图片和视频</string>
+    <string name="quality_live_photo_unverified">实况照片（Motion Photo，未验证）</string>
+    <string name="source_douyin_live_unverified">抖音实况（未验证）</string>
 </resources>

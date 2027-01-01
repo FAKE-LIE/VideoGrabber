@@ -114,6 +114,12 @@ object DownloadEngine {
         var tempFile = File(tempDir, task.fileName)
         var finalFileName = task.fileName
         var finalStreamType = task.candidate.streamType
+        var usedFallback = false
+        var livePhotoSplit = false
+        var secondaryFileName = ""
+        var secondarySavedUri = ""
+        var secondarySavedPath = ""
+        var secondaryMimeType = ""
 
         try {
             val working = task.copy(
@@ -159,7 +165,108 @@ object DownloadEngine {
                     produced.length()
                 }
 
-                // 2. X 动图 MP4 下载后通过内置 FFmpeg 本地转换为真 .gif
+                // 2. 小红书/抖音实况：静帧 + 视频合成 Motion Photo；合成失败则分开保存
+                task.candidate.motionPhotoVideoUrl.isNotBlank() -> {
+                    val stillFile = File(tempDir, "live_still.bin")
+                    val liveVideoFile = File(tempDir, "live_video.mp4")
+                    val stillFallback = downloadDirectWithFallback(
+                        candidate = task.candidate.copy(
+                            motionPhotoVideoUrl = "",
+                            fallbackUrl = task.candidate.fallbackUrl,
+                        ),
+                        ua = ua,
+                        outputFile = stillFile,
+                        cookieFallback = cookieFallback,
+                        onFallback = {
+                            usedFallback = true
+                            onUpdate(
+                                working.copy(
+                                    statusDetail = text(R.string.download_detail_fallback)
+                                )
+                            )
+                        },
+                        onProgress = { bytes, total, speed ->
+                            onUpdate(
+                                working.copy(
+                                    downloadedBytes = bytes,
+                                    totalBytes = total,
+                                    speedBytesPerSec = speed
+                                )
+                            )
+                        }
+                    )
+                    if (stillFallback) usedFallback = true
+                    val liveVideoCandidate = task.candidate.copy(
+                        url = task.candidate.motionPhotoVideoUrl,
+                        title = "${task.candidate.title}_video",
+                        alternateUrl = "",
+                        fallbackUrl = "",
+                        motionPhotoVideoUrl = "",
+                    )
+                    downloadDirect(
+                        candidate = liveVideoCandidate,
+                        ua = ua,
+                        outputFile = liveVideoFile,
+                        cookieFallback = cookieFallback,
+                        onProgress = { bytes, _, _ ->
+                            onUpdate(
+                                working.copy(
+                                    downloadedBytes = bytes,
+                                    statusDetail = text(R.string.download_detail_fetch_mp4)
+                                )
+                            )
+                        }
+                    )
+                    onUpdate(
+                        working.copy(
+                            status = DownloadStatus.CONVERTING,
+                            speedBytesPerSec = 0L,
+                            progressPercent = -1f,
+                            statusDetail = text(R.string.download_detail_motion_photo)
+                        )
+                    )
+                    validateDownloadedFile(stillFile)
+                    validateDownloadedFile(liveVideoFile)
+                    try {
+                        val motionFile = File(tempDir, "motion_photo.jpg")
+                        MotionPhotoBuilder.compose(stillFile, liveVideoFile, motionFile)
+                        tempFile = motionFile
+                        finalStreamType = VideoStreamType.IMAGE_JPG
+                        finalFileName = VideoExtractor.sanitizeFileName(
+                            task.candidate.title,
+                            "MP.jpg"
+                        )
+                        motionFile.length()
+                    } catch (composeError: Exception) {
+                        if (composeError is CancellationException) throw composeError
+                        val fallbackVideoName = VideoExtractor.sanitizeFileName(
+                            task.candidate.title + "_实况视频",
+                            "mp4"
+                        )
+                        val (videoUri, videoPath) = saveToMediaStore(
+                            context = context,
+                            sourceFile = liveVideoFile,
+                            fileName = fallbackVideoName,
+                            mimeType = "video/mp4",
+                            kind = MediaKind.VIDEO
+                        )
+                        livePhotoSplit = true
+                        secondaryFileName = fallbackVideoName
+                        secondarySavedUri = videoUri.toString()
+                        secondarySavedPath = videoPath
+                        secondaryMimeType = "video/mp4"
+                        tempFile = stillFile
+                        finalStreamType = detectImageStreamType(stillFile)
+                            ?: VideoStreamType.IMAGE_JPG
+                        finalFileName = VideoExtractor.sanitizeFileName(
+                            task.candidate.title,
+                            finalStreamType.ext
+                        )
+                        stillFile.length()
+                    }
+                }
+
+                // 3. X 动图 MP4 下载后通过内置 FFmpeg 本地转换为真 .gif
                 task.candidate.convertToGif -> {
                     val mp4File = File(tempDir, "source_gif.mp4")
                     downloadDirect(
@@ -194,7 +301,7 @@ object DownloadEngine {
                     gifFile.length()
                 }
 
-                // 3. HLS M3U8 分片并发下载与合并
+                // 4. HLS M3U8 分片并发下载与合并
                 task.candidate.streamType == VideoStreamType.HLS_M3U8 -> {
                     downloadHlsAndMerge(
                         candidate = task.candidate,
@@ -217,13 +324,21 @@ object DownloadEngine {
                     )
                 }
 
-                // 4. 直链视频 / GIF / 高清原图
+                // 5. 直链视频 / GIF / 高清原图
                 else -> {
-                    downloadDirect(
+                    val fallbackUsed = downloadDirectWithFallback(
                         candidate = task.candidate,
                         ua = ua,
                         outputFile = tempFile,
                         cookieFallback = cookieFallback,
+                        onFallback = {
+                            usedFallback = true
+                            onUpdate(
+                                working.copy(
+                                    statusDetail = text(R.string.download_detail_fallback)
+                                )
+                            )
+                        },
                         onProgress = { bytes, total, speed ->
                             onUpdate(
                                 working.copy(
@@ -234,12 +349,27 @@ object DownloadEngine {
                             )
                         }
                     )
+                    if (fallbackUsed) usedFallback = true
+                    tempFile.length()
                 }
             }
 
             ensureActive()
             if (!tempFile.isFile || tempFile.length() <= 0L || finalBytes <= 0L) {
                 throw LocalizedException(text(R.string.download_error_not_complete))
+            }
+            if (
+                task.candidate.motionPhotoVideoUrl.isBlank() &&
+                finalStreamType.kind == MediaKind.IMAGE
+            ) {
+                val detected = detectImageStreamType(tempFile)
+                if (detected != null && detected != finalStreamType) {
+                    finalStreamType = detected
+                    finalFileName = VideoExtractor.sanitizeFileName(
+                        task.candidate.title,
+                        finalStreamType.ext
+                    )
+                }
             }
 
             val mimeType = finalStreamType.mimeType
@@ -269,9 +399,19 @@ object DownloadEngine {
                 totalBytes = finalBytes,
                 speedBytesPerSec = 0L,
                 progressPercent = 100f,
-                statusDetail = text(R.string.download_saved_to_path, savedPath),
+                statusDetail = when {
+                    livePhotoSplit -> text(R.string.download_saved_live_split)
+                    usedFallback -> text(R.string.download_saved_fallback, finalFileName)
+                    else -> text(R.string.download_saved_to_path, savedPath)
+                },
                 savedUri = savedUri.toString(),
                 savedPath = savedPath,
+                usedFallback = usedFallback,
+                livePhotoSplit = livePhotoSplit,
+                secondaryFileName = secondaryFileName,
+                secondarySavedUri = secondarySavedUri,
+                secondarySavedPath = secondarySavedPath,
+                secondaryMimeType = secondaryMimeType,
                 finishedAt = System.currentTimeMillis()
             ).also(onUpdate)
         } catch (ce: CancellationException) {
@@ -294,6 +434,96 @@ object DownloadEngine {
             failed
         } finally {
             runCatching { tempDir.deleteRecursively() }
+        }
+    }
+
+    private suspend fun downloadDirectWithFallback(
+        candidate: VideoCandidate,
+        ua: String,
+        outputFile: File,
+        cookieFallback: CookieFallbackSession,
+        onFallback: () -> Unit,
+        onProgress: (downloaded: Long, total: Long, speed: Long) -> Unit,
+    ): Boolean {
+        var lastError: Exception? = null
+        try {
+            downloadDirect(candidate, ua, outputFile, cookieFallback, onProgress)
+            return false
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (primaryError: Exception) {
+            lastError = primaryError
+        }
+
+        // A no-watermark host fallback is not a user-visible degraded result.
+        if (candidate.alternateUrl.isNotBlank()) {
+            outputFile.delete()
+            try {
+                downloadDirect(
+                    candidate = candidate.copy(
+                        url = candidate.alternateUrl,
+                        alternateUrl = "",
+                    ),
+                    ua = ua,
+                    outputFile = outputFile,
+                    cookieFallback = cookieFallback,
+                    onProgress = onProgress,
+                )
+                return false
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (alternateError: Exception) {
+                lastError = alternateError
+            }
+        }
+
+        if (candidate.fallbackUrl.isNotBlank()) {
+            outputFile.delete()
+            onFallback()
+            downloadDirect(
+                candidate = candidate.copy(
+                    url = candidate.fallbackUrl,
+                    alternateUrl = "",
+                    fallbackUrl = "",
+                ),
+                ua = ua,
+                outputFile = outputFile,
+                cookieFallback = cookieFallback,
+                onProgress = onProgress,
+            )
+            return true
+        }
+
+        throw lastError ?: LocalizedException(
+            text(R.string.download_error_not_complete)
+        )
+    }
+
+    private fun validateDownloadedFile(file: File) {
+        if (!file.isFile || file.length() <= 0L) {
+            throw LocalizedException(text(R.string.download_error_not_complete))
+        }
+    }
+
+    private fun detectImageStreamType(file: File): VideoStreamType? {
+        val header = ByteArray(16)
+        val read = runCatching {
+            file.inputStream().use { input -> input.read(header) }
+        }.getOrDefault(-1)
+        if (read < 4) return null
+        return when {
+            header[0] == 0xFF.toByte() && header[1] == 0xD8.toByte() -> VideoStreamType.IMAGE_JPG
+            header[0] == 0x89.toByte() && header[1] == 0x50.toByte() &&
+                header[2] == 0x4E.toByte() && header[3] == 0x47.toByte() -> VideoStreamType.IMAGE_PNG
+            header[0] == 'G'.code.toByte() && header[1] == 'I'.code.toByte() &&
+                header[2] == 'F'.code.toByte() -> VideoStreamType.GIF_IMAGE
+            read >= 12 &&
+                header[0] == 'R'.code.toByte() && header[1] == 'I'.code.toByte() &&
+                header[2] == 'F'.code.toByte() && header[3] == 'F'.code.toByte() &&
+                header[8] == 'W'.code.toByte() && header[9] == 'E'.code.toByte() &&
+                header[10] == 'B'.code.toByte() && header[11] == 'P'.code.toByte() ->
+                VideoStreamType.IMAGE_WEBP
+            else -> null
         }
     }
 

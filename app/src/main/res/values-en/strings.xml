@@ -292,6 +292,7 @@
 
     <string name="platform_bilibili">Bilibili</string>
     <string name="platform_douyin">Douyin</string>
+    <string name="platform_xiaohongshu">Xiaohongshu</string>
     <string name="platform_wechat_channels">WeChat Channels</string>
     <string name="platform_wechat_channels_unsupported">WeChat Channels (unsupported)</string>
     <string name="platform_m3u8">M3U8 stream</string>
@@ -580,4 +581,33 @@
     <string name="title_x_post_media">X post media</string>
     <string name="title_douyin_post">Douyin post</string>
     <string name="title_generated_media">Media_%1$s</string>
+    <string name="platform_cookie_entry">Platform cookies</string>
+    <string name="platform_cookie_title">Xiaohongshu / Douyin cookies</string>
+    <string name="platform_cookie_desc">Optional cookies used only to parse the matching platform. The app works without them. Cookies stay in encrypted local storage and are never written to logs.</string>
+    <string name="platform_cookie_xhs">Xiaohongshu Cookie</string>
+    <string name="platform_cookie_douyin">Douyin Cookie</string>
+    <string name="platform_cookie_saved_status">Saved for parsing</string>
+    <string name="platform_cookie_not_saved">Not set; public links still work</string>
+    <string name="platform_cookie_field_label">Cookie header</string>
+    <string name="platform_cookie_placeholder">Paste the browser Cookie value</string>
+    <string name="platform_cookie_save">Save</string>
+    <string name="platform_cookie_delete">Delete</string>
+    <string name="platform_cookie_saved">Platform cookie saved</string>
+    <string name="platform_cookie_deleted">Platform cookie deleted</string>
+    <string name="platform_cookie_save_failed">Could not save platform cookie</string>
+    <string name="platform_cookie_delete_failed">Could not delete platform cookie</string>
+    <string name="video_tip_xiaohongshu_unavailable">Could not parse this Xiaohongshu note. Check the link or fill in a Cookie.</string>
+    <string name="quality_xhs_original_video">Original video (watermark-free)</string>
+    <string name="quality_xhs_video">Original video</string>
+    <string name="quality_live_photo">Live photo (Motion Photo)</string>
+    <string name="source_xhs_image">Xiaohongshu original image</string>
+    <string name="source_xhs_video">Xiaohongshu original video</string>
+    <string name="source_xhs_live">Xiaohongshu live photo</string>
+    <string name="source_douyin_live">Douyin live photo</string>
+    <string name="download_detail_motion_photo">Creating the live photo…</string>
+    <string name="download_detail_fallback">Original failed; trying the watermarked version…</string>
+    <string name="download_saved_fallback">Original failed; saved the watermarked version: %1$s</string>
+    <string name="download_saved_live_split">Live photo composition failed; saved the image and video separately</string>
+    <string name="quality_live_photo_unverified">Live photo (Motion Photo, unverified)</string>
+    <string name="source_douyin_live_unverified">Douyin live photo (unverified)</string>
 </resources>

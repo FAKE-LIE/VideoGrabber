@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.videograbber.app.R
 import com.videograbber.app.domain.model.AppSettings
+import com.videograbber.app.domain.model.PlatformCookieSite
 import com.videograbber.app.ui.AppUpdateUiState
 import com.videograbber.app.ui.MainUiState
 import com.videograbber.app.ui.components.AuroraPageHeader
@@ -28,6 +29,8 @@ fun SettingsFullScreenHost(
     onTestCookieConnection: () -> Unit,
     onUpdateCookies: () -> Unit,
     onDeleteCookies: () -> Unit,
+    onSavePlatformCookie: (PlatformCookieSite, String) -> Unit,
+    onDeletePlatformCookie: (PlatformCookieSite) -> Unit,
     onUpdateYtDlp: () -> Unit,
     updateState: AppUpdateUiState,
     onCheckUpdate: () -> Unit,
@@ -101,6 +104,14 @@ fun SettingsFullScreenHost(
                     onTestConnection = onTestCookieConnection,
                     onUpdateCookies = onUpdateCookies,
                     onDeleteCookies = onDeleteCookies
+                )
+
+                SettingsDetail.PLATFORM_COOKIES -> PlatformCookieSettingsPage(
+                    xhsSaved = state.xhsCookieSaved,
+                    douyinSaved = state.douyinCookieSaved,
+                    busy = state.platformCookieBusy,
+                    onSave = onSavePlatformCookie,
+                    onDelete = onDeletePlatformCookie,
                 )
 
                 SettingsDetail.LOGS -> RuntimeLogContent()
