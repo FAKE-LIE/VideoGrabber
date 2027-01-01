@@ -9,18 +9,22 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.videograbber.app.R
-import com.videograbber.app.data.AppSettings
-import com.videograbber.app.data.AppStorage
+import com.videograbber.app.AppContainer
+import com.videograbber.app.VideoGrabberApp
+import com.videograbber.app.domain.model.AppSettings
 import com.videograbber.app.data.CookieSecureStorage
-import com.videograbber.app.data.DownloadStatus
-import com.videograbber.app.data.DownloadTask
-import com.videograbber.app.data.ExtractResult
+import com.videograbber.app.domain.model.DownloadStatus
+import com.videograbber.app.domain.model.DownloadTask
+import com.videograbber.app.domain.model.ExtractResult
 import com.videograbber.app.data.GitHubCookieRepository
 import com.videograbber.app.data.LogStore
-import com.videograbber.app.data.ParseHistoryItem
+import com.videograbber.app.domain.model.ParseHistoryItem
 import com.videograbber.app.data.TokenSecureStorage
-import com.videograbber.app.data.VideoCandidate
-import com.videograbber.app.data.YtDlpStatus
+import com.videograbber.app.domain.model.VideoCandidate
+import com.videograbber.app.domain.model.YtDlpStatus
+import com.videograbber.app.domain.repository.CompletedDownloadsRepository
+import com.videograbber.app.domain.repository.HistoryRepository
+import com.videograbber.app.domain.repository.SettingsRepository
 import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.extract.VideoExtractor
 import com.videograbber.app.extract.YtDlpEngine
@@ -67,7 +71,12 @@ data class MainUiState(
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val storage = AppStorage(app)
+    private val appContainer = (app as? VideoGrabberApp)?.container ?: AppContainer(app)
+
+    private val settingsRepository: SettingsRepository = appContainer.settingsRepository
+    private val historyRepository: HistoryRepository = appContainer.historyRepository
+    private val completedDownloadsRepository: CompletedDownloadsRepository =
+        appContainer.completedDownloadsRepository
 
     private val tokenStorage = TokenSecureStorage(app)
 
@@ -77,9 +86,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _uiState = MutableStateFlow(
         MainUiState(
-            history = storage.loadHistory(),
-            completedTasks = storage.loadCompleted(),
-            settings = storage.loadSettings(),
+            history = historyRepository.loadHistory(),
+            completedTasks = completedDownloadsRepository.loadCompleted(),
+            settings = settingsRepository.loadSettings(),
             cookieTokenSaved = tokenStorage.hasToken(),
             cookieSaved = cookieStorage.hasCookies()
         )
@@ -541,7 +550,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
                             (listOf(item) + state.history.filterNot {
                                 it.url == item.url
-                            }).take(20).also(storage::saveHistory)
+                            }).take(20).also(historyRepository::saveHistory)
                         } else {
                             state.history
                         }
@@ -896,7 +905,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             it.id == task.id
         }
 
-        storage.saveCompleted(next)
+        completedDownloadsRepository.saveCompleted(next)
 
         _uiState.update {
             it.copy(completedTasks = next)
@@ -912,7 +921,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearHistory() {
-        storage.saveHistory(emptyList())
+        historyRepository.saveHistory(emptyList())
 
         _uiState.update {
             it.copy(history = emptyList())
@@ -922,7 +931,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateSettings(settings: AppSettings) {
-        storage.saveSettings(settings)
+        settingsRepository.saveSettings(settings)
+        AppLanguageManager.setCurrentLanguage(settings.language)
 
         _uiState.update {
             it.copy(settings = settings)
@@ -970,7 +980,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val nextCompleted =
                             listOf(result) + _uiState.value.completedTasks
 
-                        storage.saveCompleted(nextCompleted)
+                        completedDownloadsRepository.saveCompleted(nextCompleted)
 
                         _uiState.update { state ->
                             state.copy(

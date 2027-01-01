@@ -1,4 +1,4 @@
-package com.videograbber.app.data
+package com.videograbber.app.domain.model
 
 import androidx.annotation.StringRes
 import com.videograbber.app.i18n.UiText

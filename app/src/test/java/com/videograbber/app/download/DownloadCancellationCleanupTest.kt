@@ -2,9 +2,9 @@ package com.videograbber.app.download
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.videograbber.app.data.DownloadTask
-import com.videograbber.app.data.VideoCandidate
-import com.videograbber.app.data.VideoStreamType
+import com.videograbber.app.domain.model.DownloadTask
+import com.videograbber.app.domain.model.VideoCandidate
+import com.videograbber.app.domain.model.VideoStreamType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch

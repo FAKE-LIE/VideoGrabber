@@ -1,43 +1,40 @@
 package com.videograbber.app.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.videograbber.app.R
 import com.videograbber.app.ui.MainUiState
-import com.videograbber.app.ui.localizedPlatformName
+import com.videograbber.app.ui.components.AuroraConfirmDialog
+import com.videograbber.app.ui.components.AuroraListGroup
+import com.videograbber.app.ui.components.AuroraListRow
+import com.videograbber.app.ui.components.AuroraPageEmptyState
+import com.videograbber.app.ui.components.AuroraSectionLabel
+import com.videograbber.app.ui.designsystem.AuroraSpacing
+import com.videograbber.app.ui.designsystem.AuroraTypography
 import com.videograbber.app.ui.localizedMediaTitle
+import com.videograbber.app.ui.localizedPlatformName
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -47,138 +44,128 @@ fun HistoryScreen(
     state: MainUiState,
     onParseHistory: (String) -> Unit,
     onClearHistory: () -> Unit,
+    onGoHome: () -> Unit,
     bottomContentPadding: Dp,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            top = 16.dp,
-            end = 16.dp,
-            bottom = bottomContentPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+    val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+    var confirmClearHistory by remember { mutableStateOf(false) }
+
+    if (state.history.isEmpty()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            HistoryHeader(
+                showClear = false,
+                onClear = { confirmClearHistory = true },
+                modifier = Modifier.padding(
+                    start = AuroraSpacing.Large,
+                    top = AuroraSpacing.Small,
+                    end = AuroraSpacing.Large,
+                ),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(
+                        start = AuroraSpacing.Large,
+                        top = 18.dp,
+                        end = AuroraSpacing.Large,
+                        bottom = bottomContentPadding,
+                    )
             ) {
-                Icon(
-                    Icons.Rounded.History,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
+                AuroraPageEmptyState(
+                    title = stringResource(R.string.history_empty),
+                    description = stringResource(R.string.history_subtitle),
+                    icon = Icons.Rounded.History,
+                    actionLabel = stringResource(R.string.empty_go_home_parse),
+                    onAction = onGoHome,
+                    modifier = Modifier.fillMaxSize(),
                 )
-                Spacer(Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.history_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(R.string.history_subtitle),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (state.history.isNotEmpty()) {
-                    TextButton(onClick = onClearHistory) {
-                        Text(stringResource(R.string.action_clear))
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = AuroraSpacing.Large,
+                top = AuroraSpacing.Small,
+                end = AuroraSpacing.Large,
+                bottom = bottomContentPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            item {
+                HistoryHeader(
+                    showClear = true,
+                    onClear = { confirmClearHistory = true },
+                )
+            }
+            item {
+                AuroraListGroup {
+                    state.history.forEachIndexed { index, item ->
+                        val formattedTime = dateFormat.format(Date(item.timestamp))
+                        val platform = localizedPlatformName(item.platformName)
+                        val resourceLine = stringResource(
+                            R.string.history_resource_line,
+                            item.count,
+                            formattedTime,
+                        )
+                        val summary = buildString {
+                            if (platform.isNotBlank()) {
+                                append(platform)
+                                append(" · ")
+                            }
+                            append(resourceLine)
+                            append('\n')
+                            append(item.url)
+                        }
+                        AuroraListRow(
+                            title = localizedMediaTitle(item.title),
+                            summary = summary,
+                            icon = Icons.Rounded.History,
+                            onClick = { onParseHistory(item.url) },
+                            showDivider = index != state.history.lastIndex,
+                        )
                     }
                 }
             }
         }
+    }
 
-        if (state.history.isEmpty()) {
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.history_empty),
-                        modifier = Modifier.padding(20.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        } else {
-            items(
-                items = state.history,
-                key = { it.url }
-            ) { item ->
-                val formattedTime = SimpleDateFormat(
-                    "yyyy-MM-dd HH:mm",
-                    Locale.getDefault()
-                ).format(Date(item.timestamp))
+    if (confirmClearHistory) {
+        AuroraConfirmDialog(
+            title = stringResource(R.string.confirm_clear_history_title),
+            message = stringResource(R.string.confirm_clear_history_message),
+            confirmLabel = stringResource(R.string.action_clear),
+            onConfirm = {
+                confirmClearHistory = false
+                onClearHistory()
+            },
+            onDismiss = { confirmClearHistory = false },
+        )
+    }
+}
 
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onParseHistory(item.url) }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (item.platformName.isNotBlank()) {
-                                Text(
-                                    text = localizedPlatformName(item.platformName),
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                        )
-                                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                                )
-                            }
-                            Text(
-                                text = localizedMediaTitle(item.title),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = item.url,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(
-                                R.string.history_resource_line,
-                                item.count,
-                                formattedTime
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+@Composable
+private fun HistoryHeader(
+    showClear: Boolean,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AuroraSectionLabel(
+            title = stringResource(R.string.history_section_label),
+            modifier = Modifier.weight(1f),
+        )
+        if (showClear) {
+            TextButton(onClick = onClear) {
+                Text(
+                    text = stringResource(R.string.action_clear),
+                    style = AuroraTypography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

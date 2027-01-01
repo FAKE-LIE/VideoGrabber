@@ -1,4 +1,4 @@
-package com.videograbber.app.data
+package com.videograbber.app.domain.model
 
 import androidx.annotation.StringRes
 import java.util.Locale

@@ -69,6 +69,7 @@
     <string name="theme_mode_dark_desc">Dark background with light text</string>
     <string name="theme_mode_system">System</string>
     <string name="theme_mode_system_desc">Automatically follow the Android system theme</string>
+    <string name="theme_selected">Selected</string>
 
     <string name="download_status_queued">Queued</string>
     <string name="download_status_downloading">Downloading</string>
@@ -81,6 +82,9 @@
 
     <string name="settings_title">Settings</string>
     <string name="settings_subtitle">Manage app settings by category</string>
+    <string name="settings_group_appearance">Appearance</string>
+    <string name="settings_group_version">Version info</string>
+    <string name="settings_about_short">About</string>
     <string name="settings_category_appearance">Appearance &amp; Theme</string>
     <string name="settings_category_appearance_summary">Theme mode and app language</string>
     <string name="settings_category_download">Download &amp; Extraction</string>
@@ -94,6 +98,7 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme_entry">Theme Mode</string>
     <string name="settings_download_section">Download</string>
+    <string name="settings_download_options">Download options</string>
     <string name="settings_download_entry">Download Settings</string>
     <string name="settings_download_settings_title">Download Settings</string>
     <string name="settings_download_summary">Wi-Fi download limit and M3U8 concurrency</string>
@@ -102,6 +107,7 @@
     <string name="settings_extraction_settings_title">Extraction Settings</string>
     <string name="settings_extraction_summary">Engine strategy, quality, GIF and yt-dlp updates</string>
     <string name="settings_web_sniffer_entry">Web Sniffer</string>
+    <string name="settings_web_sniffer_action">Open Web Sniffer</string>
     <string name="settings_web_sniffer_summary">Open the built-in web media sniffer</string>
     <string name="settings_cookie_section">Cookie</string>
     <string name="settings_cookie_entry">Cookie Management and Sync</string>
@@ -155,6 +161,7 @@
     <string name="settings_about_repo">Repository: github.com/FAKE-LIE/VideoGrabber</string>
     <string name="settings_about_license">License: GPL-3.0 (includes yt-dlp and FFmpeg)</string>
     <string name="settings_about_disclaimer">Disclaimer: Only use for authorized, publicly accessible, non-encrypted media. Never use for infringement, DRM circumvention or breaking encrypted content.</string>
+    <string name="settings_about_license_section">License &amp; notices</string>
     <string name="settings_about_open_repo">Open GitHub Repository</string>
 
     <string name="settings_wifi_only">Wi-Fi only downloads</string>
@@ -175,6 +182,7 @@
     <string name="settings_token_saved">Token: saved securely</string>
     <string name="settings_token_not_saved">Token: not saved</string>
     <string name="settings_token_field_label">GitHub fine-grained token</string>
+    <string name="settings_token_section">GitHub Token</string>
     <string name="settings_token_placeholder">Paste read-only token</string>
     <string name="settings_token_save">Save Token Securely</string>
     <string name="settings_token_delete">Delete Saved Token</string>
@@ -185,10 +193,20 @@
     <string name="settings_cookie_updated_at">Last successful update: %1$s</string>
     <string name="settings_update_cookie">Update Cookies from GitHub</string>
     <string name="settings_delete_cookie">Delete Local Cookies</string>
+    <string name="confirm_delete_download_title">Delete completed download?</string>
+    <string name="confirm_delete_download_message">The local file and download record will both be deleted. This cannot be undone.</string>
+    <string name="confirm_clear_history_title">Clear parse history?</string>
+    <string name="confirm_clear_history_message">This cannot be undone. Downloaded files are not affected.</string>
+    <string name="confirm_clear_logs_title">Clear runtime logs?</string>
+    <string name="confirm_clear_logs_message">This cannot be undone.</string>
+    <string name="confirm_delete_cookie_title">Delete local Cookie?</string>
+    <string name="confirm_delete_cookie_message">You will need to fill in or update the Cookie again before using content that requires sign-in.</string>
     <string name="settings_cookie_help">Need help extracting cookies? Click here!</string>
     <string name="settings_cookie_security">Token and cookies are encrypted and stored locally. Never share your token or cookies.txt with anyone.</string>
 
     <string name="home_title">Paste a link to save original-quality media</string>
+    <string name="home_section_link">Parse link</string>
+    <string name="home_section_result">Result</string>
     <string name="home_platform_x">X video/GIF/image</string>
     <string name="home_platform_youtube">YouTube</string>
     <string name="home_platform_tiktok">TikTok</string>
@@ -233,23 +251,28 @@
     <string name="platform_image_gif">Image/GIF</string>
     <string name="platform_webpage">Web page</string>
 
-    <string name="download_storage_paths">Video: Movies/原视频助手 · Image/GIF: Pictures/原视频助手 · Audio: Music/原视频助手</string>
-    <string name="download_tab_active">Active (%1$d)</string>
-    <string name="download_tab_completed">Completed (%1$d)</string>
+    <string name="download_storage_location">Save location · %1$s</string>
+    <string name="download_storage_types">Video Movies · Image Pictures · Audio Music</string>
+    <string name="download_tab_active">Active %1$d</string>
+    <string name="download_tab_completed">Completed %1$d</string>
     <string name="download_empty_active">No active downloads</string>
+    <string name="download_empty_active_desc">Parsed or sniffed downloads will appear here</string>
     <string name="download_failed_detail">Failed: %1$s</string>
     <string name="download_status_merging_default">Merging audio and video…</string>
     <string name="download_status_converting_default">Converting to true GIF locally…</string>
     <string name="download_segment_progress">Segment %1$d/%2$d</string>
     <string name="download_filter_all">All</string>
     <string name="download_filter_images_gif">Image/GIF</string>
-    <string name="download_empty_completed">No saved media yet\nTry Home or Web Sniffer</string>
+    <string name="download_empty_completed">No saved media yet</string>
+    <string name="download_empty_completed_desc">Parsed or sniffed media will appear here</string>
+    <string name="empty_go_home_parse">Parse on Home</string>
     <string name="download_open_failed">Could not open. Check the system gallery or file manager.</string>
     <string name="download_share_file">Share file</string>
     <string name="download_share_failed">Share failed: the file may have been moved or deleted</string>
 
     <string name="history_title">History</string>
-    <string name="history_subtitle">Tap a record to parse again</string>
+    <string name="history_section_label">Parse history</string>
+    <string name="history_subtitle">Parsed links are saved here. Tap one to parse again.</string>
     <string name="history_empty">No parse history yet</string>
     <string name="history_resource_line">Resources: %1$d · %2$s</string>
 

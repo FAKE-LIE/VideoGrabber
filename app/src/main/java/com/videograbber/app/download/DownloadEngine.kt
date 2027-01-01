@@ -16,11 +16,11 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.videograbber.app.R
-import com.videograbber.app.data.DownloadStatus
-import com.videograbber.app.data.DownloadTask
-import com.videograbber.app.data.MediaKind
-import com.videograbber.app.data.VideoCandidate
-import com.videograbber.app.data.VideoStreamType
+import com.videograbber.app.domain.model.DownloadStatus
+import com.videograbber.app.domain.model.DownloadTask
+import com.videograbber.app.domain.model.MediaKind
+import com.videograbber.app.domain.model.VideoCandidate
+import com.videograbber.app.domain.model.VideoStreamType
 import com.videograbber.app.extract.VideoExtractor
 import com.videograbber.app.extract.YtDlpEngine
 import com.videograbber.app.i18n.AppLanguageManager

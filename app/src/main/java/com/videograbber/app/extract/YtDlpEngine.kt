@@ -5,10 +5,10 @@ import android.content.Context
 import android.os.Build
 import com.videograbber.app.R
 import com.videograbber.app.data.CookieSecureStorage
-import com.videograbber.app.data.ExtractResult
-import com.videograbber.app.data.PreferredQuality
-import com.videograbber.app.data.VideoCandidate
-import com.videograbber.app.data.VideoStreamType
+import com.videograbber.app.domain.model.ExtractResult
+import com.videograbber.app.domain.model.PreferredQuality
+import com.videograbber.app.domain.model.VideoCandidate
+import com.videograbber.app.domain.model.VideoStreamType
 import com.videograbber.app.i18n.LocalizedException
 import com.videograbber.app.i18n.UiText
 import com.videograbber.app.i18n.text

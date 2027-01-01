@@ -69,6 +69,7 @@
     <string name="theme_mode_dark_desc">深色背景、浅色文字</string>
     <string name="theme_mode_system">跟随系统</string>
     <string name="theme_mode_system_desc">自动跟随 Android 系统主题</string>
+    <string name="theme_selected">已选择</string>
 
     <string name="download_status_queued">等待中</string>
     <string name="download_status_downloading">下载中</string>
@@ -81,6 +82,9 @@
 
     <string name="settings_title">设置</string>
     <string name="settings_subtitle">按功能分类管理应用设置</string>
+    <string name="settings_group_appearance">外观</string>
+    <string name="settings_group_version">版本信息</string>
+    <string name="settings_about_short">关于</string>
     <string name="settings_category_appearance">外观与主题</string>
     <string name="settings_category_appearance_summary">主题模式与界面语言</string>
     <string name="settings_category_download">下载与解析</string>
@@ -94,6 +98,7 @@
     <string name="settings_appearance">外观设置</string>
     <string name="settings_theme_entry">主题模式</string>
     <string name="settings_download_section">下载设置</string>
+    <string name="settings_download_options">下载选项</string>
     <string name="settings_download_entry">下载设置</string>
     <string name="settings_download_settings_title">下载设置</string>
     <string name="settings_download_summary">Wi-Fi 下载限制与 M3U8 并发数</string>
@@ -102,6 +107,7 @@
     <string name="settings_extraction_settings_title">解析设置</string>
     <string name="settings_extraction_summary">解析策略、画质、GIF 与 yt-dlp 更新</string>
     <string name="settings_web_sniffer_entry">网页嗅探</string>
+    <string name="settings_web_sniffer_action">打开网页嗅探</string>
     <string name="settings_web_sniffer_summary">打开内置网页嗅探器</string>
     <string name="settings_cookie_section">Cookie 设置</string>
     <string name="settings_cookie_entry">Cookie 管理与同步</string>
@@ -155,6 +161,7 @@
     <string name="settings_about_repo">开源仓库：github.com/FAKE-LIE/VideoGrabber</string>
     <string name="settings_about_license">开源协议：GPL-3.0（集成 yt-dlp + FFmpeg）</string>
     <string name="settings_about_disclaimer">免责声明：仅用于保存公开可访问、已获授权的非加密媒体；严禁用于侵权、绕过 DRM 或破解加密内容。</string>
+    <string name="settings_about_license_section">许可与声明</string>
     <string name="settings_about_open_repo">打开 GitHub 仓库</string>
 
     <string name="settings_wifi_only">仅在 Wi-Fi 下下载</string>
@@ -174,6 +181,7 @@
     <string name="settings_token_saved">Token 状态：已加密保存</string>
     <string name="settings_token_not_saved">Token 状态：尚未保存</string>
     <string name="settings_token_field_label">GitHub 细粒度 Token</string>
+    <string name="settings_token_section">GitHub Token</string>
     <string name="settings_token_placeholder">粘贴只读 Token</string>
     <string name="settings_token_save">安全保存 Token</string>
     <string name="settings_token_delete">删除已保存 Token</string>
@@ -184,10 +192,20 @@
     <string name="settings_cookie_updated_at">本次更新成功时间：%1$s</string>
     <string name="settings_update_cookie">从 GitHub 更新 Cookie</string>
     <string name="settings_delete_cookie">删除本地 Cookie</string>
+    <string name="confirm_delete_download_title">删除已完成的下载？</string>
+    <string name="confirm_delete_download_message">将同时删除本地文件和下载记录，无法恢复。</string>
+    <string name="confirm_clear_history_title">清空解析历史？</string>
+    <string name="confirm_clear_history_message">清空后将无法恢复，已下载的文件不受影响。</string>
+    <string name="confirm_clear_logs_title">清空运行日志？</string>
+    <string name="confirm_clear_logs_message">清空后将无法恢复。</string>
+    <string name="confirm_delete_cookie_title">删除本地 Cookie？</string>
+    <string name="confirm_delete_cookie_message">删除后需要重新填写或更新 Cookie，才能继续使用需要登录的内容。</string>
     <string name="settings_cookie_help">不知道怎么提取？点这里！</string>
     <string name="settings_cookie_security">Token 和 Cookie 会在本机加密保存。请勿将 Token 或 cookies.txt 分享给他人。</string>
 
     <string name="home_title">粘贴链接，一键保存原画媒体</string>
+    <string name="home_section_link">解析链接</string>
+    <string name="home_section_result">解析结果</string>
     <string name="home_platform_x">X 视频/GIF/原图</string>
     <string name="home_platform_youtube">YouTube</string>
     <string name="home_platform_tiktok">TikTok</string>
@@ -230,23 +248,28 @@
     <string name="platform_image_gif">图片/动图</string>
     <string name="platform_webpage">通用网页</string>
 
-    <string name="download_storage_paths">视频：Movies/原视频助手 · 图/GIF：Pictures/原视频助手 · 音频：Music/原视频助手</string>
-    <string name="download_tab_active">进行中 (%1$d)</string>
-    <string name="download_tab_completed">已完成 (%1$d)</string>
+    <string name="download_storage_location">保存位置 · %1$s</string>
+    <string name="download_storage_types">视频 Movies · 图片 Pictures · 音频 Music</string>
+    <string name="download_tab_active">进行中 %1$d</string>
+    <string name="download_tab_completed">已完成 %1$d</string>
     <string name="download_empty_active">当前没有正在进行的下载任务</string>
+    <string name="download_empty_active_desc">解析或嗅探后的下载任务会出现在这里</string>
     <string name="download_failed_detail">失败：%1$s</string>
     <string name="download_status_merging_default">正在合并音视频…</string>
     <string name="download_status_converting_default">正在本地转换为真 GIF…</string>
     <string name="download_segment_progress">第 %1$d/%2$d 片</string>
     <string name="download_filter_all">全部</string>
     <string name="download_filter_images_gif">图/GIF</string>
-    <string name="download_empty_completed">这里还没有已保存的媒体\n去「首页」或「网页嗅探」试试吧</string>
+    <string name="download_empty_completed">还没有已保存的媒体</string>
+    <string name="download_empty_completed_desc">解析或嗅探到的内容会出现在这里</string>
+    <string name="empty_go_home_parse">去首页解析</string>
     <string name="download_open_failed">无法打开，请到系统相册或文件管理查看</string>
     <string name="download_share_file">分享文件</string>
     <string name="download_share_failed">分享失败：文件可能已被移动或删除</string>
 
     <string name="history_title">历史记录</string>
-    <string name="history_subtitle">点击记录可重新解析</string>
+    <string name="history_section_label">解析记录</string>
+    <string name="history_subtitle">解析过的链接会记在这里，点击可重新解析</string>
     <string name="history_empty">暂无解析历史</string>
     <string name="history_resource_line">资源：%1$d · %2$s</string>
 

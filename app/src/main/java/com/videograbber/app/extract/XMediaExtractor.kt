@@ -1,9 +1,9 @@
 package com.videograbber.app.extract
 
-import com.videograbber.app.data.ExtractResult
-import com.videograbber.app.data.VideoCandidate
-import com.videograbber.app.data.VideoStreamType
-import com.videograbber.app.data.XGifMode
+import com.videograbber.app.domain.model.ExtractResult
+import com.videograbber.app.domain.model.VideoCandidate
+import com.videograbber.app.domain.model.VideoStreamType
+import com.videograbber.app.domain.model.XGifMode
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
