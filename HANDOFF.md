@@ -7,20 +7,20 @@
 
 - 仓库：`/root/workspace/VideoGrabber`
 - 当前分支：`FAKE`
-- 合并来源：`refactor/ui-v3`
-- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`
+- 合并来源：`refactor/ui-v3`、`feature/sniffer-cookie`
+- 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`、`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`
 - 远端分支：`origin/FAKE`
 - 分支基线：`b9d5744`（PR #5 `feature/new-look` 合并后，未打 Tag、未发版）
-- 当前代码提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`
-- 当前进度：**步骤 1–9 与设计修订已完成，并已合并到 FAKE**
-- 已按用户要求合并到 `FAKE`；未创建 PR、未打 Tag、未发版；本步未改 README，README 保留此前用户要求的免责声明更新。
-- 当前全量单元测试：Debug 60 个、Release 60 个，全部通过，0 失败。
+- 当前代码提交：`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`
+- 当前进度：**步骤 1–9、设计修订、sniffer-cookie/cookie-fallback 已完成并合并到 FAKE**
+- 已按用户要求合并到 `FAKE`；未创建 PR、未打 Tag、未发版；本次未改 README，README 保留此前用户要求的免责声明更新。
+- 当前全量单元测试：Debug 80 个、Release 80 个，全部通过，0 失败。
 - 最终已交付 APK：
-  - `VideoGrabber-v2.3.1-ui-v3-step9-refine-debug-arm64-v8a.apk`
-    - SHA-256：`d6c0f86780c0bc2c2e93b37ae2425cc4a7cae38e23911373e1fbda0b192314cd`
-  - `VideoGrabber-v2.3.1-ui-v3-step9-refine-debug-armeabi-v7a.apk`
-    - SHA-256：`4c51bb5a5c6680f6d720e79f97d1ad95c049ee101fd334dc846711fadbf4b309`
-- 最终测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-v2.3.1-ui-v3-step9-refine-测试清单.md`
+  - `VideoGrabber-v2.3.1-sniffer-cookie-debug-arm64-v8a.apk`
+    - SHA-256：`348e655344c8f82971f2444d3fe962e275a85e9679bc9df9aa67271b4950bf3f`
+  - `VideoGrabber-v2.3.1-sniffer-cookie-debug-armeabi-v7a.apk`
+    - SHA-256：`2b71b2ead98046a0e2b365f751232a1f2fa43803b8bd9d1fe833f555b69eaa39`
+- 最终测试清单：`/sdcard/Download/DSH-Go/VideoGrabber-sniffer-cookie-真机测试清单.md`
 - 包名：`com.videograbber.app.debug`；版本：2.3.1 / 13。
 
 ## 已完成
@@ -136,11 +136,25 @@
 - 空状态按钮通过 AppShell 回调切换到首页；没有改底栏、图标、非空列表和其它页面。
 - 本次修改后 Debug/Release 单元测试仍为 60/60 通过；已重新构建并交付 refine Debug APK。
 
+### Cookie fallback 实现与验证
+
+- 调查与首轮本地服务测试：`c963294 test: cover sniffer web cookie downloads`
+- 实现提交：`3205271 feat: add cookie fallback for direct and HLS downloads`
+- 首次请求保持现状：嗅探下载带 WebView Cookie；首页与 X 原生解析首次不带 Cookie。
+- 仅在这些响应后使用设置中的 `cookies.txt` 重试一次：401、403、登录跳转、媒体/HLS/分片返回 HTML。
+- 超时、断网、连接异常不触发 fallback。
+- 重试 Cookie 按名合并：WebView Cookie 与设置 Cookie 同名时设置 Cookie 覆盖；不同名并集。
+- fallback 不写回 WebView；按目标 URL 过滤 domain、path、Secure、过期时间；重定向每一跳重新匹配。
+- HLS 播放列表触发 fallback 后，后续分片沿用 fallback；单个分片失败只重试该分片一次。
+- 新增 13 个本次实现相关测试；Debug/Release 全量均 80 个、0 失败。
+- 单元测试通过注入的 Netscape Cookie 内容验证解析、合并和重试；真实 WebView 与加密 Cookie 文件的组合仍需按真机清单验证。
+
 ### 合并到 FAKE
 
 - 合并提交：`20e18fa Merge branch 'refactor/ui-v3' into FAKE`
-- 合并前先将本地 `FAKE` 快进到 `origin/FAKE`（b9d5744），再以 `--no-ff` 合并 `refactor/ui-v3`。
-- 合并后在 `FAKE` 分支运行：Debug 60 个通过 60；Release 60 个通过 60。
+- 合并提交：`3d20149 Merge branch 'feature/sniffer-cookie' into FAKE`
+- 合并前先将本地 `FAKE` 快进到 `origin/FAKE`（b9d5744），再以 `--no-ff` 合并 `refactor/ui-v3` 与 `feature/sniffer-cookie`。
+- 合并后在 `FAKE` 分支运行：Debug 80 个通过 80；Release 80 个通过 80。
 - 未打 Tag、未发版、未新增 README 修改。
 
 ## 当前已确认的视觉规则
@@ -158,63 +172,46 @@
 
 无。第 1–9 步与设计修订已完成并合并到 `FAKE`；不打 Tag、不发版，合并后停止。
 
-## 排队任务（现在不做）
+## 排队任务（一次只做一个）
 
-按用户要求排在队列最后，开始前先停下做可行性验证并等确认：
+任务顺序：
 
-### 第 5–9 步完成后先做：v2.3.0 Release 页面说明
+1. **v2.3.0 Release 说明补充草稿**
+   - 只写 v2.3.0 APK 实际包含的功能，不写 2.3.1 或界面重构改动。
+   - 先把完整草稿发给用户确认，不直接改发布页。
+   - 未验证内容不写。
 
-- 先读现有 v2.3.0 说明，再对照 `v2.2.0..v2.3.0` 提交和 CHANGELOG，列出漏写内容。
-- 只写 v2.3.0 APK 中实际包含的功能，不写 2.3.1 或界面重构改动。
-- 用中文（附英文对照）写新增、改进、修复、该下载哪个 APK、能否覆盖安装；未验证内容不写。
-- 先把完整草稿发给用户，确认后再更新说明页面。
-- 只改说明文字，不动 Tag、APK 附件和发布状态，不新发版，不改 README。
+2. **glass-ui**
+   - 液态玻璃与毛玻璃效果，用户可选。
+   - 开始前先问用户具体要求。
 
-本轮明确顺序：`glass-ui` → `feature/theme-center` → `feature/douyin-xhs`（最后）。
+3. **theme-center**
+   - 主题页：配色、图标切换、自定义启动画面和壁纸。
+   - 不做创意工坊。
+   - 开始前先问细节。
 
-### glass-ui（主题中心之前）
+4. **douyin-xhs**
+   - 抖音：下载图集里的动图。
+   - 小红书：下载视频、图片、动图。
+   - 优先获取无水印源文件。
+   - 设置里可提前填 Cookie。
+   - 先用真实链接验证可行性，再实现；不绕过付费或私密限制，先核对开源许可证。
 
-- 保留现有 Haze 入口，后续替换底栏/玻璃材质；具体范围待轮到前确认。
+5. **donate（最后）**
+   - 设置页加“支持作者”，点进打赏页。
+   - 显示用户提供的赞赏码原图，不裁剪、不改色、不压缩；没收到图先问用户。
+   - 下方放“保存到相册”按钮（自己手机扫不了自己屏幕上的码）和扫码说明。
+   - 深浅色适配。
+   - 不做弹窗、功能解锁、广告、支付 SDK、打赏记录。
+   - 不影响任何功能。
 
-### feature/theme-center（glass-ui 之后、douyin-xhs 之前）
+通用规则：
 
-按参考视频做主题页，不做“主题包与创意工坊”：
+- 每个任务基于最新 `FAKE` 单独开分支，一次只做一个。
+- 有代码改动的任务，完成后给 `.debug` 的 Debug APK 和简单测试清单，然后停下；用户回复“通过”后才合并。
+- 打 Tag、发版需要用户另外同意；不改 README。
 
-- 明暗三张预览卡；预设配色、自定义颜色、跟随壁纸（Android 12+）。
-- 功能图标三种风格；桌面图标四款切换。
-- 图片快捷方式。
-- 启动画面：默认/自定义图片、动图、视频，可预览、轻点跳过。
-- 壁纸：默认/自定义图片、视频，循环且静音。
-- 大小限制参照视频；系统不支持的功能要提示。
-
-补充约束：
-
-- 已排队的 `feature/splash` 并入本任务的启动画面部分。
-- 视频里的图标和素材不照搬，用本应用图标做变体。
-- 轮到时先给方案和图标草图，确认后再写代码。
-
-### feature/douyin-xhs（最后）
-
-- 抖音：下载图集里的动图。
-- 小红书：下载视频、图片、动图；支持分享文本和短链接。
-- 多图作品可预览、单选和批量下载；动图默认 MP4，可选转 GIF。
-- 优先获取平台提供的无水印源文件：
-  - 抖音动图、小红书图片/视频/动图分别说明能否拿到无水印版；
-  - 拿不到的如实说明并在下载前标注，不裁剪、不涂抹。
-- 只处理公开内容，不绕过付费或私密限制；需要 Cookie 时沿用现有加密存储。
-- 轮到时先用真实链接做可行性验证，说明哪些能拿到、是否需要 Cookie、是否有水印，等用户确认再写代码。
-- 参考开源项目前先核对许可证（XHS-Downloader 一类常见为 GPL），不要直接搬代码。
-
-### 与 Cookie 相关的重叠需求
-
-已排队的 `sniffer-cookie`、`cookie-fallback` 与 `feature/douyin-xhs` 的“平台 Cookie”存在重叠；实现时共用同一套 Cookie 基础能力：
-
-- 所有平台共用加密存储、状态展示、测试、更新、删除入口；只发送到对应平台域名；
-- 不写日志、不上传、不进入备份；
-- 需要 Cookie 的解析入口在解析前提示，可直接跳到对应平台设置；
-- Cookie 失效时明确提示重新填写。
-
-具体 Cookie 状态（无需/建议/必须/已保存）必须等真实链接验证后再按平台标注，不能猜。
+已完成的 Cookie 基础：`sniffer-cookie`、`cookie-fallback` 已实现并合并；后续平台 Cookie 继续复用现有加密存储、按域名过滤、状态管理，不写日志、不上传、不进入备份。
 
 ## 已知问题/待清理
 
@@ -249,8 +246,10 @@ APK 输出：
 - 中文回复，简洁、结构化。
 - 不修改 README（唯一例外：用户明确要求替换免责声明的这一次）；不改包名和签名；不升级依赖；不打 Tag、不发版、不合并 refactor 分支（未要求时）。
 - 每步可编译、单独提交；原有测试全过，新逻辑补测试。
-- 修改期间每完成一步提交并推送到 `origin/refactor/ui-v3`；本次已按用户明确指令合并到 `FAKE`。
-- 第 1–9 步已完成并合并到 `FAKE`；不打 Tag、不发版，合并后停止。
+- 每个后续任务基于最新 `FAKE` 单独开分支，一次只做一个。
+- 有代码改动的任务完成后交付 `.debug` 的 Debug APK 和简单测试清单，然后停下；用户回复“通过”后才合并。
+- 打 Tag、发版需要用户另外同意；不改 README。
+- 第 1–9 步、sniffer-cookie/cookie-fallback 已完成并合并到 `FAKE`。
 - 9 步和最终数据兼容测试必须按用户确认的计划执行。
 - 只做已要求的功能，不加入参考视频里的无关功能。
-- “平台 Cookie”与抖音/小红书功能开始前必须先做真实链接可行性验证并等确认；先查许可证。
+- 抖音/小红书功能开始前必须先做真实链接可行性验证并等确认；先查开源许可证；平台 Cookie 沿用现有加密存储与域名过滤。
