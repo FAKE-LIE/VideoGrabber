@@ -56,9 +56,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.videograbber.app.R
-import com.videograbber.app.data.DownloadStatus
-import com.videograbber.app.data.DownloadTask
-import com.videograbber.app.data.MediaKind
+import com.videograbber.app.domain.model.DownloadStatus
+import com.videograbber.app.domain.model.DownloadTask
+import com.videograbber.app.domain.model.MediaKind
 import com.videograbber.app.i18n.UiText
 import com.videograbber.app.i18n.asString
 import com.videograbber.app.i18n.text

@@ -2,6 +2,16 @@ package com.videograbber.app.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.videograbber.app.domain.model.AppLanguage
+import com.videograbber.app.domain.model.DownloadStatus
+import com.videograbber.app.domain.model.DownloadTask
+import com.videograbber.app.domain.model.EngineMode
+import com.videograbber.app.domain.model.ParseHistoryItem
+import com.videograbber.app.domain.model.PreferredQuality
+import com.videograbber.app.domain.model.ThemeMode
+import com.videograbber.app.domain.model.VideoCandidate
+import com.videograbber.app.domain.model.VideoStreamType
+import com.videograbber.app.domain.model.XGifMode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

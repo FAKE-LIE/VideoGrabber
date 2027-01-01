@@ -2,7 +2,7 @@ package com.videograbber.app.i18n
 
 import android.content.Context
 import android.content.res.Configuration
-import com.videograbber.app.data.AppLanguage
+import com.videograbber.app.domain.model.AppLanguage
 import java.util.Locale
 
 object AppLanguageManager {

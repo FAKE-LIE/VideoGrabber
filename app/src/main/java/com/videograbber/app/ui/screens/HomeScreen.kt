@@ -66,8 +66,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.videograbber.app.R
-import com.videograbber.app.data.MediaKind
-import com.videograbber.app.data.VideoCandidate
+import com.videograbber.app.domain.model.MediaKind
+import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.extract.VideoExtractor
 import com.videograbber.app.i18n.asString

@@ -1,6 +1,17 @@
 package com.videograbber.app.data
 
 import android.content.Context
+import com.videograbber.app.domain.model.AppLanguage
+import com.videograbber.app.domain.model.AppSettings
+import com.videograbber.app.domain.model.DownloadStatus
+import com.videograbber.app.domain.model.DownloadTask
+import com.videograbber.app.domain.model.EngineMode
+import com.videograbber.app.domain.model.ParseHistoryItem
+import com.videograbber.app.domain.model.PreferredQuality
+import com.videograbber.app.domain.model.ThemeMode
+import com.videograbber.app.domain.model.VideoCandidate
+import com.videograbber.app.domain.model.VideoStreamType
+import com.videograbber.app.domain.model.XGifMode
 import org.json.JSONArray
 import org.json.JSONObject
 

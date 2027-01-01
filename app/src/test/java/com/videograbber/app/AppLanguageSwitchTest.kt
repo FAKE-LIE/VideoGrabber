@@ -2,11 +2,11 @@ package com.videograbber.app
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.videograbber.app.data.AppLanguage
-import com.videograbber.app.data.AppSettings
+import com.videograbber.app.domain.model.AppLanguage
+import com.videograbber.app.domain.model.AppSettings
 import com.videograbber.app.data.AppStorage
-import com.videograbber.app.data.ThemeMode
-import com.videograbber.app.data.YtDlpStatus
+import com.videograbber.app.domain.model.ThemeMode
+import com.videograbber.app.domain.model.YtDlpStatus
 import com.videograbber.app.i18n.AppLanguageManager
 import com.videograbber.app.i18n.UiText
 import com.videograbber.app.i18n.plural

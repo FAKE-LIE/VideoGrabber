@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-import com.videograbber.app.data.ThemeMode
+import com.videograbber.app.domain.model.ThemeMode
 
 // Aurora icon palette. The icon gradient keeps the original #4F6BFF stop;
 // light-mode interactive primary uses the slightly darker #4360F0.

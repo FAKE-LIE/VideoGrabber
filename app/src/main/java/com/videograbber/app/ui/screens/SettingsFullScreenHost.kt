@@ -39,7 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.videograbber.app.BuildConfig
 import com.videograbber.app.R
-import com.videograbber.app.data.AppSettings
+import com.videograbber.app.domain.model.AppSettings
 import com.videograbber.app.ui.AppUpdateUiState
 import com.videograbber.app.ui.MainUiState
 

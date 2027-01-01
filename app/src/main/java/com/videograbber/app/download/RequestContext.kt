@@ -1,7 +1,7 @@
 package com.videograbber.app.download
 
 import android.webkit.CookieManager
-import com.videograbber.app.data.VideoCandidate
+import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.extract.VideoExtractor
 import okhttp3.Cookie
 import okhttp3.CookieJar

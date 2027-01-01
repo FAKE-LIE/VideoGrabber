@@ -74,8 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.videograbber.app.R
-import com.videograbber.app.data.AppStorage
-import com.videograbber.app.data.ThemeMode
+import com.videograbber.app.domain.model.ThemeMode
 import com.videograbber.app.download.DownloadEngine
 import com.videograbber.app.ui.MainViewModel
 import com.videograbber.app.ui.AppUpdateViewModel
@@ -122,9 +121,8 @@ class MainActivity : ComponentActivity() {
     private var incomingSharedText by mutableStateOf<String?>(null)
 
     override fun attachBaseContext(newBase: Context) {
-        val language = AppStorage(newBase).loadSettings().language
         super.attachBaseContext(
-            AppLanguageManager.applyLanguage(newBase, language)
+            AppLanguageManager.applyLanguage(newBase, AppLanguageManager.currentLanguage())
         )
     }
 
@@ -508,7 +506,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyStartupTheme() {
-        val themeMode = AppStorage(applicationContext).loadSettings().themeMode
+        val themeMode = (application as VideoGrabberApp)
+            .container
+            .settingsRepository
+            .loadSettings()
+            .themeMode
         setTheme(
             when (themeMode) {
                 ThemeMode.LIGHT -> R.style.Theme_VideoGrabber_Light
