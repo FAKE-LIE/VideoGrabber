@@ -283,7 +283,7 @@ object DownloadEngine {
     ): Long = withContext(Dispatchers.IO) {
         val req = RequestContext.request(candidate.url, candidate, ua)
 
-        RequestContext.client(candidate).newCall(req).execute().use { resp ->
+        withCancellableCall(RequestContext.client(candidate).newCall(req)) { resp ->
             if (!resp.isSuccessful) {
                 throw LocalizedException(
                     text(R.string.download_error_http, resp.code)
@@ -334,7 +334,7 @@ object DownloadEngine {
         depth: Int = 0
     ): Long = coroutineScope {
         val req = RequestContext.request(candidate.url, candidate, ua)
-        val playlistBody = RequestContext.client(candidate).newCall(req).execute().use { resp ->
+        val playlistBody = withCancellableCall(RequestContext.client(candidate).newCall(req)) { resp ->
             if (!resp.isSuccessful) {
                 throw LocalizedException(
                     text(R.string.download_error_hls_http, resp.code)
@@ -419,7 +419,7 @@ object DownloadEngine {
                     for (attempt in 0 until 2) {
                         try {
                             val sReq = RequestContext.request(segUrl, candidate, ua)
-                            RequestContext.client(candidate).newCall(sReq).execute().use { resp ->
+                            withCancellableCall(RequestContext.client(candidate).newCall(sReq)) { resp ->
                                 if (!resp.isSuccessful) {
                                     throw LocalizedException(
                                         text(

@@ -1010,6 +1010,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     }
                 }
+            } catch (err: CancellationException) {
+                throw err
             } catch (err: Exception) {
                 downloadJobs.remove(task.id)
                 log(
