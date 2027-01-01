@@ -40,13 +40,14 @@ A native Android media saver for public, DRM-free content.
 | --- | --- |
 | X / Twitter | 原画视频、GIF（原 MP4 或转为 `.gif`）、高清原图批量下载 |
 | YouTube | 视频与音频，内置 yt-dlp + FFmpeg 本地合并 |
-| TikTok / 抖音 | 公开视频；抖音支持图文笔记 |
+| TikTok / 抖音 | 公开视频；抖音支持 `/slides`、`/note` 图文笔记（实况标签暂标注未验证） |
+| 小红书 | 图片、视频和实况；静帧优先无水印原图，MP4 可能带小红书水印 |
 | B站 | 公开免登录视频，支持 `b23.tv` 短链 |
 | Instagram / Reddit / Vimeo | 公开视频 |
 | 直链与 M3U8 | 常见视频、图片格式及未加密的 HLS 流 |
 | 网页嗅探 | 在内置浏览器里捕捉动态网页中的媒体 |
 
-另有下载历史、浅色 / 深色主题、中英文界面、应用内更新和运行日志。
+另有下载历史、主题中心与玻璃效果、中英文界面、应用内更新、运行日志和「支持作者」赞赏入口。
 
 <a name="guide"></a>
 
@@ -84,6 +85,7 @@ A native Android media saver for public, DRM-free content.
 | Cookie 与同步 | GitHub Token 与 Cookie 管理 |
 | 日志与诊断 | 查看、复制、分享、清空运行日志 |
 | 关于与更新 | 版本与更新、应用信息与许可 |
+| 支持 | 支持作者赞赏码 |
 
 ### 应用内更新
 

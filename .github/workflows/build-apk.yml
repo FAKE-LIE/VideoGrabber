@@ -322,8 +322,12 @@ jobs:
       - name: Publish release assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: VideoGrabber ${{ github.ref_name }}
           files: |
             dist/*.apk
             dist/update-metadata.json
           body_path: dist/release-notes.md
+          draft: false
+          prerelease: false
+          make_latest: true
           fail_on_unmatched_files: true
