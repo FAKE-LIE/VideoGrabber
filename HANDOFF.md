@@ -7,10 +7,11 @@
 
 - 仓库：`/root/workspace/VideoGrabber`
 - 当前分支：`refactor/ui-v3`
+- 远端分支：`origin/refactor/ui-v3`（已推送；之后每完成一步推送一次）
 - 分支基线：`b9d5744`（PR #5 `feature/new-look` 合并后，未打 Tag、未发版）
 - 当前代码提交：`c81c7b3 feat: migrate settings detail pages and add confirmations`
-- 当前进度：**步骤 1–7 已完成；步骤 8 待开始**
-- 未推送、未创建 PR、未合并、未打 Tag；README 已按用户要求更新免责声明，其它内容未改。
+- 当前进度：**步骤 1–7 已完成；步骤 8 进行中**
+- 已推送同名分支、未创建 PR、未合并、未打 Tag；README 已按用户要求更新免责声明，其它内容未改。
 - 当前全量单元测试：**62 个，0 失败**。
 - 最近已交付 APK（步骤 4 的 rev5；步骤 5–9 完成后重新构建最终 APK）：
   - `VideoGrabber-v2.3.1-ui-v3-step4-rev5-debug-arm64-v8a.apk`
@@ -204,6 +205,7 @@ APK 输出：
 - 中文回复，简洁、结构化。
 - 不修改 README（唯一例外：用户明确要求替换免责声明的这一次）；不改包名和签名；不升级依赖；不打 Tag、不发版、不合并 refactor 分支（未要求时）。
 - 每步可编译、单独提交；原有测试全过，新逻辑补测试。
+- 每完成一步提交并推送到 `origin/refactor/ui-v3`；只推送，不合并到 `FAKE`、不打 Tag、不发版。
 - 第 1–4 步已确认，正在连续执行第 5–9 步；不合并、不打 Tag，最终交付 Debug APK 和测试清单后停止。
 - 9 步和最终数据兼容测试必须按用户确认的计划执行。
 - 只做已要求的功能，不加入参考视频里的无关功能。
