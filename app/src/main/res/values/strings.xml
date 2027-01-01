@@ -572,8 +572,8 @@
     <string name="title_x_post_media">X 推文媒体</string>
     <string name="title_douyin_post">抖音作品</string>
     <string name="title_generated_media">媒体_%1$s</string>
-    <string name="platform_cookie_entry">平台 Cookie 管理中心</string>
-    <string name="platform_cookie_title">平台 Cookie 管理中心</string>
+    <string name="platform_cookie_entry">平台 Cookie</string>
+    <string name="platform_cookie_title">平台 Cookie</string>
     <string name="platform_cookie_desc">提前填写 Cookie 后，可用于对应平台的页面解析及需要身份验证的内容。Cookie 仅加密保存在本机，不写入日志。</string>
     <string name="platform_cookie_per_platform_note">已保存的 Cookie 不会以明文回显；重新粘贴即可修改。</string>
     <string name="platform_cookie_youtube">YouTube Cookie</string>
