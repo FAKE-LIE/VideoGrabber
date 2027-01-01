@@ -21,12 +21,16 @@ A native Android media saver for public, DRM-free content.
 
 ## ⬇️ 下载安装
 
-前往 **[最新版本下载页](https://github.com/FAKE-LIE/VideoGrabber/releases/latest)**，按设备选择安装包：
+前往 **[最新版本下载页](https://github.com/FAKE-LIE/VideoGrabber/releases/latest)**，按设备选择安装包。
 
-| 文件名结尾 | 适用设备 |
-| --- | --- |
-| `arm64-v8a-zh-CN.apk` | 64 位手机（绝大多数现代手机，推荐） |
-| `armeabi-v7a-zh-CN.apk` | 较老的 32 位手机 |
+### v2.3.2 正式版
+
+| 设备 | 下载文件 | 文件大小 | SHA-256 |
+| --- | --- | --- | --- |
+| 64 位手机（绝大多数现代手机，推荐） | [VideoGrabber-v2.3.2-arm64-v8a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.2/VideoGrabber-v2.3.2-arm64-v8a-zh-CN.apk) | 67,422,589 字节 | `32ab685948f91638caccb77ecd4af7a773114bd6dd4edb22c26cd384e71e41bb` |
+| 较老的 32 位手机 | [VideoGrabber-v2.3.2-armeabi-v7a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.2/VideoGrabber-v2.3.2-armeabi-v7a-zh-CN.apk) | 60,769,455 字节 | `e23f02509377aa5ed9f5974673782576d73c355b9f681c1ff0aa1e911e1134a0` |
+
+> 以上为 GitHub Actions 构建的官方签名 Release APK，不是 Debug 包。
 
 > [!IMPORTANT]
 > - **v2.2.0 及更早版本没有应用内更新**，需要手动下载安装一次新版。
