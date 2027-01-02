@@ -30,11 +30,16 @@ A native Android media saver for public, DRM-free content.
 | 64 位手机（绝大多数现代手机，推荐） | [VideoGrabber-v2.3.7-arm64-v8a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.7/VideoGrabber-v2.3.7-arm64-v8a-zh-CN.apk) | 67,441,437 字节 | `d9031f6fba13b44cdeb6cc843c9904d1e04cb3a8988660de0ea485fcad6ec2bf` |
 | 较老的 32 位手机 | [VideoGrabber-v2.3.7-armeabi-v7a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.7/VideoGrabber-v2.3.7-armeabi-v7a-zh-CN.apk) | 60,788,303 字节 | `c245dd94830e32b3347693d539d92add796169a668feed760799e7c6210164e9` |
 
-> 以上为 GitHub Release 中已上传的官方签名 APK；文件大小与 SHA-256 取自 v2.3.6 Release 资产信息。
+> 以上为 GitHub Release 中已上传的官方签名 APK；文件大小与 SHA-256 取自 v2.3.7 安装包。
 
 > [!IMPORTANT]
 > - **v2.2.0 及更早版本没有应用内更新**，需要手动下载安装一次新版。
 > - v2.0.1 及更早版本升级时，需要先卸载旧版。卸载会清除应用数据。
+
+### v2.3.7 更新重点
+
+- 修复在“下载”页点击空白处误触隐藏设置页的问题。
+- 版本号：`versionName 2.3.7` / `versionCode 19`。
 
 ### v2.3.6 更新重点
 
