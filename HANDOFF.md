@@ -33,17 +33,18 @@ VideoGrabber 项目交接文档
 
 FAKE 分支
 
-- 本次 HANDOFF 更新前 FAKE 分支头："6e7be6645cd057902777d37d1e84be33054e9d8e"
-- Commit 信息："修复 README Markdown 代码围栏"
-- README 修复 Commit："6e7be6645cd057902777d37d1e84be33054e9d8e"
-- README 修复仅新增 1 行关闭 Markdown 代码围栏，没有删除内容。
-- README 第 180 行开启 bash 代码块，第 185 行关闭；第 195 行免责声明、第 207 行开源协议均在代码块外。
+- 本次 HANDOFF 更新前 FAKE 分支头："79a262ec57daf6b5b1746f912dcc483b0198f1bb"
+- Commit 信息："Merge branch 'perf/batch2' into FAKE"
+- 合并提交："79a262ec57daf6b5b1746f912dcc483b0198f1bb"（父提交 `1d94c5e` 与 `1a526a8`）
+- 本次合并包含：性能优化第一批 `1d94c5e`（`perf: 第一批性能优化 (#7)`）和 `perf/batch2` 第二批性能优化。
+- README 修复 Commit："6e7be6645cd057902777d37d1e84be33054e9d8e"（仅新增 1 行关闭围栏，未删除内容；第 180 行开启 bash，第 185 行关闭；第 195 行免责声明、第 207 行开源协议在代码块外）。
 - README Blob SHA："5e0d0e78e3285adfc15c50473aa9601694210383"
 - README：https://github.com/FAKE-LIE/VideoGrabber/blob/FAKE/README.md
+- 本次 `perf/batch2` 合并未修改 README。
 - "docs/PROJECT_ROADMAP.md" 已存在，内容完整。
 - README 已包含项目长期规划入口。
 - 当前开放 PR 数量：0。
-- 本次 HANDOFF 更新提交信息："更新 HANDOFF 健康检查结论"。
+- 本次 HANDOFF 更新提交信息："更新 HANDOFF 性能优化合并记录"。
 
 根目录 update-metadata.json
 
@@ -91,6 +92,9 @@ GitHub Actions
 最近检查到的运行记录：
 
 Run 编号| Run ID| 对应 Commit 或用途| 状态
+#120| "53260815793"| 合并 perf/batch2 的普通 push| 成功（success）
+#119| "53254463843"| perf/batch2 的 PR 检查| 成功（success）
+#118| "53254034172"| "1d94c5e" 普通 push| 成功（success）
 #114| "53200893141"| README 修复后的普通 push| 成功（success）
 #113| "53199905933"| 之前 HANDOFF 更新后的普通 push| 成功（success）
 #112| "53198560253"| metadata 修复后的普通 push| 成功（success）
@@ -104,9 +108,10 @@ Run 编号| Run ID| 对应 Commit 或用途| 状态
 
 最新运行记录：
 
-https://github.com/FAKE-LIE/VideoGrabber/actions/runs/53200893141
+https://github.com/FAKE-LIE/VideoGrabber/actions/runs/53260815793
 
-- #114 是 README 修复后的普通 push 构建，不是正式 Release；测试、双架构 APK 构建、输出校验、签名证书校验和 Artifact 上传均成功。
+- #120 是合并 `perf/batch2` 后的普通 push 构建，不是正式 Release。
+- #114 是 README 修复后的普通 push 构建，也不是正式 Release。
 - #107 是 v2.3.5 的正式 Tag 构建；#106 是普通 push 构建，二者必须区分。
 - #110、#105 是已取消的历史运行，不是正在运行的状态。
 - 不应把普通 push 构建描述为正式 Release。
@@ -179,6 +184,23 @@ P2、P3 均保留为后续计划，尚未开始；不得自动执行。
 - 下载取消与清理逻辑。
 - Cookie fallback。
 - WebView Cookie 与设置 Cookie 的合并和使用规则。
+
+性能优化
+
+- 第一批性能优化（`1d94c5e`，`perf: 第一批性能优化 (#7)`）：
+  - 日志写入改到单线程后台执行，读取和清空按提交顺序排队。
+  - 首屏 Cookie/Token 状态加载移到后台线程，避免 Keystore 解密阻塞启动。
+  - 下载进度按 250 ms 节流，状态变化时立即发送。
+- 第二批性能优化（`perf/batch2`，合并提交 `79a262e`）：
+  - HLS 合并完成后立即删除分片临时文件，减少临时空间占用。
+  - 应用外壳的状态订阅过滤下载进度并去重，避免进度变化引发整页重组；下载页继续独立订阅完整状态。
+  - 新增封面 LRU 内存缓存（上限 16 MB），解码时按显示需要缩小到最大边 720。
+  - 新增 `ShellState.withoutProgress()`。
+- 临时补丁脚本 `.github/apply_perf2.py` 和临时 workflow `.github/workflows/apply-perf.yml` 已删除，当前文件树无残留；历史中保留添加与删除提交。当前仅保留 `.github/workflows/build-apk.yml`。
+- 合并后强制重跑 Debug、Release 全量测试：各 139 项通过，0 失败。
+- GitHub Actions #120（合并后普通 push）成功；#107 仍是 v2.3.5 正式 Tag 构建。
+- 本次性能优化仅合并到 `FAKE`，未打 Tag、未发布 Release、未修改 README。
+- 本次仅重跑自动化测试，未重新进行完整代码审计/健康检查。
 
 平台 Cookie 管理中心
 
@@ -295,10 +317,11 @@ v2.3.5| 平台 Cookie 页面名称简化等更新
 2. 最近 GitHub Actions 检查：已完成（#114 "53200893141"、#113 "53199905933"、#112 "53198560253"、#107 "53185181711" 等为成功；#110、#105 为已取消）。
 3. 项目健康检查：已完成（结论记录在第 3 节）。
 4. 整理检查报告：已完成（健康检查结论与后续事项已记录在本文件中）。
+5. `perf/batch2` 合并与第二次性能优化测试：已完成（合并提交 `79a262e`；Debug/Release 各 139 项通过；Actions #120 成功）。
 
 下一步：
 
-5. 等待用户提出新任务。
+6. 等待用户提出新任务。
 
 后续计划（尚未开始，不得自动执行）：
 
