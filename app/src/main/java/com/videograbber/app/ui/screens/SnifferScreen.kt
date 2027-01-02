@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.videograbber.app.BuildConfig
 import com.videograbber.app.R
 import com.videograbber.app.domain.model.MediaKind
 import com.videograbber.app.domain.model.VideoCandidate
@@ -77,7 +78,17 @@ import com.videograbber.app.ui.components.AuroraPillButton
 import com.videograbber.app.ui.designsystem.AuroraInnerShape
 import com.videograbber.app.ui.designsystem.AuroraSpacing
 import com.videograbber.app.ui.designsystem.AuroraTypography
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.concurrent.atomic.AtomicBoolean
+
+private fun isDouyinVideoCdnRequest(url: String): Boolean {
+    val host = url.toHttpUrlOrNull()?.host ?: return false
+    return host == "douyinvod.com" ||
+        host.endsWith(".douyinvod.com") ||
+        url.contains("mime_type=video_mp4", ignoreCase = true) ||
+        (url.contains("/aweme/v1/play", ignoreCase = true) &&
+            !url.contains(".mp3", ignoreCase = true))
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
@@ -99,11 +110,13 @@ fun SnifferScreen(
     val webViewActive = remember { AtomicBoolean(true) }
     var showSheet by remember { mutableStateOf(false) }
     var filterTab by remember { mutableIntStateOf(0) } // 0=全部, 1=视频, 2=GIF与图片
+    var douyinVideoProbe by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.snifferUrl) {
         if (state.snifferUrl.isNotBlank() && state.snifferUrl != addressText) {
             addressText = state.snifferUrl
             pageUrl = state.snifferUrl
+            douyinVideoProbe = false
             webViewRef?.loadUrl(state.snifferUrl)
         }
     }
@@ -118,6 +131,7 @@ fun SnifferScreen(
         }
         addressText = finalUrl
         pageUrl = finalUrl
+        douyinVideoProbe = false
         onClearDetected()
         webViewRef?.loadUrl(finalUrl)
     }
@@ -210,6 +224,15 @@ fun SnifferScreen(
                 }
             }
 
+            if (BuildConfig.DEBUG && douyinVideoProbe) {
+                Text(
+                    text = "调试探针：检测到抖音视频 CDN 请求（完整地址已隐藏）",
+                    style = AuroraTypography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = AuroraSpacing.Large),
+                )
+            }
+
             if (loadProgress in 1..99) {
                 LinearProgressIndicator(
                     progress = { loadProgress / 100f },
@@ -277,6 +300,11 @@ fun SnifferScreen(
                                     }
                                     val reqUrl = request?.url?.toString().orEmpty()
                                     if (reqUrl.startsWith("http")) {
+                                        if (BuildConfig.DEBUG && isDouyinVideoCdnRequest(reqUrl)) {
+                                            view?.post {
+                                                if (webViewActive.get()) douyinVideoProbe = true
+                                            }
+                                        }
                                         val isVideo = VideoExtractor.isMediaUrl(reqUrl)
                                         val isImgOrGif = VideoExtractor.isSniffableImageOrGif(reqUrl)
                                         if (isVideo || isImgOrGif) {
