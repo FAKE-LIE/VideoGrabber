@@ -332,6 +332,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
@@ -377,6 +380,19 @@ jobs:
             exit 1
           }
 
+      - name: Determine release channel
+        id: release_channel
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(jq -er '.versionName' dist/update-metadata.json)"
+          PRERELEASE="$(jq -r '.prerelease // false' "release-notes/${VERSION_NAME}.json")"
+          case "$PRERELEASE" in
+            true|false) ;;
+            *) echo "Invalid prerelease flag: $PRERELEASE"; exit 1 ;;
+          esac
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+
       - name: Publish release assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -386,6 +402,6 @@ jobs:
             dist/update-metadata.json
           body_path: dist/release-notes.md
           draft: false
-          prerelease: false
-          make_latest: true
+          prerelease: ${{ steps.release_channel.outputs.prerelease == 'true' }}
+          make_latest: ${{ steps.release_channel.outputs.prerelease != 'true' }}
           fail_on_unmatched_files: true
