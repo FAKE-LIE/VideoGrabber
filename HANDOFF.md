@@ -33,18 +33,18 @@ VideoGrabber 项目交接文档
 
 FAKE 分支
 
-- 本次 HANDOFF 更新前 FAKE 分支头："79a262ec57daf6b5b1746f912dcc483b0198f1bb"
-- Commit 信息："Merge branch 'perf/batch2' into FAKE"
-- 合并提交："79a262ec57daf6b5b1746f912dcc483b0198f1bb"（父提交 `1d94c5e` 与 `1a526a8`）
-- 本次合并包含：性能优化第一批 `1d94c5e`（`perf: 第一批性能优化 (#7)`）和 `perf/batch2` 第二批性能优化。
+- 本次 HANDOFF 更新前 FAKE 分支头："8802142935dca718e6867bd0ec16b9fc5cb4c89f"
+- Commit 信息："Merge branch 'fix/douyin-animated' into FAKE"
+- 合并提交："8802142935dca718e6867bd0ec16b9fc5cb4c89f"（父提交 `3924396` 与 `c87f75a`）
+- 本次合并包含：抖音图文无动态视频时提示“未发现动态视频，仅保存静态图片”；静态图不当作实况或动图。临时探针和诊断代码已从最终文件树删除。
 - README 修复 Commit："6e7be6645cd057902777d37d1e84be33054e9d8e"（仅新增 1 行关闭围栏，未删除内容；第 180 行开启 bash，第 185 行关闭；第 195 行免责声明、第 207 行开源协议在代码块外）。
 - README Blob SHA："5e0d0e78e3285adfc15c50473aa9601694210383"
 - README：https://github.com/FAKE-LIE/VideoGrabber/blob/FAKE/README.md
-- 本次 `perf/batch2` 合并未修改 README。
+- 本次 `fix/douyin-animated` 合并未修改 README。
 - "docs/PROJECT_ROADMAP.md" 已存在，内容完整。
 - README 已包含项目长期规划入口。
 - 当前开放 PR 数量：0。
-- 本次 HANDOFF 更新提交信息："更新 HANDOFF 性能优化合并记录"。
+- 本次 HANDOFF 更新提交信息："更新 HANDOFF 抖音静态图文修复合并记录"。
 
 根目录 update-metadata.json
 
@@ -184,6 +184,7 @@ P2、P3 均保留为后续计划，尚未开始；不得自动执行。
 - 下载取消与清理逻辑。
 - Cookie fallback。
 - WebView Cookie 与设置 Cookie 的合并和使用规则。
+- 抖音图文无动态视频时提示“未发现动态视频，仅保存静态图片”；静态 WebP/JPG 不当作实况或动图（合并 `8802142`）。
 
 性能优化
 
@@ -318,10 +319,11 @@ v2.3.5| 平台 Cookie 页面名称简化等更新
 3. 项目健康检查：已完成（结论记录在第 3 节）。
 4. 整理检查报告：已完成（健康检查结论与后续事项已记录在本文件中）。
 5. `perf/batch2` 合并与第二次性能优化测试：已完成（合并提交 `79a262e`；Debug/Release 各 139 项通过；Actions #120 成功）。
+6. 抖音图文无动态视频提示修复：已完成（分支 `fix/douyin-animated`，合并提交 `8802142`；合并后强制重跑 Debug/Release 各 141 项通过；未打 Tag、未发版、未修改 README）。
 
 下一步：
 
-6. 等待用户提出新任务。
+7. 等待用户提出新任务。
 
 抖音动态视频探测记录（已停止）：
 
