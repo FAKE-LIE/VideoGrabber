@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "versionCode": 19,
-  "versionName": "2.3.7",
+  "versionCode": 20,
+  "versionName": "2.3.8",
   "releaseNotes": {
-    "zh-CN": "本次更新修复下载页点击空白区域误触隐藏设置页的问题。\r\n\r\n- 修复：在“下载”页点击空白区域时，可能误触隐藏的“设置”页，导致切换深浅色或进入主题页。\r\n  - 非当前标签页继续保留组合状态与滚动位置，但不再参与点击命中；仅当前标签页和切换动画中的页面参与布局与命中。\r\n- 版本信息：versionName 2.3.7 / versionCode 19；提供 ARM64-v8a 与 armeabi-v7a 正式签名 APK。\r\n\r\n下载：请在 GitHub Release 附件中选择 `VideoGrabber-v2.3.7-arm64-v8a-zh-CN.apk`（64 位设备推荐）或 `VideoGrabber-v2.3.7-armeabi-v7a-zh-CN.apk`（较老 32 位设备）。",
-    "en": "This release fixes a touch-through issue on the Downloads tab.\r\n\r\n- Fixed: tapping the blank area of the Downloads tab could trigger the hidden Settings tab, such as switching light/dark mode or opening the theme page.\r\n  - Inactive tabs remain in composition with their scroll position and state, but no longer participate in hit testing; only the current tab and tabs during a crossfade transition participate in layout and hit testing.\r\n- Version: versionName 2.3.7 / versionCode 19; official signed ARM64-v8a and armeabi-v7a APKs are provided.\r\n\r\nDownload the appropriate Release asset: `VideoGrabber-v2.3.7-arm64-v8a-zh-CN.apk` (recommended for 64-bit devices) or `VideoGrabber-v2.3.7-armeabi-v7a-zh-CN.apk` (older 32-bit devices)."
+    "zh-CN": "本次正式版改进 HLS/M3U8 与 yt-dlp 画质选择：\n\n- HLS/M3U8：支持选择清晰度对应的独立音轨（`EXT-X-MEDIA` AUDIO）并与视频合成为一个 TS 文件；支持 `EXT-X-MAP` 与 `EXT-X-BYTERANGE` 分片范围。服务器忽略 Range 时自动截取对应片段，普通内嵌音轨 HLS 保持兼容。\n- yt-dlp：修复竖屏视频画质档位按高度判断的问题，竖屏视频按短边（宽度）匹配 1080P/720P 等档位。\n- 其他功能和设置保持兼容。\n- 版本信息：versionName 2.3.8 / versionCode 20；提供 ARM64-v8a 与 armeabi-v7a 正式签名 APK。\n\n下载：请在 GitHub Release 附件中选择 `VideoGrabber-v2.3.8-arm64-v8a-zh-CN.apk`（64 位设备推荐）或 `VideoGrabber-v2.3.8-armeabi-v7a-zh-CN.apk`（较老 32 位设备）；应用内更新使用 `update-metadata.json`。",
+    "en": "This stable release improves HLS/M3U8 handling and yt-dlp quality selection:\n\n- HLS/M3U8: Added selection of the independent audio track (`EXT-X-MEDIA` AUDIO) for a chosen quality and muxing it with the video into a TS file. Added `EXT-X-MAP` and `EXT-X-BYTERANGE` segment range support; when a server ignores Range, the requested slice is extracted locally. HLS with embedded audio remains compatible.\n- yt-dlp: Fixed quality tier selection for portrait videos; portrait videos now match 1080P/720P by their short side (width).\n- Other features and settings remain compatible.\n- Version: versionName 2.3.8 / versionCode 20; official signed ARM64-v8a and armeabi-v7a APKs are provided.\n\nDownload the appropriate Release asset: `VideoGrabber-v2.3.8-arm64-v8a-zh-CN.apk` (recommended for 64-bit devices) or `VideoGrabber-v2.3.8-armeabi-v7a-zh-CN.apk` (older 32-bit devices). In-app updates use `update-metadata.json`."
   }
 }

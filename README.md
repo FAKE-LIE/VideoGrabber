@@ -36,6 +36,13 @@ A native Android media saver for public, DRM-free content.
 > - **v2.2.0 及更早版本没有应用内更新**，需要手动下载安装一次新版。
 > - v2.0.1 及更早版本升级时，需要先卸载旧版。卸载会清除应用数据。
 
+### v2.3.8 更新重点
+
+- HLS/M3U8：支持清晰度对应的独立音轨、`EXT-X-MAP` 与 `EXT-X-BYTERANGE`；普通内嵌音轨 HLS 保持兼容。
+- yt-dlp：竖屏视频画质档位改按短边匹配，修复 1080×1920 等竖屏视频的档位判断。
+- 版本号：`versionName 2.3.8` / `versionCode 20`。
+- 提供 ARM64-v8a 与 armeabi-v7a 两种正式签名 APK。
+
 ### v2.3.7 更新重点
 
 - 修复在“下载”页点击空白处误触隐藏设置页的问题。
@@ -77,7 +84,7 @@ A native Android media saver for public, DRM-free content.
 | 小红书 | 图片、视频和实况；静帧优先无水印原图，MP4 可能带小红书水印 |
 | B站 | 公开免登录视频，支持 `b23.tv` 短链 |
 | Instagram / Reddit / Vimeo | 公开视频 |
-| 直链与 M3U8 | 常见视频、图片格式及未加密的 HLS 流 |
+| 直链与 M3U8 | 常见视频、图片格式及未加密的 HLS 流；支持独立音轨与 BYTERANGE |
 | 网页嗅探 | 在内置浏览器里捕捉动态网页中的媒体 |
 
 另有下载历史、主题中心与玻璃效果、中英文界面、应用内更新、运行日志和「支持作者」赞赏入口。
