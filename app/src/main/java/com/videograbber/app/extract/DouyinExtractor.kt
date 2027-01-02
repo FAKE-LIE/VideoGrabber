@@ -1,9 +1,11 @@
 package com.videograbber.app.extract
 
+import com.videograbber.app.R
 import com.videograbber.app.domain.model.ExtractResult
 import com.videograbber.app.domain.model.PlatformCookieSite
 import com.videograbber.app.domain.model.VideoCandidate
 import com.videograbber.app.domain.model.VideoStreamType
+import com.videograbber.app.i18n.UiText
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.json.JSONArray
@@ -94,6 +96,7 @@ object DouyinExtractor {
 
         val candidates = mutableListOf<VideoCandidate>()
         var coverUrl = ""
+        var hasLiveVideo = false
 
         // 图文笔记（含图集与实况图）
         val images = itemObj.optJSONArray("images")
@@ -113,6 +116,7 @@ object DouyinExtractor {
                     VideoStreamType.IMAGE_JPG
                 }
                 if (liveVideoUrl.isNotBlank()) {
+                    hasLiveVideo = true
                     candidates.add(
                         VideoCandidate(
                             url = imgUrl,
@@ -186,7 +190,12 @@ object DouyinExtractor {
             platformName = "抖音",
             authorName = author,
             coverUrl = coverUrl,
-            candidates = candidates
+            candidates = candidates,
+            tipMessage = if (hasImages && !hasLiveVideo) {
+                UiText.Res(R.string.video_tip_douyin_image_no_motion)
+            } else {
+                null
+            },
         )
     }
 
