@@ -388,6 +388,8 @@ object VideoExtractor {
                     found.add(
                         (height * 100000 + bw) to VideoCandidate(
                             url = resolved,
+                            hlsAudioUrl = com.videograbber.app.download.HlsPlaylist
+                                .audioUrl(lines, line, m3u8Url),
                             title = title,
                             qualityLabel = label,
                             streamType = VideoStreamType.HLS_M3U8,

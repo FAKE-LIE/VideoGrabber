@@ -307,6 +307,7 @@ object DownloadEngine {
                         candidate = task.candidate,
                         ua = ua,
                         concurrency = hlsConcurrency,
+                        context = context,
                         tempDir = tempDir,
                         outputFile = tempFile,
                         cookieFallback = cookieFallback,
@@ -614,6 +615,7 @@ object DownloadEngine {
         candidate: VideoCandidate,
         ua: String,
         concurrency: Int,
+        context: Context,
         tempDir: File,
         outputFile: File,
         cookieFallback: CookieFallbackSession,
@@ -691,7 +693,13 @@ object DownloadEngine {
             }
 
             return@coroutineScope downloadHlsAndMerge(
-                candidate = candidate.copy(url = resolved),
+                candidate = candidate.copy(
+                    url = resolved,
+                    hlsAudioUrl = candidate.hlsAudioUrl.ifBlank {
+                        HlsPlaylist.audioUrl(lines, lines[next], candidate.url)
+                    },
+                ),
+                context = context,
                 ua = ua,
                 concurrency = concurrency,
                 tempDir = tempDir,
@@ -703,15 +711,7 @@ object DownloadEngine {
             )
         }
 
-        val mapLine = lines.firstOrNull { it.startsWith("#EXT-X-MAP:") }
-        val initUri = mapLine?.let { Regex("""URI="([^"]+)"""").find(it)?.groupValues?.get(1) }
-            ?.let { URI(candidate.url).resolve(it).toString() }
-
-        val segments = mutableListOf<String>()
-        if (initUri != null) segments.add(initUri)
-        lines.filter { !it.startsWith("#") }.forEach { seg ->
-            segments.add(URI(candidate.url).resolve(seg).toString())
-        }
+        val segments = HlsPlaylist.segments(lines, candidate.url)
         if (segments.isEmpty()) {
             throw LocalizedException(
                 text(R.string.download_error_hls_no_segments)
@@ -725,7 +725,11 @@ object DownloadEngine {
         val startMs = System.currentTimeMillis()
         val semaphore = Semaphore(concurrency.coerceIn(1, 8))
 
-        val jobs = segments.mapIndexed { idx, segUrl ->
+        val jobs = segments.mapIndexed { idx, segment ->
+            val segUrl = segment.url
+            val range = segment.length?.let {
+                "bytes=${segment.offset}-${segment.offset + it - 1}"
+            }
             async(Dispatchers.IO) {
                 semaphore.withPermit {
                     val segFile = File(
@@ -740,6 +744,7 @@ object DownloadEngine {
                                 candidate = candidate,
                                 requestUrl = segUrl,
                                 ua = ua,
+                                range = range,
                             ) { resp, isRetry ->
                                 if (resp.code == 401 || resp.code == 403) {
                                     throwCookieFallback(
@@ -772,7 +777,14 @@ object DownloadEngine {
                                         isRetry = isRetry,
                                     )
                                 }
-                                val bytes = resp.body?.bytes() ?: ByteArray(0)
+                                var bytes = resp.body?.bytes() ?: ByteArray(0)
+                                val length = segment.length
+                                // 服务器忽略 Range 返回整个文件时，自行截取。
+                                if (length != null && resp.code == 200) {
+                                    val from = minOf(segment.offset, bytes.size.toLong()).toInt()
+                                    val to = minOf(segment.offset + length, bytes.size.toLong()).toInt()
+                                    bytes = bytes.copyOfRange(from, to)
+                                }
                                 if (bytes.isEmpty()) {
                                     throw LocalizedException(
                                         text(
@@ -818,8 +830,10 @@ object DownloadEngine {
         val files = jobs.awaitAll()
         onProgress(totalSeg, totalSeg, totalBytes.get(), 0L, DownloadStatus.MERGING)
 
+        val audioUrl = candidate.hlsAudioUrl
+        val videoFile = if (audioUrl.isBlank()) outputFile else File(tempDir, "video.part")
         var mergedSize = 0L
-        FileOutputStream(outputFile).use { out ->
+        FileOutputStream(videoFile).use { out ->
             val buf = ByteArray(32 * 1024)
             files.forEach { f ->
                 FileInputStream(f).use { input ->
@@ -839,7 +853,23 @@ object DownloadEngine {
                 text(R.string.download_error_hls_merge_empty)
             )
         }
-        mergedSize
+        if (audioUrl.isBlank()) return@coroutineScope mergedSize
+
+        // 独立音轨：单独下载后与画面合成。
+        val audioFile = File(tempDir, "audio.part")
+        downloadHlsAndMerge(
+            candidate = candidate.copy(url = audioUrl, hlsAudioUrl = ""),
+            ua = ua,
+            concurrency = concurrency,
+            context = context,
+            tempDir = File(tempDir, "audio").apply { mkdirs() },
+            outputFile = audioFile,
+            cookieFallback = cookieFallback,
+            onProgress = onProgress,
+        )
+        onProgress(totalSeg, totalSeg, totalBytes.get(), 0L, DownloadStatus.MERGING)
+        YtDlpEngine.muxAudioVideo(context, videoFile, audioFile, outputFile)
+        outputFile.length()
     }
 
     private suspend fun <T> executeWithCookieFallback(
@@ -847,10 +877,14 @@ object DownloadEngine {
         candidate: VideoCandidate,
         requestUrl: String,
         ua: String,
+        range: String? = null,
         block: (Response, Boolean) -> T,
     ): T {
+        fun build() = RequestContext.request(requestUrl, candidate, ua).let { request ->
+            if (range == null) request else request.newBuilder().header("Range", range).build()
+        }
         if (!cookieFallback.active) {
-            val primaryRequest = RequestContext.request(requestUrl, candidate, ua)
+            val primaryRequest = build()
             try {
                 return withCancellableCall(
                     RequestContext.client(candidate).newCall(primaryRequest)
@@ -869,7 +903,7 @@ object DownloadEngine {
             }
         }
 
-        val fallbackRequest = RequestContext.request(requestUrl, candidate, ua)
+        val fallbackRequest = build()
         return withCancellableCall(
             RequestContext.client(candidate, cookieFallback.all()).newCall(fallbackRequest)
         ) { response ->
