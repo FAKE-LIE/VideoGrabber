@@ -1,6 +1,8 @@
 package com.videograbber.app.ui.screens
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -8,6 +10,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -79,9 +83,11 @@ import com.videograbber.app.ui.designsystem.AuroraInnerShape
 import com.videograbber.app.ui.designsystem.AuroraSpacing
 import com.videograbber.app.ui.designsystem.AuroraTypography
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
 
 private const val TARGET_DOUYIN_ID = "7613485123573071546"
 private const val TARGET_VIDEO_SOURCE_TAG = "抖音目标视频探针"
@@ -97,129 +103,371 @@ private fun parseProbeJson(raw: String?): JSONObject? {
     }.getOrNull()
 }
 
-private const val TARGET_PROBE_SCRIPT = """(function () {
-  var container = document.querySelector('[data-e2e="note-container"]');
-  if (!container) return { kind: 'no-container' };
+private const val TARGET_DIAG_SCRIPT = """(function () {
+  var targetId = '7613485123573071546';
+  var viewportWidth = Math.max(0, document.documentElement ? document.documentElement.clientWidth : window.innerWidth);
+  var viewportHeight = Math.max(0, document.documentElement ? document.documentElement.clientHeight : window.innerHeight);
+  var candidates = [];
+  var imageCache = window.__dshTargetImageCache || {};
+  window.__dshTargetImageCache = imageCache;
 
-  var videos = container.querySelectorAll('video');
-  var bestVideo = null;
-  var bestVideoArea = -1;
-  var videoCount = 0;
-  for (var i = 0; i < videos.length; i++) {
-    var video = videos[i];
-    var source = video.currentSrc || video.src || '';
-    if (!source) {
-      var sourceEl = video.querySelector('source');
-      if (sourceEl) source = sourceEl.src || '';
-    }
-    if (!source) continue;
-    videoCount++;
-    var vr = video.getBoundingClientRect();
-    var va = Math.max(0, vr.width) * Math.max(0, vr.height);
-    if (va > bestVideoArea) {
-      bestVideoArea = va;
-      bestVideo = { source: source, paused: video.paused };
-    }
-  }
-  if (bestVideo) {
-    var isBlob = bestVideo.source.indexOf('blob:') === 0;
-    return {
-      kind: isBlob ? 'video-blob' : 'video',
-      videoUrl: isBlob ? '' : bestVideo.source,
-      videoCount: videoCount,
-      paused: bestVideo.paused
-    };
+  function tagName(el) {
+    return el && el.tagName ? el.tagName.toLowerCase() : 'unknown';
   }
 
-  var imageUrl = '';
-  var bestImageArea = -1;
-  var images = container.querySelectorAll('img');
-  for (var j = 0; j < images.length; j++) {
-    var image = images[j];
-    var imageSource = image.currentSrc || image.src || '';
-    if (!imageSource) continue;
-    var ir = image.getBoundingClientRect();
-    var ia = Math.max(0, ir.width) * Math.max(0, ir.height);
-    if (ia > bestImageArea) {
-      bestImageArea = ia;
-      imageUrl = imageSource;
+  function pathFor(el, prefix) {
+    var parts = [];
+    var node = el;
+    while (node && node.nodeType === 1) {
+      var part = tagName(node);
+      try {
+        var e2e = node.getAttribute('data-e2e');
+        if (e2e) part += '[' + e2e + ']';
+      } catch (e) {}
+      parts.unshift(part);
+      node = node.parentElement;
     }
+    return (prefix ? prefix + ' > ' : '') + parts.join(' > ');
   }
-  if (!imageUrl) {
-    var backgroundEl = container.querySelector('[style*="background-image"]');
-    if (backgroundEl) {
-      var bg = window.getComputedStyle(backgroundEl).backgroundImage || '';
-      var start = bg.indexOf('url(');
-      if (start >= 0) {
-        var value = bg.substring(start + 4);
-        var end = value.indexOf(')');
-        if (end >= 0) value = value.substring(0, end);
-        imageUrl = value.replaceAll('"', '').replaceAll("'", '');
-      }
+
+  function visibleArea(el) {
+    try {
+      var view = el.ownerDocument && el.ownerDocument.defaultView;
+      var style = (view || window).getComputedStyle(el);
+      if (!style || style.display === 'none' || style.visibility === 'hidden') return 0;
+      if (Number(style.opacity || '1') < 0.05) return 0;
+      var r = el.getBoundingClientRect();
+      var left = Math.max(0, r.left);
+      var top = Math.max(0, r.top);
+      var right = Math.min(viewportWidth, r.right);
+      var bottom = Math.min(viewportHeight, r.bottom);
+      if (right <= left || bottom <= top) return 0;
+      return (right - left) * (bottom - top);
+    } catch (e) {
+      return 0;
     }
   }
 
-  var animations = 0;
-  if (document.getAnimations) {
-    var allAnimations = document.getAnimations();
-    for (var k = 0; k < allAnimations.length; k++) {
-      var effect = allAnimations[k].effect;
-      var target = effect && effect.target;
-      if (target && container.contains(target)) animations++;
-    }
-  }
-
-  var canvasCount = container.querySelectorAll('canvas').length;
-  if (!imageUrl) {
-    if (canvasCount > 0) return { kind: 'canvas', cssAnimations: animations, canvasCount: canvasCount };
-    if (animations > 0) return { kind: 'css-animation', cssAnimations: animations, canvasCount: 0 };
-    return { kind: 'unknown', cssAnimations: animations, canvasCount: 0 };
-  }
-
-  var cache = window.__dshTargetImageCache;
-  if (!cache) {
-    cache = {};
-    window.__dshTargetImageCache = cache;
-  }
-  var imageAnimated = null;
-  if (Object.prototype.hasOwnProperty.call(cache, imageUrl)) {
-    imageAnimated = cache[imageUrl];
-  } else {
-    cache[imageUrl] = null;
-    fetch(imageUrl).then(function (response) {
-      return response.arrayBuffer();
-    }).then(function (buffer) {
-      var bytes = new Uint8Array(buffer);
-      var animated = false;
-      var isWebp = bytes.length >= 12 &&
-        bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70 &&
-        bytes[8] === 87 && bytes[9] === 69 && bytes[10] === 66 && bytes[11] === 80;
-      if (isWebp) {
-        if (bytes.length >= 21 && (bytes[20] & 0x02) !== 0) animated = true;
-        var limit = Math.min(bytes.length, 262144);
-        var text = '';
-        for (var n = 0; n < limit; n++) text += String.fromCharCode(bytes[n]);
-        if (text.indexOf('ANIM') >= 0 || text.indexOf('ANMF') >= 0) animated = true;
-      }
-      cache[imageUrl] = animated;
-    }).catch(function () {
-      cache[imageUrl] = 'unknown';
+  function addCandidate(el, prefix, kind, priority, frameNote, limit) {
+    var area = visibleArea(el);
+    if (limit !== null && limit !== undefined) area = Math.min(area, limit);
+    if (area <= 0) return;
+    var rect = el.getBoundingClientRect();
+    candidates.push({
+      el: el,
+      area: area,
+      kind: kind,
+      priority: priority,
+      prefix: prefix,
+      frameNote: frameNote,
+      width: Math.round(rect.width),
+      height: Math.round(rect.height)
     });
   }
 
-  var kind;
-  if (imageAnimated === true) kind = 'animated-image';
-  else if (imageAnimated === 'unknown') kind = 'image-unknown';
-  else if (imageAnimated === null) kind = 'image-checking';
-  else if (animations > 0) kind = 'css-animation';
-  else kind = 'static-image';
+  function backgroundUrl(el) {
+    try {
+      var view = el.ownerDocument && el.ownerDocument.defaultView;
+      var bg = (view || window).getComputedStyle(el).backgroundImage || '';
+      var start = bg.indexOf('url(');
+      if (start < 0) return '';
+      var value = bg.substring(start + 4);
+      var end = value.indexOf(')');
+      if (end >= 0) value = value.substring(0, end);
+      return value.split('"').join('').split("'").join('');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function collect(root, prefix, depth, frameNote, limit) {
+    if (!root || depth > 8) return;
+    var all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      var tag = tagName(el);
+      if (tag === 'video') addCandidate(el, prefix, 'video', 5, frameNote, limit);
+      else if (tag === 'img') addCandidate(el, prefix, 'img', 4, frameNote, limit);
+      else if (tag === 'canvas') addCandidate(el, prefix, 'canvas', 4, frameNote, limit);
+      else if (tag === 'iframe') {
+        var frameDoc = null;
+        try {
+          frameDoc = el.contentDocument;
+        } catch (e) {
+          frameDoc = null;
+        }
+        if (frameDoc) {
+          var frameLimit = limit === null || limit === undefined ? visibleArea(el) : Math.min(limit, visibleArea(el));
+          collect(frameDoc, prefix + ' > iframe', depth + 1, '同源 iframe（内部已读取）', frameLimit);
+          addCandidate(el, prefix, 'iframe', 1, '同源 iframe（内部已读取）', limit);
+        } else {
+          addCandidate(el, prefix, 'iframe-cross-origin', 3, '跨域 iframe（内部不可读）', limit);
+        }
+      }
+      try {
+        var view = el.ownerDocument && el.ownerDocument.defaultView;
+        var style = (view || window).getComputedStyle(el);
+        if (style && style.backgroundImage && style.backgroundImage.indexOf('url(') >= 0) {
+          addCandidate(el, prefix, 'background-image', 2, frameNote, limit);
+        }
+        if (style && style.animationName && style.animationName !== 'none') {
+          addCandidate(el, prefix, 'css-animated-element', 2, frameNote, limit);
+        }
+      } catch (e) {}
+      if (el.shadowRoot) {
+        collect(el.shadowRoot, prefix + ' > #shadow-root', depth + 1, 'open shadow DOM', limit);
+      }
+    }
+  }
+
+  collect(document, '', 0, '主文档（含弹层）', null);
+
+  var best = null;
+  for (var c = 0; c < candidates.length; c++) {
+    var current = candidates[c];
+    if (!best || current.area > best.area ||
+        (current.area === best.area && current.priority > best.priority)) {
+      best = current;
+    }
+  }
+
+  var currentPath = location.pathname || '';
+  var pathMatches = currentPath.indexOf(targetId) >= 0;
+  if (!best) {
+    return {
+      path: currentPath,
+      pathMatches: pathMatches,
+      kind: 'none',
+      tag: '',
+      hierarchy: '',
+      width: 0,
+      height: 0,
+      area: 0,
+      cssAnimated: false,
+      cssAnimations: 0,
+      imageAnimated: 'not-image',
+      imageFormat: '',
+      videoHost: '',
+      videoType: 'none',
+      videoDirect: false,
+      videoUrl: '',
+      frameNote: '',
+      note: '未找到可识别的画面元素'
+    };
+  }
+
+  var bestEl = best.el;
+  var ownerDoc = bestEl.ownerDocument || document;
+  var cssAnimations = 0;
+  try {
+    var animations = ownerDoc.getAnimations ? ownerDoc.getAnimations() : [];
+    for (var a = 0; a < animations.length; a++) {
+      var effect = animations[a].effect;
+      var target = effect && effect.target;
+      if (target && (target === bestEl || bestEl.contains(target) || target.contains(bestEl))) {
+        cssAnimations++;
+      }
+    }
+  } catch (e) {}
+  var cssAnimated = cssAnimations > 0;
+  try {
+    var bestView = bestEl.ownerDocument && bestEl.ownerDocument.defaultView;
+    var computedStyle = (bestView || window).getComputedStyle(bestEl);
+    if (computedStyle && computedStyle.animationName && computedStyle.animationName !== 'none') {
+      cssAnimated = true;
+      if (cssAnimations === 0) cssAnimations = 1;
+    }
+  } catch (e) {}
+
+  var imageUrl = '';
+  if (best.kind === 'img') {
+    imageUrl = bestEl.currentSrc || bestEl.src || '';
+  } else if (best.kind === 'background-image') {
+    imageUrl = backgroundUrl(bestEl);
+  }
+
+  var imageAnimated = 'not-image';
+  var imageFormat = '';
+  if (imageUrl) {
+    var exists = Object.prototype.hasOwnProperty.call(imageCache, imageUrl);
+    var info = exists ? imageCache[imageUrl] : undefined;
+    if (info === undefined || info === null) {
+      if (info === undefined) {
+        imageCache[imageUrl] = null;
+        fetch(imageUrl).then(function (response) {
+          return response.arrayBuffer();
+        }).then(function (buffer) {
+          var bytes = new Uint8Array(buffer);
+          var animated = 'unknown';
+          var format = 'other';
+          var isWebp = bytes.length >= 12 &&
+            bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70 &&
+            bytes[8] === 87 && bytes[9] === 69 && bytes[10] === 66 && bytes[11] === 80;
+          if (isWebp) {
+            format = 'webp';
+            var webpAnimated = bytes.length >= 21 && (bytes[20] & 0x02) !== 0;
+            var limit = Math.min(bytes.length, 262144);
+            var text = '';
+            for (var n = 0; n < limit; n++) text += String.fromCharCode(bytes[n]);
+            if (text.indexOf('ANIM') >= 0 || text.indexOf('ANMF') >= 0) webpAnimated = true;
+            animated = webpAnimated;
+          } else if (bytes.length >= 6 && bytes[0] === 71 && bytes[1] === 73 && bytes[2] === 70) {
+            format = 'gif';
+            var i = 13;
+            var frames = 0;
+            if (bytes[10] & 0x80) i += 3 * (1 << ((bytes[10] & 0x07) + 1));
+            while (i < bytes.length) {
+              var block = bytes[i++];
+              if (block === 0x3B) break;
+              if (block === 0x21) {
+                while (i < bytes.length) {
+                  var size = bytes[i++];
+                  if (size === 0) break;
+                  i += size;
+                }
+              } else if (block === 0x2C) {
+                frames++;
+                if (i + 8 >= bytes.length) break;
+                var localFlags = bytes[i + 8];
+                i += 9;
+                if (localFlags & 0x80) i += 3 * (1 << ((localFlags & 0x07) + 1));
+                if (i >= bytes.length) break;
+                i++;
+                while (i < bytes.length) {
+                  var dataSize = bytes[i++];
+                  if (dataSize === 0) break;
+                  i += dataSize;
+                }
+              } else {
+                break;
+              }
+            }
+            animated = frames > 1;
+          } else if (bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) {
+            format = 'png';
+            animated = false;
+          } else if (bytes.length >= 2 && bytes[0] === 255 && bytes[1] === 216) {
+            format = 'jpeg';
+            animated = false;
+          }
+          imageCache[imageUrl] = { format: format, animated: animated };
+        }).catch(function () {
+          imageCache[imageUrl] = { format: 'unknown', animated: 'unknown' };
+        });
+      }
+      imageAnimated = 'checking';
+    } else {
+      imageAnimated = info.animated === true ? 'yes' : (info.animated === false ? 'no' : 'unknown');
+      imageFormat = info.format || '';
+    }
+  }
+
+  var videoUrl = '';
+  var videoHost = '';
+  var videoType = 'none';
+  var videoDirect = false;
+  if (best.kind === 'video') {
+    videoUrl = bestEl.currentSrc || bestEl.src || '';
+    if (!videoUrl) {
+      var sourceEl = bestEl.querySelector('source');
+      if (sourceEl) videoUrl = sourceEl.src || '';
+    }
+    if (videoUrl.indexOf('blob:') === 0) {
+      videoType = 'blob';
+    } else if (videoUrl) {
+      try {
+        var video = new URL(videoUrl);
+        videoHost = video.host;
+        var path = (video.pathname || '').toLowerCase();
+        var search = (video.search || '').toLowerCase();
+        if (path.indexOf('.m3u8') >= 0) videoType = 'm3u8';
+        else if (path.indexOf('.mp4') >= 0 || search.indexOf('mime_type=video_mp4') >= 0) videoType = 'mp4';
+        else videoType = 'other';
+        videoDirect = video.protocol === 'https:' || video.protocol === 'http:';
+      } catch (e) {
+        videoType = 'invalid';
+      }
+    }
+  }
+
+  var note = '';
+  if (best.kind === 'iframe-cross-origin') note = '跨域 iframe，内部元素不可读';
+  else if (best.kind === 'iframe') note = 'iframe 内部可读取，但没有找到可识别的媒体元素';
+  else if (best.kind === 'video' && videoType === 'blob') note = 'video 使用 blob 地址，无法直接下载';
+  else if (imageAnimated === 'checking') note = '图片动画格式检测中';
+
   return {
-    kind: kind,
-    cssAnimations: animations,
+    path: currentPath,
+    pathMatches: pathMatches,
+    kind: best.kind,
+    tag: tagName(bestEl),
+    hierarchy: pathFor(bestEl, best.prefix),
+    width: best.width,
+    height: best.height,
+    area: Math.round(best.area),
+    cssAnimated: cssAnimated,
+    cssAnimations: cssAnimations,
     imageAnimated: imageAnimated,
-    canvasCount: canvasCount
+    imageFormat: imageFormat,
+    videoHost: videoHost,
+    videoType: videoType,
+    videoDirect: videoDirect,
+    videoUrl: videoUrl,
+    frameNote: best.frameNote || '',
+    note: note
   };
 })()"""
+
+private suspend fun WebView.evaluateJavascriptSuspend(script: String): String? =
+    suspendCancellableCoroutine { continuation ->
+        evaluateJavascript(script) { value ->
+            if (continuation.isActive) continuation.resume(value)
+        }
+    }
+
+private fun renderDiagnostic(result: JSONObject): String {
+    val path = result.optString("path")
+    val pathMatches = result.optBoolean("pathMatches")
+    val kind = result.optString("kind").ifBlank { "unknown" }
+    val tag = result.optString("tag")
+    val hierarchy = result.optString("hierarchy").ifBlank { "-" }
+    val width = result.optInt("width")
+    val height = result.optInt("height")
+    val area = result.optLong("area")
+    val cssAnimated = result.optBoolean("cssAnimated")
+    val cssAnimations = result.optInt("cssAnimations")
+    val imageAnimated = result.optString("imageAnimated")
+    val imageFormat = result.optString("imageFormat").ifBlank { "unknown" }
+    val image = when (imageAnimated) {
+        "yes" -> "是（$imageFormat）"
+        "no" -> "否（$imageFormat）"
+        "checking" -> "检测中"
+        "unknown" -> "无法判定（$imageFormat）"
+        "not-image" -> "不适用"
+        else -> "未知"
+    }
+    val videoType = result.optString("videoType").ifBlank { "none" }
+    val videoHost = result.optString("videoHost")
+    val videoDirect = result.optBoolean("videoDirect")
+    val video = if (videoType == "none") {
+        "无"
+    } else {
+        "${videoHost.ifBlank { "无域名" }} / $videoType / 可直接访问：${if (videoDirect) "是" else "否"}"
+    }
+    val frameNote = result.optString("frameNote").ifBlank { "-" }
+    val note = result.optString("note")
+    return buildString {
+        appendLine("当前页面路径：$path（仍是该作品：${if (pathMatches) "是" else "否"}）")
+        appendLine("最大可见画面元素：$kind（标签：${tag.ifBlank { "-" }}）")
+        appendLine("元素层级：$hierarchy")
+        appendLine("可见尺寸：${width} × ${height}，面积 ${area} px²")
+        appendLine("CSS/页面动画：${if (cssAnimated) "有（$cssAnimations）" else "无"}")
+        appendLine("图片动画格式：$image")
+        appendLine("视频地址域名与类型：$video")
+        appendLine("iframe/弹层：$frameNote")
+        if (note.isNotBlank()) append("备注：$note")
+    }.trim()
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
@@ -231,6 +479,7 @@ fun SnifferScreen(
     onDownload: (VideoCandidate) -> Unit,
     bottomContentPadding: Dp,
 ) {
+    val context = LocalContext.current
     var addressText by remember { mutableStateOf(state.snifferUrl) }
     // 只有真正“前往”后才创建网页视图；正在输入的文字不算
     var pageUrl by remember { mutableStateOf(state.snifferUrl) }
@@ -241,65 +490,59 @@ fun SnifferScreen(
     val webViewActive = remember { AtomicBoolean(true) }
     var showSheet by remember { mutableStateOf(false) }
     var filterTab by remember { mutableIntStateOf(0) } // 0=全部, 1=视频, 2=GIF与图片
-    var targetProbeText by remember { mutableStateOf("") }
+    var diagnosticText by remember { mutableStateOf("") }
+    var diagnosisNonce by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(state.snifferUrl) {
         if (state.snifferUrl.isNotBlank() && state.snifferUrl != addressText) {
             addressText = state.snifferUrl
             pageUrl = state.snifferUrl
-            targetProbeText = ""
+            diagnosticText = ""
             webViewRef?.loadUrl(state.snifferUrl)
         }
     }
 
-    LaunchedEffect(pageUrl) {
-        if (!BuildConfig.DEBUG || pageUrl.isBlank() || !pageUrl.contains(TARGET_DOUYIN_ID)) {
-            return@LaunchedEffect
-        }
-        while (true) {
-            delay(1500)
-            val webView = webViewRef ?: continue
-            webView.evaluateJavascript(TARGET_PROBE_SCRIPT) { raw ->
-                val result = parseProbeJson(raw) ?: return@evaluateJavascript
-                val kind = result.optString("kind")
-                val videoUrl = result.optString("videoUrl")
-                targetProbeText = when (kind) {
-                    "video" -> {
-                        if (videoUrl.startsWith("http")) {
-                            onVideoDetected(
-                                VideoCandidate(
-                                    url = videoUrl,
-                                    title = pageTitle.ifBlank { "抖音目标视频" },
-                                    qualityLabel = "目标视频（调试，播放地址已隐藏）",
-                                    streamType = VideoExtractor.detectStreamType(videoUrl),
-                                    referer = pageUrl,
-                                    origin = "https://www.douyin.com",
-                                    userAgent = if (state.settings.useDesktopUserAgent) {
-                                        VideoExtractor.DESKTOP_UA
-                                    } else {
-                                        VideoExtractor.MOBILE_UA
-                                    },
-                                    useWebCookies = true,
-                                    sourceTag = TARGET_VIDEO_SOURCE_TAG,
-                                    platformName = "抖音"
-                                )
-                            )
-                            "目标探针：video，已加入视频列表（地址已隐藏）"
-                        } else {
-                            "目标探针：video（无直链）"
-                        }
-                    }
-                    "video-blob" -> "目标探针：video（blob，无直链）"
-                    "animated-image" -> "目标探针：动画图片"
-                    "css-animation" -> "目标探针：页面 CSS 动画"
-                    "image-checking" -> "目标探针：图片动画检测中…"
-                    "image-unknown" -> "目标探针：图片（无法判定动画）"
-                    "static-image" -> "目标探针：静态图片"
-                    "canvas" -> "目标探针：Canvas 动画"
-                    "no-container" -> "目标探针：未找到目标作品容器"
-                    else -> "目标探针：无法判定（$kind）"
-                }
+    LaunchedEffect(diagnosisNonce) {
+        if (!BuildConfig.DEBUG || diagnosisNonce == 0) return@LaunchedEffect
+        diagnosticText = "正在诊断当前页面…"
+        repeat(6) { attempt ->
+            val webView = webViewRef
+            if (webView == null) {
+                diagnosticText = "当前网页尚未准备好"
+                return@LaunchedEffect
             }
+            val raw = webView.evaluateJavascriptSuspend(TARGET_DIAG_SCRIPT)
+            val result = parseProbeJson(raw) ?: run {
+                diagnosticText = "诊断失败：未读取到结果"
+                return@LaunchedEffect
+            }
+            val pathMatches = result.optBoolean("pathMatches")
+            val kind = result.optString("kind")
+            val videoUrl = result.optString("videoUrl")
+            val videoDirect = result.optBoolean("videoDirect")
+            if (kind == "video" && videoDirect && pathMatches && videoUrl.startsWith("http")) {
+                onVideoDetected(
+                    VideoCandidate(
+                        url = videoUrl,
+                        title = pageTitle.ifBlank { "抖音目标视频" },
+                        qualityLabel = "目标视频（诊断，播放地址已隐藏）",
+                        streamType = VideoExtractor.detectStreamType(videoUrl),
+                        referer = pageUrl,
+                        origin = "https://www.douyin.com",
+                        userAgent = if (state.settings.useDesktopUserAgent) {
+                            VideoExtractor.DESKTOP_UA
+                        } else {
+                            VideoExtractor.MOBILE_UA
+                        },
+                        useWebCookies = true,
+                        sourceTag = TARGET_VIDEO_SOURCE_TAG,
+                        platformName = "抖音"
+                    )
+                )
+            }
+            diagnosticText = renderDiagnostic(result)
+            if (result.optString("imageAnimated") != "checking") return@LaunchedEffect
+            if (attempt < 5) delay(700)
         }
     }
 
@@ -313,7 +556,7 @@ fun SnifferScreen(
         }
         addressText = finalUrl
         pageUrl = finalUrl
-        targetProbeText = ""
+        diagnosticText = ""
         onClearDetected()
         webViewRef?.loadUrl(finalUrl)
     }
@@ -406,13 +649,67 @@ fun SnifferScreen(
                 }
             }
 
-            if (BuildConfig.DEBUG && targetProbeText.isNotBlank()) {
-                Text(
-                    text = targetProbeText,
-                    style = AuroraTypography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = AuroraSpacing.Large),
-                )
+            if (BuildConfig.DEBUG) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = AuroraSpacing.Large,
+                            vertical = AuroraSpacing.Small,
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(AuroraSpacing.Small),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AuroraPillButton(
+                        text = "诊断",
+                        onClick = {
+                            diagnosticText = "正在诊断当前页面…"
+                            diagnosisNonce += 1
+                        },
+                        style = AuroraButtonStyle.Secondary,
+                        minHeight = 36.dp,
+                    )
+                    if (diagnosticText.isNotBlank()) {
+                        AuroraPillButton(
+                            text = "复制诊断",
+                            onClick = {
+                                val clipboard =
+                                    context.getSystemService(ClipboardManager::class.java)
+                                if (clipboard != null) {
+                                    clipboard.setPrimaryClip(
+                                        ClipData.newPlainText(
+                                            "VideoGrabber 诊断",
+                                            diagnosticText,
+                                        )
+                                    )
+                                    Toast.makeText(
+                                        context,
+                                        "诊断文字已复制",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "无法访问剪贴板",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            },
+                            style = AuroraButtonStyle.Secondary,
+                            minHeight = 36.dp,
+                        )
+                    }
+                }
+                if (diagnosticText.isNotBlank()) {
+                    Text(
+                        text = diagnosticText,
+                        style = AuroraTypography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 14,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = AuroraSpacing.Large),
+                    )
+                }
             }
 
             if (loadProgress in 1..99) {
