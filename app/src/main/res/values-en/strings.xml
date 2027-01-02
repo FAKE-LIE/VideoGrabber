@@ -496,6 +496,7 @@
     <string name="video_tip_x_unavailable">The post media could not be obtained from the public API (it may be private, sensitive, deleted or a network issue). Try capturing it with Web Sniffer.</string>
     <string name="video_tip_native_mode">Native only mode is active. For %1$s, switch to Smart auto or Force yt-dlp in Settings to get original-quality merged audio and video.</string>
     <string name="video_tip_douyin_unavailable">This Douyin link could not be extracted directly (verification may be required or yt-dlp may need an update). Use Web Sniffer to open the page and capture it.</string>
+    <string name="video_tip_douyin_image_no_motion">No motion video found; only static images will be saved.</string>
     <string name="video_parse_failed">Extraction failed: %1$s</string>
     <string name="video_bilibili_api_hint">Bilibili public API notice: %1$s</string>
     <string name="video_bilibili_api_no_message">Could not get video information</string>

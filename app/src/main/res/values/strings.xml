@@ -488,6 +488,7 @@
     <string name="video_tip_x_unavailable">未能从公开接口获取到该推文媒体（可能是私密/敏感/已删除推文或网络波动），可尝试「网页嗅探」打开捕捉。</string>
     <string name="video_tip_native_mode">当前为「仅原生轻量」模式；%1$s 建议在设置中切换为「智能自动」或「强制 yt-dlp」以获取原画质音视频合并。</string>
     <string name="video_tip_douyin_unavailable">未能直接解析该抖音链接（可能触发了验证或需要更新 yt-dlp），请点击「网页嗅探」打开页面自动捕捉。</string>
+    <string name="video_tip_douyin_image_no_motion">未发现动态视频，仅保存静态图片</string>
     <string name="video_parse_failed">解析失败：%1$s</string>
     <string name="video_bilibili_api_hint">B站公开接口提示：%1$s</string>
     <string name="video_bilibili_api_no_message">无法获取视频信息</string>
