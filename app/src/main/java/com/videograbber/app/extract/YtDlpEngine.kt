@@ -440,6 +440,8 @@ object YtDlpEngine {
         var hasAudio = false
 
         val heightBestSize = linkedMapOf<Int, Long>()
+        // 画质档位按短边计算：竖屏 1080×1920 属于 1080P。
+        var isPortrait = false
 
         for (i in 0 until formats.length()) {
             val f = formats.optJSONObject(i) ?: continue
@@ -466,10 +468,14 @@ object YtDlpEngine {
             if (vcodec != "none" && height > 0) {
                 hasPlayableVideo = true
 
-                val prev = heightBestSize[height] ?: -1L
+                val width = f.optInt("width", 0)
+                if (width in 1 until height) isPortrait = true
+                val shortSide = if (width > 0) minOf(width, height) else height
+
+                val prev = heightBestSize[shortSide] ?: -1L
 
                 if (fsize > prev) {
-                    heightBestSize[height] = fsize
+                    heightBestSize[shortSide] = fsize
                 }
             }
 
@@ -492,15 +498,18 @@ object YtDlpEngine {
 
         val candidates = mutableListOf<VideoCandidate>()
 
+        // yt-dlp 的过滤条件：竖屏视频的短边是宽度。
+        val side = if (isPortrait) "width" else "height"
+
         val bestSelector = when (preferredQuality) {
             PreferredQuality.BEST ->
                 "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
 
             PreferredQuality.P1080 ->
-                "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"
+                "bestvideo[$side<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[$side<=1080]+bestaudio/best[$side<=1080]/best"
 
             PreferredQuality.P720 ->
-                "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best"
+                "bestvideo[$side<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[$side<=720]+bestaudio/best[$side<=720]/best"
         }
 
         candidates.add(
@@ -569,7 +578,7 @@ object YtDlpEngine {
                     platformName = platformName,
                     useYtDlpEngine = true,
                     ytFormatSelector =
-                        "bestvideo[height<=$h]+bestaudio/best[height<=$h]/best"
+                        "bestvideo[$side<=$h]+bestaudio/best[$side<=$h]/best"
                 )
             )
         }
