@@ -590,11 +590,11 @@ fun NetworkThumbnail(
     modifier: Modifier = Modifier,
     kind: MediaKind = MediaKind.VIDEO
 ) {
-    var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
+    var bitmap by remember(url) { mutableStateOf(ThumbnailCache.get(url)) }
     val previewMode = LocalPagePreviewMode.current
 
     LaunchedEffect(url, previewMode) {
-        if (!previewMode && url.startsWith("http")) {
+        if (!previewMode && bitmap == null && url.startsWith("http")) {
             bitmap = withContext(Dispatchers.IO) {
                 runCatching {
                     val req = Request.Builder()
@@ -603,8 +603,7 @@ fun NetworkThumbnail(
                         .build()
                     VideoExtractor.httpClient.newCall(req).execute().use { resp ->
                         val bytes = resp.body?.bytes() ?: return@use null
-                        val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                        ThumbnailCache.decodeAndPut(url, bytes)
                     }
                 }.getOrNull()
             }
