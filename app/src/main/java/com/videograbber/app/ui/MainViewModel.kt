@@ -97,15 +97,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             history = historyRepository.loadHistory(),
             completedTasks = completedDownloadsRepository.loadCompleted(),
             settings = settingsRepository.loadSettings(),
-            cookieTokenSaved = tokenStorage.hasToken(),
-            cookieSaved = cookieStorage.hasCookies(),
-            platformCookieHashes = runCatching {
-                PlatformCookieSite.entries.mapNotNull { site ->
-                    runCatching {
-                        platformCookieStore.savedFingerprint(site)
-                    }.getOrNull()?.let { site to it }
-                }.toMap()
-            }.getOrDefault(emptyMap()),
         )
     )
 
@@ -115,6 +106,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val toast: SharedFlow<UiText> = _toast.asSharedFlow()
 
     private val downloadJobs = mutableMapOf<String, Job>()
+
+    init {
+        loadSavedCredentialState()
+    }
+
+    // Keystore 解密较慢，放到后台，避免阻塞首屏。
+    private fun loadSavedCredentialState() {
+        viewModelScope.launch {
+            val (tokenSaved, cookieSaved, hashes) = withContext(Dispatchers.IO) {
+                Triple(
+                    tokenStorage.hasToken(),
+                    cookieStorage.hasCookies(),
+                    PlatformCookieSite.entries.mapNotNull { site ->
+                        runCatching { platformCookieStore.savedFingerprint(site) }
+                            .getOrNull()?.let { site to it }
+                    }.toMap()
+                )
+            }
+            // 加载期间用户刚保存的值优先。
+            _uiState.update {
+                it.copy(
+                    cookieTokenSaved = it.cookieTokenSaved || tokenSaved,
+                    cookieSaved = it.cookieSaved || cookieSaved,
+                    platformCookieHashes = hashes + it.platformCookieHashes
+                )
+            }
+        }
+    }
 
     private fun log(
         level: String,
@@ -1042,6 +1061,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun launchDownloadJob(task: DownloadTask) {
         val settings = _uiState.value.settings
 
+        val throttle = ProgressThrottle()
         val job = viewModelScope.launch {
             try {
                 val result = DownloadEngine.runDownload(
@@ -1050,12 +1070,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     useDesktopUa = settings.useDesktopUserAgent,
                     hlsConcurrency = settings.hlsConcurrency,
                     onUpdate = { updated ->
-                        _uiState.update { state ->
-                            state.copy(
-                                activeTasks = state.activeTasks.map {
-                                    if (it.id == updated.id) updated else it
-                                }
-                            )
+                        if (throttle.shouldEmit(updated.status)) {
+                            _uiState.update { state ->
+                                state.copy(
+                                    activeTasks = state.activeTasks.map {
+                                        if (it.id == updated.id) updated else it
+                                    }
+                                )
+                            }
                         }
                     }
                 )
