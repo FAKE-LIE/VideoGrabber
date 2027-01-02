@@ -190,7 +190,8 @@ data class VideoCandidate(
     val useWebCookies: Boolean = false,
     val alternateUrl: String = "",
     val fallbackUrl: String = "",
-    val motionPhotoVideoUrl: String = ""
+    val motionPhotoVideoUrl: String = "",
+    val hlsAudioUrl: String = ""
 )
 
 data class ExtractResult(

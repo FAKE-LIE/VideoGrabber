@@ -715,6 +715,41 @@ object YtDlpEngine {
         context: Context,
         inputMp4: File,
         outputGif: File
+    ): File = runFfmpeg(
+        context,
+        listOf(
+            "-i", inputMp4.absolutePath,
+            "-vf",
+            "fps=15,scale='min(720,iw)':-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3",
+            "-loop", "0",
+        ),
+        outputGif,
+        R.string.gif_convert_failed,
+    )
+
+    /** 把独立的画面与音轨无损合成为一个 TS 文件。 */
+    suspend fun muxAudioVideo(
+        context: Context,
+        video: File,
+        audio: File,
+        output: File
+    ): File = runFfmpeg(
+        context,
+        listOf(
+            "-i", video.absolutePath,
+            "-i", audio.absolutePath,
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-c", "copy", "-f", "mpegts",
+        ),
+        output,
+        R.string.hls_mux_failed,
+    )
+
+    private suspend fun runFfmpeg(
+        context: Context,
+        args: List<String>,
+        outputFile: File,
+        errorRes: Int
     ): File = withContext(Dispatchers.IO) {
 
         ensureInitialized(context).getOrThrow()
@@ -727,12 +762,7 @@ object YtDlpEngine {
         val cmd = listOf(
             if (ffmpegPath.exists()) ffmpegPath.absolutePath else "ffmpeg",
             "-y",
-            "-i", inputMp4.absolutePath,
-            "-vf",
-            "fps=15,scale='min(720,iw)':-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3",
-            "-loop", "0",
-            outputGif.absolutePath
-        )
+        ) + args + outputFile.absolutePath
 
         val pb = ProcessBuilder(cmd)
             .redirectErrorStream(true)
@@ -804,19 +834,19 @@ object YtDlpEngine {
 
         if (
             code != 0 ||
-            !outputGif.exists() ||
-            outputGif.length() == 0L
+            !outputFile.exists() ||
+            outputFile.length() == 0L
         ) {
             throw LocalizedException(
                 text(
-                    R.string.gif_convert_failed,
+                    errorRes,
                     code,
                     UiText.Raw(log.takeLast(120))
                 )
             )
         }
 
-        outputGif
+        outputFile
     }
 
     fun cancel(processId: String) {
