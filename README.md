@@ -36,12 +36,21 @@ A native Android media saver for public, DRM-free content.
 > - **v2.2.0 及更早版本没有应用内更新**，需要手动下载安装一次新版。
 > - v2.0.1 及更早版本升级时，需要先卸载旧版。卸载会清除应用数据。
 
-### v2.3.5 更新重点
+### v2.3.6 更新重点
+
+- 合入性能与稳定性优化：日志后台串行写入、首屏凭证后台加载、下载进度节流、应用外壳避免进度重组、封面 LRU 缓存和 HLS 分片及时清理。
+- 抖音图文：拿不到动态视频时提示“未发现动态视频，仅保存静态图片”；静态 WebP/JPG 不当作实况或动图，不新增动态视频抓取能力。
+- 原有 `images[].video` 实况路径仍标注“未验证”。
+- 版本号：`versionName 2.3.6` / `versionCode 18`。
+- 提供 ARM64-v8a 与 armeabi-v7a 两种正式签名 APK。
+
+### v2.3.5 历史更新
 
 - 将平台 Cookie 设置入口和页面标题统一简化为“平台 Cookie”，名称更加简洁直观。
 - 平台 Cookie 管理、加密存储、平台隔离，以及各平台现有解析与下载接入能力保持不变。
 - 版本号：`versionName 2.3.5` / `versionCode 17`。
 - 提供 ARM64-v8a 与 armeabi-v7a 两种正式签名 APK。
+- [查看 v2.3.5 历史 Release](https://github.com/FAKE-LIE/VideoGrabber/releases/tag/v2.3.5)。
 
 ### v2.3.4 历史更新
 
@@ -59,7 +68,7 @@ A native Android media saver for public, DRM-free content.
 | 平台 Cookie 管理中心 | 九个平台独立加密 Cookie；YouTube Cookie 接入 yt-dlp 信息提取与下载 |
 | X / Twitter | 原画视频、GIF（原 MP4 或转为 `.gif`）、高清原图批量下载 |
 | YouTube | 视频与音频，内置 yt-dlp + FFmpeg 本地合并 |
-| TikTok / 抖音 | 公开视频；抖音支持 `/slides`、`/note` 图文笔记（实况标签暂标注未验证） |
+| TikTok / 抖音 | 公开视频；抖音支持 `/slides`、`/note` 图文笔记；拿不到动态视频时仅保存静态图片，不当作实况或动图（实况标签仍标注未验证） |
 | 小红书 | 图片、视频和实况；静帧优先无水印原图，MP4 可能带小红书水印 |
 | B站 | 公开免登录视频，支持 `b23.tv` 短链 |
 | Instagram / Reddit / Vimeo | 公开视频 |
