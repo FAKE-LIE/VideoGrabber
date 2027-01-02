@@ -829,6 +829,8 @@ object DownloadEngine {
                         mergedSize += r
                     }
                 }
+                // 已写入输出文件的分片立即删除，减少临时空间占用。
+                f.delete()
             }
             out.flush()
         }

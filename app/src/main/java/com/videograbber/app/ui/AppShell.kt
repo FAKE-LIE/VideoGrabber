@@ -99,6 +99,8 @@ import com.videograbber.app.domain.model.SplashImage
 import com.videograbber.app.domain.model.ThemeMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CancellationException
 
 private sealed interface SettingsScene {
@@ -118,7 +120,9 @@ fun AppShell(showLaunchSplash: Boolean = false) {
     val vm: MainViewModel = viewModel()
     val updateVm: AppUpdateViewModel = viewModel()
     val appViewModel: AppViewModel = viewModel()
-    val state by vm.uiState.collectAsState()
+    // 外壳不订阅下载进度，避免进度变化带动整页重组。
+    val shellFlow = remember(vm) { vm.uiState.map { it.withoutProgress() }.distinctUntilChanged() }
+    val state by shellFlow.collectAsState(initial = remember(vm) { vm.uiState.value.withoutProgress() })
     val updateState by updateVm.uiState.collectAsState()
     val navState by appViewModel.navState.collectAsState()
     val sharedText by appViewModel.sharedText.collectAsState()
@@ -475,7 +479,7 @@ fun AppShell(showLaunchSplash: Boolean = false) {
                                                     )
 
                                                     MainTab.DOWNLOADS -> DownloadsScreen(
-                                                        state = state,
+                                                        state = vm.uiState.collectAsState().value,
                                                         onCancel = vm::cancelDownload,
                                                         onRetry = vm::retryDownload,
                                                         onDeleteCompleted = vm::deleteCompleted,
