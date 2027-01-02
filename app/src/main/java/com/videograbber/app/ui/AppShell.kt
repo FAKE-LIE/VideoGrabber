@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -455,6 +456,19 @@ fun AppShell(showLaunchSplash: Boolean = false) {
                                                     )
                                                 }
                                                 .zIndex(if (navState.tab == tab) 1f else 0f)
+                                                .layout { measurable, constraints ->
+                                                    val p = measurable.measure(constraints)
+                                                    layout(p.width, p.height) {
+                                                        if (navState.tab == tab ||
+                                                            pageCrossfadeAlpha(
+                                                                tabPositionState.value,
+                                                                tab.ordinal,
+                                                            ) > 0f
+                                                        ) {
+                                                            p.place(0, 0)
+                                                        }
+                                                    }
+                                                }
                                         ) {
                                             CompositionLocalProvider(
                                                 LocalPagePreviewMode provides (
