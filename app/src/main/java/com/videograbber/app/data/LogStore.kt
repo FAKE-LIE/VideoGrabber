@@ -1,4 +1,3 @@
-
 package com.videograbber.app.data
 
 import android.content.Context
@@ -9,6 +8,8 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 /**
  * 本地运行日志：仅保存在应用私有 SharedPreferences 中，不上传网络。
@@ -31,13 +32,30 @@ object LogStore {
         }
     }
 
-    @Synchronized
+    // 单线程串行执行：写入不占用调用线程，读取和清空按提交顺序排在写入之后。
+    private val io = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "log-store").apply { isDaemon = true }
+    }
+
     fun add(
         context: Context,
         level: String,
         category: String,
         message: String,
         error: Throwable? = null
+    ) {
+        val appContext = context.applicationContext
+        val timestamp = System.currentTimeMillis()
+        io.execute { write(appContext, timestamp, level, category, message, error) }
+    }
+
+    private fun write(
+        context: Context,
+        timestamp: Long,
+        level: String,
+        category: String,
+        message: String,
+        error: Throwable?
     ) {
         runCatching {
             val redactedMarker = AppLanguageManager
@@ -81,7 +99,7 @@ object LogStore {
 
             next.put(
                 JSONObject()
-                    .put("timestamp", System.currentTimeMillis())
+                    .put("timestamp", timestamp)
                     .put("level", level.take(16))
                     .put("category", category.take(40))
                     .put("message", details.take(2000))
@@ -91,8 +109,10 @@ object LogStore {
         }
     }
 
-    @Synchronized
-    fun getAll(context: Context): List<Entry> = runCatching {
+    fun getAll(context: Context): List<Entry> =
+        io.submit(Callable { read(context) }).get()
+
+    private fun read(context: Context): List<Entry> = runCatching {
         val prefs = context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -120,13 +140,14 @@ object LogStore {
                     .getString(R.string.log_empty_export)
             }
 
-    @Synchronized
     fun clear(context: Context) {
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove(KEY_ENTRIES)
-            .apply()
+        io.submit {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .remove(KEY_ENTRIES)
+                .apply()
+        }.get()
     }
 
     private val userInfoRegex = Regex("""(?i)(https?://)[^/@\s]+:[^/@\s]+@""")
