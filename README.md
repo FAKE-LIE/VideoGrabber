@@ -23,14 +23,14 @@ A native Android media saver for public, DRM-free content.
 
 前往 **[最新版本下载页](https://github.com/FAKE-LIE/VideoGrabber/releases/latest)**，按设备选择安装包。
 
-### v2.3.5 正式稳定版（当前最新）
+### v2.3.6 正式稳定版（当前最新）
 
 | 设备 | 下载文件 | 文件大小 | SHA-256 |
 | --- | --- | --- | --- |
-| 64 位手机（绝大多数现代手机，推荐） | [VideoGrabber-v2.3.5-arm64-v8a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.5/VideoGrabber-v2.3.5-arm64-v8a-zh-CN.apk) | 67,435,645 字节 | `fc39e6a9a384daae90279f5e324568c978126771ed288a1ed6e0eb354d0c23c6` |
-| 较老的 32 位手机 | [VideoGrabber-v2.3.5-armeabi-v7a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.5/VideoGrabber-v2.3.5-armeabi-v7a-zh-CN.apk) | 60,782,511 字节 | `2bf810224a3d2f5bee3bef3d422cd4ca0b16c31685f8b0a97f56f60aeff7cd54` |
+| 64 位手机（绝大多数现代手机，推荐） | [VideoGrabber-v2.3.6-arm64-v8a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.6/VideoGrabber-v2.3.6-arm64-v8a-zh-CN.apk) | 67,440,457 字节 | `3e51127e57abb1686f13d383c6352e82675e9356dd2761f5182db287e62c18f6` |
+| 较老的 32 位手机 | [VideoGrabber-v2.3.6-armeabi-v7a-zh-CN.apk](https://github.com/FAKE-LIE/VideoGrabber/releases/download/v2.3.6/VideoGrabber-v2.3.6-armeabi-v7a-zh-CN.apk) | 60,787,327 字节 | `2bad61de0266a26efd2c17175011b0386175264a8bf9f2216866e0434052cc5e` |
 
-> 以上为 GitHub Release 中已上传的官方签名 APK；文件大小与 SHA-256 取自 v2.3.5 Release 资产信息。
+> 以上为 GitHub Release 中已上传的官方签名 APK；文件大小与 SHA-256 取自 v2.3.6 Release 资产信息。
 
 > [!IMPORTANT]
 > - **v2.2.0 及更早版本没有应用内更新**，需要手动下载安装一次新版。
