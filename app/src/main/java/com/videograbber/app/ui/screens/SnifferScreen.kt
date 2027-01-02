@@ -78,17 +78,148 @@ import com.videograbber.app.ui.components.AuroraPillButton
 import com.videograbber.app.ui.designsystem.AuroraInnerShape
 import com.videograbber.app.ui.designsystem.AuroraSpacing
 import com.videograbber.app.ui.designsystem.AuroraTypography
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import kotlinx.coroutines.delay
+import org.json.JSONObject
+import org.json.JSONTokener
 import java.util.concurrent.atomic.AtomicBoolean
 
-private fun isDouyinVideoCdnRequest(url: String): Boolean {
-    val host = url.toHttpUrlOrNull()?.host ?: return false
-    return host == "douyinvod.com" ||
-        host.endsWith(".douyinvod.com") ||
-        url.contains("mime_type=video_mp4", ignoreCase = true) ||
-        (url.contains("/aweme/v1/play", ignoreCase = true) &&
-            !url.contains(".mp3", ignoreCase = true))
+private const val TARGET_DOUYIN_ID = "7613485123573071546"
+private const val TARGET_VIDEO_SOURCE_TAG = "抖音目标视频探针"
+
+private fun parseProbeJson(raw: String?): JSONObject? {
+    if (raw.isNullOrBlank() || raw == "null") return null
+    return runCatching {
+        when (val value = JSONTokener(raw).nextValue()) {
+            is JSONObject -> value
+            is String -> JSONObject(value)
+            else -> null
+        }
+    }.getOrNull()
 }
+
+private const val TARGET_PROBE_SCRIPT = """(function () {
+  var container = document.querySelector('[data-e2e="note-container"]');
+  if (!container) return { kind: 'no-container' };
+
+  var videos = container.querySelectorAll('video');
+  var bestVideo = null;
+  var bestVideoArea = -1;
+  var videoCount = 0;
+  for (var i = 0; i < videos.length; i++) {
+    var video = videos[i];
+    var source = video.currentSrc || video.src || '';
+    if (!source) {
+      var sourceEl = video.querySelector('source');
+      if (sourceEl) source = sourceEl.src || '';
+    }
+    if (!source) continue;
+    videoCount++;
+    var vr = video.getBoundingClientRect();
+    var va = Math.max(0, vr.width) * Math.max(0, vr.height);
+    if (va > bestVideoArea) {
+      bestVideoArea = va;
+      bestVideo = { source: source, paused: video.paused };
+    }
+  }
+  if (bestVideo) {
+    var isBlob = bestVideo.source.indexOf('blob:') === 0;
+    return {
+      kind: isBlob ? 'video-blob' : 'video',
+      videoUrl: isBlob ? '' : bestVideo.source,
+      videoCount: videoCount,
+      paused: bestVideo.paused
+    };
+  }
+
+  var imageUrl = '';
+  var bestImageArea = -1;
+  var images = container.querySelectorAll('img');
+  for (var j = 0; j < images.length; j++) {
+    var image = images[j];
+    var imageSource = image.currentSrc || image.src || '';
+    if (!imageSource) continue;
+    var ir = image.getBoundingClientRect();
+    var ia = Math.max(0, ir.width) * Math.max(0, ir.height);
+    if (ia > bestImageArea) {
+      bestImageArea = ia;
+      imageUrl = imageSource;
+    }
+  }
+  if (!imageUrl) {
+    var backgroundEl = container.querySelector('[style*="background-image"]');
+    if (backgroundEl) {
+      var bg = window.getComputedStyle(backgroundEl).backgroundImage || '';
+      var start = bg.indexOf('url(');
+      if (start >= 0) {
+        var value = bg.substring(start + 4);
+        var end = value.indexOf(')');
+        if (end >= 0) value = value.substring(0, end);
+        imageUrl = value.replaceAll('"', '').replaceAll("'", '');
+      }
+    }
+  }
+
+  var animations = 0;
+  if (document.getAnimations) {
+    var allAnimations = document.getAnimations();
+    for (var k = 0; k < allAnimations.length; k++) {
+      var effect = allAnimations[k].effect;
+      var target = effect && effect.target;
+      if (target && container.contains(target)) animations++;
+    }
+  }
+
+  var canvasCount = container.querySelectorAll('canvas').length;
+  if (!imageUrl) {
+    if (canvasCount > 0) return { kind: 'canvas', cssAnimations: animations, canvasCount: canvasCount };
+    if (animations > 0) return { kind: 'css-animation', cssAnimations: animations, canvasCount: 0 };
+    return { kind: 'unknown', cssAnimations: animations, canvasCount: 0 };
+  }
+
+  var cache = window.__dshTargetImageCache;
+  if (!cache) {
+    cache = {};
+    window.__dshTargetImageCache = cache;
+  }
+  var imageAnimated = null;
+  if (Object.prototype.hasOwnProperty.call(cache, imageUrl)) {
+    imageAnimated = cache[imageUrl];
+  } else {
+    cache[imageUrl] = null;
+    fetch(imageUrl).then(function (response) {
+      return response.arrayBuffer();
+    }).then(function (buffer) {
+      var bytes = new Uint8Array(buffer);
+      var animated = false;
+      var isWebp = bytes.length >= 12 &&
+        bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70 &&
+        bytes[8] === 87 && bytes[9] === 69 && bytes[10] === 66 && bytes[11] === 80;
+      if (isWebp) {
+        if (bytes.length >= 21 && (bytes[20] & 0x02) !== 0) animated = true;
+        var limit = Math.min(bytes.length, 262144);
+        var text = '';
+        for (var n = 0; n < limit; n++) text += String.fromCharCode(bytes[n]);
+        if (text.indexOf('ANIM') >= 0 || text.indexOf('ANMF') >= 0) animated = true;
+      }
+      cache[imageUrl] = animated;
+    }).catch(function () {
+      cache[imageUrl] = 'unknown';
+    });
+  }
+
+  var kind;
+  if (imageAnimated === true) kind = 'animated-image';
+  else if (imageAnimated === 'unknown') kind = 'image-unknown';
+  else if (imageAnimated === null) kind = 'image-checking';
+  else if (animations > 0) kind = 'css-animation';
+  else kind = 'static-image';
+  return {
+    kind: kind,
+    cssAnimations: animations,
+    imageAnimated: imageAnimated,
+    canvasCount: canvasCount
+  };
+})()"""
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
@@ -110,14 +241,65 @@ fun SnifferScreen(
     val webViewActive = remember { AtomicBoolean(true) }
     var showSheet by remember { mutableStateOf(false) }
     var filterTab by remember { mutableIntStateOf(0) } // 0=全部, 1=视频, 2=GIF与图片
-    var douyinVideoProbe by remember { mutableStateOf(false) }
+    var targetProbeText by remember { mutableStateOf("") }
 
     LaunchedEffect(state.snifferUrl) {
         if (state.snifferUrl.isNotBlank() && state.snifferUrl != addressText) {
             addressText = state.snifferUrl
             pageUrl = state.snifferUrl
-            douyinVideoProbe = false
+            targetProbeText = ""
             webViewRef?.loadUrl(state.snifferUrl)
+        }
+    }
+
+    LaunchedEffect(pageUrl) {
+        if (!BuildConfig.DEBUG || pageUrl.isBlank() || !pageUrl.contains(TARGET_DOUYIN_ID)) {
+            return@LaunchedEffect
+        }
+        while (true) {
+            delay(1500)
+            val webView = webViewRef ?: continue
+            webView.evaluateJavascript(TARGET_PROBE_SCRIPT) { raw ->
+                val result = parseProbeJson(raw) ?: return@evaluateJavascript
+                val kind = result.optString("kind")
+                val videoUrl = result.optString("videoUrl")
+                targetProbeText = when (kind) {
+                    "video" -> {
+                        if (videoUrl.startsWith("http")) {
+                            onVideoDetected(
+                                VideoCandidate(
+                                    url = videoUrl,
+                                    title = pageTitle.ifBlank { "抖音目标视频" },
+                                    qualityLabel = "目标视频（调试，播放地址已隐藏）",
+                                    streamType = VideoExtractor.detectStreamType(videoUrl),
+                                    referer = pageUrl,
+                                    origin = "https://www.douyin.com",
+                                    userAgent = if (state.settings.useDesktopUserAgent) {
+                                        VideoExtractor.DESKTOP_UA
+                                    } else {
+                                        VideoExtractor.MOBILE_UA
+                                    },
+                                    useWebCookies = true,
+                                    sourceTag = TARGET_VIDEO_SOURCE_TAG,
+                                    platformName = "抖音"
+                                )
+                            )
+                            "目标探针：video，已加入视频列表（地址已隐藏）"
+                        } else {
+                            "目标探针：video（无直链）"
+                        }
+                    }
+                    "video-blob" -> "目标探针：video（blob，无直链）"
+                    "animated-image" -> "目标探针：动画图片"
+                    "css-animation" -> "目标探针：页面 CSS 动画"
+                    "image-checking" -> "目标探针：图片动画检测中…"
+                    "image-unknown" -> "目标探针：图片（无法判定动画）"
+                    "static-image" -> "目标探针：静态图片"
+                    "canvas" -> "目标探针：Canvas 动画"
+                    "no-container" -> "目标探针：未找到目标作品容器"
+                    else -> "目标探针：无法判定（$kind）"
+                }
+            }
         }
     }
 
@@ -131,7 +313,7 @@ fun SnifferScreen(
         }
         addressText = finalUrl
         pageUrl = finalUrl
-        douyinVideoProbe = false
+        targetProbeText = ""
         onClearDetected()
         webViewRef?.loadUrl(finalUrl)
     }
@@ -224,9 +406,9 @@ fun SnifferScreen(
                 }
             }
 
-            if (BuildConfig.DEBUG && douyinVideoProbe) {
+            if (BuildConfig.DEBUG && targetProbeText.isNotBlank()) {
                 Text(
-                    text = "调试探针：检测到抖音视频 CDN 请求（完整地址已隐藏）",
+                    text = targetProbeText,
                     style = AuroraTypography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = AuroraSpacing.Large),
@@ -300,14 +482,12 @@ fun SnifferScreen(
                                     }
                                     val reqUrl = request?.url?.toString().orEmpty()
                                     if (reqUrl.startsWith("http")) {
-                                        if (BuildConfig.DEBUG && isDouyinVideoCdnRequest(reqUrl)) {
-                                            view?.post {
-                                                if (webViewActive.get()) douyinVideoProbe = true
-                                            }
-                                        }
                                         val isVideo = VideoExtractor.isMediaUrl(reqUrl)
                                         val isImgOrGif = VideoExtractor.isSniffableImageOrGif(reqUrl)
-                                        if (isVideo || isImgOrGif) {
+                                        val suppressNormalVideo = BuildConfig.DEBUG &&
+                                            addressText.contains(TARGET_DOUYIN_ID) &&
+                                            isVideo
+                                        if ((isVideo || isImgOrGif) && !suppressNormalVideo) {
                                             val upgradedUrl = if (reqUrl.contains("pbs.twimg.com/media/", true)) {
                                                 XMediaExtractor.upgradeTwitterImageToOrig(reqUrl)
                                             } else reqUrl
@@ -465,7 +645,14 @@ fun SnifferScreen(
                                 }
                             )
                             Text(
-                                text = candidate.url,
+                                text = if (
+                                    BuildConfig.DEBUG &&
+                                    candidate.sourceTag == TARGET_VIDEO_SOURCE_TAG
+                                ) {
+                                    "目标视频地址已隐藏（仅用于本次验证）"
+                                } else {
+                                    candidate.url
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
